@@ -1,0 +1,9 @@
+{
+  "loader": "neoforge:obj",
+  "flip_v": true,
+  "model": "ropeways:models/block/bullwheel_octagon.obj",
+  "textures": {
+    "0": "ropeways:block/bullwheel",
+    "particle": "#0"
+  }
+}

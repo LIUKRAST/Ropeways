@@ -1,0 +1,84 @@
+package net.liukrast.ropeways;
+
+import com.simibubi.create.api.behaviour.movement.MovementBehaviour;
+import com.simibubi.create.api.stress.BlockStressValues;
+import net.liukrast.constants.Constants;
+import net.liukrast.ropeways.client.ClientRopeways;
+import net.liukrast.ropeways.datagen.RopewaysItemModelProvider;
+import net.liukrast.ropeways.datagen.RopewaysLanguageProvider;
+import net.liukrast.ropeways.datagen.tags.RopewaysBlockTagsProvider;
+import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
+import net.liukrast.ropeways.registry.*;
+import net.liukrast.ropeways.world.entity.RopeGripMovementBehaviour;
+import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
+import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.data.DataGenerator;
+import net.minecraft.data.PackOutput;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+@Mod("ropeways")
+public class Ropeways {
+    public static final Constants CONSTANTS = Constants.of("ropeways");
+
+    public Ropeways(IEventBus bus) {
+        RopewaysBlocks.register(bus);
+        RopewaysItems.register(bus);
+        RopewaysDataComponentTypes.register(bus);
+        RopewaysBlockEntityTypes.register(bus);
+        RopewaysEntityTypes.register(bus);
+        RopewaysContraptionTypes.register(bus);
+        RopewaysCreativeModeTabs.register(bus);
+        bus.register(this);
+        NeoForge.EVENT_BUS.addListener(this::levelTick);
+        NeoForge.EVENT_BUS.addListener(this::rightClickBlock);
+    }
+
+    @SubscribeEvent
+    private void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
+        event.registrar(Ropeways.CONSTANTS.getModId())
+                .playToClient(RopeCircuitSyncPayload.TYPE, RopeCircuitSyncPayload.STREAM_CODEC,
+                        (payload, context) -> ClientRopeways.handle(payload));
+    }
+
+    @SubscribeEvent
+    private void fmlCommonSetup(FMLCommonSetupEvent event) {
+        BlockStressValues.IMPACTS.register(RopewaysBlocks.BULLWHEEL.get(), () -> 8.0);
+        MovementBehaviour.REGISTRY.register(RopewaysBlocks.ROPE_GRIP.get(), new RopeGripMovementBehaviour());
+    }
+
+    @SubscribeEvent
+    private void gatherData(GatherDataEvent event) {
+        DataGenerator generator = event.getGenerator();
+        PackOutput output = generator.getPackOutput();
+        ExistingFileHelper helper = event.getExistingFileHelper();
+        generator.addProvider(event.includeClient(), new RopewaysLanguageProvider(output));
+        generator.addProvider(event.includeClient(), new RopewaysItemModelProvider(output, helper));
+        generator.addProvider(event.includeServer(), new RopewaysBlockTagsProvider(output, event.getLookupProvider(), helper));
+    }
+
+    private void levelTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) RopewaySavedData.get(level).tick(level);
+    }
+
+    private void rightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (!RopeConnectionHandler.isRopeItem(event.getItemStack())) return;
+        BlockPos wheel = RopeConnectionHandler.wheelAt(event.getLevel(), event.getPos());
+        if (wheel == null) return;
+        if (event.getLevel() instanceof ServerLevel level)
+            RopeConnectionHandler.use(level, event.getEntity(), wheel, event.getItemStack());
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+    }
+}

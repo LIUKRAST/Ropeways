@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=north,size=small": { "model": "ropeways:block/sheave_small" },
+    "facing=north,size=medium": { "model": "ropeways:block/sheave_medium" },
+    "facing=north,size=large": { "model": "ropeways:block/sheave" },
+    "facing=south,size=small": { "model": "ropeways:block/sheave_small", "y": 180 },
+    "facing=south,size=medium": { "model": "ropeways:block/sheave_medium", "y": 180 },
+    "facing=south,size=large": { "model": "ropeways:block/sheave", "y": 180 },
+    "facing=east,size=small": { "model": "ropeways:block/sheave_small", "y": 90 },
+    "facing=east,size=medium": { "model": "ropeways:block/sheave_medium", "y": 90 },
+    "facing=east,size=large": { "model": "ropeways:block/sheave", "y": 90 },
+    "facing=west,size=small": { "model": "ropeways:block/sheave_small", "y": 270 },
+    "facing=west,size=medium": { "model": "ropeways:block/sheave_medium", "y": 270 },
+    "facing=west,size=large": { "model": "ropeways:block/sheave", "y": 270 },
+    "facing=up,size=small": { "model": "ropeways:block/sheave_small", "x": 270 },
+    "facing=up,size=medium": { "model": "ropeways:block/sheave_medium", "x": 270 },
+    "facing=up,size=large": { "model": "ropeways:block/sheave", "x": 270 },
+    "facing=down,size=small": { "model": "ropeways:block/sheave_small", "x": 90 },
+    "facing=down,size=medium": { "model": "ropeways:block/sheave_medium", "x": 90 },
+    "facing=down,size=large": { "model": "ropeways:block/sheave", "x": 90 }
+  }
+}

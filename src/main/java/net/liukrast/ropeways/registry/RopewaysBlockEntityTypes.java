@@ -1,0 +1,39 @@
+package net.liukrast.ropeways.registry;
+
+import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.client.renderer.blockentity.BullwheelRenderer;
+import net.liukrast.ropeways.client.renderer.blockentity.RopeGripRenderer;
+import net.liukrast.ropeways.client.renderer.blockentity.SheaveRenderer;
+import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
+import net.liukrast.ropeways.world.level.block.entity.RopeGripBlockEntity;
+import net.liukrast.ropeways.world.level.block.entity.SheaveBlockEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@SuppressWarnings("DataFlowIssue")
+public class RopewaysBlockEntityTypes {
+    private static final DeferredRegister<BlockEntityType<?>> REGISTER = DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, Ropeways.CONSTANTS.getModId());
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SheaveBlockEntity>> SHEAVE = REGISTER.register("sheave", () -> BlockEntityType.Builder.of(SheaveBlockEntity::new, RopewaysBlocks.SHEAVE.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BullwheelBlockEntity>> BULLWHEEL = REGISTER.register("bullwheel", () -> BlockEntityType.Builder.of(BullwheelBlockEntity::new, RopewaysBlocks.BULLWHEEL.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeGripBlockEntity>> ROPE_GRIP = REGISTER.register("rope_grip", () -> BlockEntityType.Builder.of(RopeGripBlockEntity::new, RopewaysBlocks.ROPE_GRIP.get()).build(null));
+
+    private RopewaysBlockEntityTypes() {}
+
+    public static void register(IEventBus bus) {
+        REGISTER.register(bus);
+    }
+
+    @OnlyIn(Dist.CLIENT)
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(SHEAVE.get(), SheaveRenderer::new);
+        event.registerBlockEntityRenderer(BULLWHEEL.get(), BullwheelRenderer::new);
+        event.registerBlockEntityRenderer(ROPE_GRIP.get(), RopeGripRenderer::new);
+    }
+}
