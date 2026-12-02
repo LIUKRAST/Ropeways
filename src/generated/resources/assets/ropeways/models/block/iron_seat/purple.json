@@ -1,0 +1,9 @@
+{
+  "parent": "create:block/seat",
+  "textures": {
+    "0": "ropeways:block/iron_seat/bottom",
+    "1": "create:block/seat/top_purple",
+    "2": "ropeways:block/iron_seat/side_purple",
+    "particle": "create:block/seat/top_purple"
+  }
+}

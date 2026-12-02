@@ -7,29 +7,95 @@ import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.NotNull;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
-public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<BullwheelBlockEntity> {
+import javax.annotation.ParametersAreNonnullByDefault;
 
-    public BullwheelBlock(Properties properties) {
+@MethodsReturnNonnullByDefault
+@ParametersAreNonnullByDefault
+public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<BullwheelBlockEntity>, DyedBlock {
+
+    private static final VoxelShape SHAPE_X = box(3, 0, 0, 13, 16, 16);
+    private static final VoxelShape SHAPE_Y = box(0, 3, 0, 16, 13, 16);
+    private static final VoxelShape SHAPE_Z = box(0, 0, 3, 16, 16, 13);
+
+    private final DyeColor color;
+
+    public BullwheelBlock(DyeColor color, Properties properties) {
         super(properties);
+        this.color = color;
     }
 
     @Override
-    public BlockState getStateForPlacement(@NotNull BlockPlaceContext context) {
+    public DyeColor getColor() {
+        return color;
+    }
+
+    @Override
+    public Block getColoredBlock(DyeColor color) {
+        return RopewaysBlocks.BULLWHEELS.get(color).get();
+    }
+
+    @Override
+    public DyeColor defaultColor() {
+        return DyeColor.RED;
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        DyeColor color = DyeColor.getColor(stack);
+        if(color != null) {
+            if(!level.isClientSide)
+                level.playSound(null, pos, SoundEvents.DYE_USE, SoundSource.BLOCKS, 1, 1.1f - level.random.nextFloat() * .2f);
+            applyDye(state, level, pos, color);
+            return ItemInteractionResult.SUCCESS;
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(AXIS)) {
+            case X -> SHAPE_X;
+            case Y -> SHAPE_Y;
+            case Z -> SHAPE_Z;
+        };
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
+        if(color == defaultColor()) return super.getCloneItemStack(state, target, level, pos, player);
+        return getColoredBlock(defaultColor()).getCloneItemStack(state, target, level, pos, player);
+    }
+
+    @Override
+    public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state == null) return null;
         BlockPos pos = context.getClickedPos();
@@ -44,13 +110,13 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
     }
 
     @Override
-    public void onPlace(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState oldState, boolean isMoving) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
         super.onPlace(state, level, pos, oldState, isMoving);
         if (!level.getBlockTicks().hasScheduledTick(pos, this)) level.scheduleTick(pos, this, 1);
     }
 
     @Override
-    public void tick(@NotNull BlockState state, @NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         Axis axis = state.getValue(AXIS);
         for (Direction side : Iterate.directions) {
             if (side.getAxis() == axis) continue;
@@ -73,11 +139,6 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
     @Override
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
         return RopeConnectionHandler.wrench(context);
-    }
-
-    @Override
-    public @NotNull RenderShape getRenderShape(@NotNull BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override

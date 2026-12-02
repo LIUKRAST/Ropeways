@@ -2,13 +2,14 @@ package net.liukrast.ropeways.world.level.block;
 
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
-import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.entity.player.Player;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.NotNull;
 
@@ -55,7 +57,14 @@ public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenc
 
     @Override
     public @NotNull ItemStack getCloneItemStack(@NotNull BlockState state, @NotNull HitResult target, @NotNull LevelReader level, @NotNull BlockPos pos, @NotNull Player player) {
-        return new ItemStack(RopewaysBlocks.BULLWHEEL.get());
+        BlockPos master = getMaster(level, pos, state);
+        return level.getBlockState(master).getCloneItemStack(target, level, pos, player);
+    }
+
+    @Override
+    protected @NotNull ItemInteractionResult useItemOn(@NotNull ItemStack stack, @NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull Player player, @NotNull InteractionHand hand, @NotNull BlockHitResult hit) {
+        if (!stillValid(level, pos, state, false)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return level.getBlockState(getMaster(level, pos, state)).useItemOn(stack, level, player, hand, hit);
     }
 
     @Override

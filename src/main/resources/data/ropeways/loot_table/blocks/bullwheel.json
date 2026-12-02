@@ -3,7 +3,29 @@
   "pools": [
     {
       "rolls": 1,
-      "entries": [ { "type": "minecraft:item", "name": "ropeways:bullwheel" } ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ropeways:bullwheel",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "ropeways:bullwheel",
+              "properties": [ "color" ],
+              "conditions": [
+                {
+                  "condition": "minecraft:inverted",
+                  "term": {
+                    "condition": "minecraft:block_state_property",
+                    "block": "ropeways:bullwheel",
+                    "properties": { "color": "red" }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "conditions": [ { "condition": "minecraft:survives_explosion" } ]
     }
   ]

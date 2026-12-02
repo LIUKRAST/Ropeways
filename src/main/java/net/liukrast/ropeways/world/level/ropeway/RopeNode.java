@@ -5,8 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.phys.Vec3;
 
-public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides,
-                       double cornerRadius) {
+public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius) {
 
     public CompoundTag write() {
         CompoundTag tag = new CompoundTag();

@@ -1,6 +1,7 @@
 package net.liukrast.ropeways.client;
 
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
+import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -25,24 +26,49 @@ public final class ClientRopeways {
         private RopeCircuitSyncPayload state;
         private double phaseCorrection;
         private double travelCorrection;
+        private double odometerCorrection;
+        private final Map<UUID, RopeCircuitSyncPayload.CarrierSync> carriers = new HashMap<>();
         private long receivedAt;
 
         private ClientCircuit(RopeCircuitSyncPayload state, long now) {
             this.state = state;
             this.receivedAt = now;
+            indexCarriers();
+        }
+
+        private void indexCarriers() {
+            carriers.clear();
+            for (RopeCircuitSyncPayload.CarrierSync c : state.carriers()) carriers.put(c.id(), c);
         }
 
         private void update(RopeCircuitSyncPayload next, long now) {
-            double oldPhase = phaseAt(now), oldTravel = travelAt(now);
+            double oldPhase = phaseAt(now), oldTravel = travelAt(now), oldOdometer = odometerAt(now);
             state = next;
+            indexCarriers();
             receivedAt = now;
             phaseCorrection = 0;
             travelCorrection = 0;
+            odometerCorrection = 0;
             double dp = oldPhase - phaseAt(now);
             dp -= Math.round(dp);
             double dt = oldTravel - travelAt(now);
             phaseCorrection = Math.abs(dp) < 0.05 ? dp : 0;
             travelCorrection = Math.abs(dt) < 4 ? dt : 0;
+            double dodo = oldOdometer - odometerAt(now);
+            odometerCorrection = Math.abs(dodo) < 0.05 ? dodo : 0;
+        }
+
+        public double odometerAt(double time) {
+            return state.odometer() + Math.abs(state.phaseDelta()) * (time - receivedAt) + odometerCorrection * fade(time);
+        }
+
+        /** @return the carrier's offset relative to the phase, mirroring RopeCircuit#uOf, or NaN if unknown */
+        public double carrierU(UUID carrier, double time) {
+            RopeCircuitSyncPayload.CarrierSync c = carriers.get(carrier);
+            if (c == null) return Double.NaN;
+            double p = RopeCircuit.glideProgress(odometerAt(time) - state.glideStart(), state.glideLength());
+            double u = c.from() + c.shift() * p;
+            return u - Math.floor(u);
         }
 
         private double fade(double time) {
@@ -88,6 +114,14 @@ public final class ClientRopeways {
             if (expired) for (BlockPos pos : e.getValue().state.nodes()) BY_NODE.remove(pos, e.getKey());
             return expired;
         });
+    }
+
+    /** @return the carrier's current offset on that circuit, or {@code fallback} if the circuit doesn't list it yet */
+    public static double carrierU(UUID circuitId, UUID carrier, double fallback) {
+        ClientCircuit circuit = circuit(circuitId);
+        if (circuit == null) return fallback;
+        double u = circuit.carrierU(carrier, ticks);
+        return Double.isNaN(u) ? fallback : u;
     }
 
     public static double phaseOf(UUID id) {

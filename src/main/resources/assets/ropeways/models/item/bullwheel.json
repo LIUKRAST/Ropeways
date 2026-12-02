@@ -1,17 +1,12 @@
 {
-  "parent": "block/block",
-  "textures": {
-    "rim": "minecraft:block/stripped_spruce_log",
-    "hub": "create:block/andesite_casing",
-    "particle": "minecraft:block/stripped_spruce_log"
-  },
-  "elements": [
-    { "from": [0, 0, 6], "to": [16, 2, 10], "faces": { "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"} } },
-    { "from": [0, 14, 6], "to": [16, 16, 10], "faces": { "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"} } },
-    { "from": [0, 2, 6], "to": [2, 14, 10], "faces": { "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"} } },
-    { "from": [14, 2, 6], "to": [16, 14, 10], "faces": { "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"} } },
-    { "from": [5, 5, 5], "to": [11, 11, 11], "faces": { "north": {"texture": "#hub"}, "south": {"texture": "#hub"}, "east": {"texture": "#hub"}, "west": {"texture": "#hub"}, "up": {"texture": "#hub"}, "down": {"texture": "#hub"} } },
-    { "from": [7, 2, 7], "to": [9, 14, 9], "faces": { "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "east": {"texture": "#rim"}, "west": {"texture": "#rim"} } },
-    { "from": [2, 7, 7], "to": [14, 9, 9], "faces": { "north": {"texture": "#rim"}, "south": {"texture": "#rim"}, "up": {"texture": "#rim"}, "down": {"texture": "#rim"} } }
-  ]
+  "gui_light": "side",
+  "display": {
+    "gui": {
+      "rotation": [30, 225, 0],
+      "scale": [0.1, 0.1, 0.1]
+    },
+    "ground": {
+      "scale": [0.1, 0.1, 0.1]
+    }
+  }
 }

@@ -17,22 +17,24 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
 @OnlyIn(Dist.CLIENT)
 public class RopeGripRenderer extends SafeBlockEntityRenderer<RopeGripBlockEntity> {
+    private static final int MODEL_FORWARD = 1;
+    private static final float PIVOT_X = 0.5f, PIVOT_Y = 1f, PIVOT_Z = 0.5f;
 
     public RopeGripRenderer(BlockEntityRendererProvider.Context ignored) {}
 
     @Override
     protected void renderSafe(RopeGripBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
         VertexConsumer vc = buffer.getBuffer(RenderType.solid());
-        CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_ARM, be.getBlockState()).light(light).renderInto(ms, vc);
-        CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_JAW, be.getBlockState()).light(light).renderInto(ms, vc);
+        CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_ARM.get(be.getBlockState()), be.getBlockState()).light(light).renderInto(ms, vc);
+        CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_JAW.get(be.getBlockState()), be.getBlockState()).light(light).renderInto(ms, vc);
     }
 
     public static void renderInContraption(MovementContext context, VirtualRenderWorld renderWorld, ContraptionMatrices matrices, MultiBufferSource buffer) {
@@ -40,30 +42,42 @@ public class RopeGripRenderer extends SafeBlockEntityRenderer<RopeGripBlockEntit
         int light = LevelRenderer.getLightColor(renderWorld, context.localPos);
         var pt = AnimationTickHolder.getPartialTicks();
 
-        SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_ARM, context.state);
-        SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_JAW, context.state);
+        SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_ARM.get(context.state), context.state);
+        SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.ROPE_GRIP_JAW.get(context.state), context.state);
+        arm.transform(matrices.getModel());
+        jaw.transform(matrices.getModel());
 
-        if(context.contraption.entity instanceof RopewayContraptionEntity carrier) {
-            Vec3 world = carrier.getRopeDirection(context.localPos, pt);
-            if (world != null) {
-                // rope direction in the contraption's own frame: the carrier's yaw is already applied by the matrices
-                Vec3 rope = carrier.reverseRotation(world, pt);
-                // a rope is a line, not an arrow: keep it on the +Z side the models are drawn along
-                if (rope.z < 0) rope = rope.scale(-1);
-                double rise = Mth.clamp(rope.y, -1, 1);
-                double run = Math.sqrt(1 - rise * rise);
-                float yaw = (float) Math.atan2(rope.x, rope.z);
-                float pitch = (float) -Math.atan2(rise, run);
-
-                Quaternionf yawRot = Axis.YP.rotation(yaw);
-                // the arm only turns around Y, the jaw also tilts around X about the rope it clamps
-                arm.rotateAround(yawRot, 0.5f, 0, 0.5f);
-                jaw.rotateAround(new Quaternionf(yawRot).mul(Axis.XP.rotation(pitch)), 0.5f, 1f, 0.5f);
-                //TODO: Get rope thickness
-            }
+        GripPose pose = ropePose(context, pt);
+        if (pose != null) {
+            arm.rotateAround(pose.arm(), PIVOT_X, PIVOT_Y, PIVOT_Z);
+            jaw.rotateAround(pose.jaw(), PIVOT_X, PIVOT_Y, PIVOT_Z);
         }
 
         arm.light(light).useLevelLight(context.world, matrices.getWorld()).renderInto(matrices.getViewProjection(), vc);
         jaw.light(light).useLevelLight(context.world, matrices.getWorld()).renderInto(matrices.getViewProjection(), vc);
+    }
+
+    private record GripPose(Quaternionf arm, Quaternionf jaw) {}
+
+    private static final double MIN_HORIZONTAL = 0.2;
+
+    @Nullable
+    private static GripPose ropePose(MovementContext context, float pt) {
+        if (!(context.contraption.entity instanceof RopewayContraptionEntity carrier)) return null;
+        Vec3 world = carrier.getRopeDirection(context.localPos, pt);
+        if (world == null) return null;
+        Vec3 rope = carrier.reverseRotation(world, pt).scale(MODEL_FORWARD);
+        Vec3 heading = carrier.getLocalHeading(pt).scale(MODEL_FORWARD);
+
+        Quaternionf headingYaw = Axis.YP.rotation((float) Math.atan2(heading.x, heading.z));
+        Quaternionf jaw = new Quaternionf().rotationTo(
+                (float) heading.x, (float) heading.y, (float) heading.z,
+                (float) rope.x, (float) rope.y, (float) rope.z).mul(headingYaw);
+
+        Vec3 flat = new Vec3(rope.x, 0, rope.z);
+        double weight = Math.min(flat.length() / MIN_HORIZONTAL, 1);
+        Vec3 armDir = weight < 1e-3 ? heading : heading.lerp(flat.normalize(), weight);
+        Quaternionf arm = Axis.YP.rotation((float) Math.atan2(armDir.x, armDir.z));
+        return new GripPose(arm, jaw);
     }
 }

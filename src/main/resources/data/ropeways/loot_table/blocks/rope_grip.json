@@ -3,7 +3,29 @@
   "pools": [
     {
       "rolls": 1,
-      "entries": [ { "type": "minecraft:item", "name": "ropeways:rope_grip" } ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ropeways:rope_grip",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "ropeways:rope_grip",
+              "properties": [ "color" ],
+              "conditions": [
+                {
+                  "condition": "minecraft:inverted",
+                  "term": {
+                    "condition": "minecraft:block_state_property",
+                    "block": "ropeways:rope_grip",
+                    "properties": { "color": "red" }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "conditions": [ { "condition": "minecraft:survives_explosion" } ]
     }
   ]

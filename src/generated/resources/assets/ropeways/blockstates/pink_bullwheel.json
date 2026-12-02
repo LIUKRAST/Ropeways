@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "ropeways:block/bullwheel/large_base_pink",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "ropeways:block/bullwheel/large_base_pink"
+    },
+    "axis=z": {
+      "model": "ropeways:block/bullwheel/large_base_pink",
+      "x": 90
+    }
+  }
+}

@@ -7,22 +7,20 @@ import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.NotNull;
 
 public enum BullwheelSize implements StringRepresentable, INamedIconOptions {
-    SMALL(AllIcons.I_PRIORITY_VERY_LOW, 2.5),
-    MEDIUM(AllIcons.I_PRIORITY_LOW, 3.5),
-    LARGE(AllIcons.I_PRIORITY_HIGH, 4.5);
-
-    public static final double MODEL_RADIUS = 2.5;
+    SMALL(AllIcons.I_PRIORITY_VERY_LOW, 3),
+    MEDIUM(AllIcons.I_PRIORITY_LOW, 4),
+    LARGE(AllIcons.I_PRIORITY_HIGH, 5);
 
     private final AllIcons icon;
-    public final double radius;
+    public final int radius;
 
-    BullwheelSize(AllIcons icon, double radius) {
+    BullwheelSize(AllIcons icon, int radius) {
         this.icon = icon;
         this.radius = radius;
     }
 
-    public float modelScale() {
-        return (float) (radius / MODEL_RADIUS);
+    public int getRadius() {
+        return radius;
     }
 
     @Override

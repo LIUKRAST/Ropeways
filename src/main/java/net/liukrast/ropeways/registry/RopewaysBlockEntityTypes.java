@@ -8,11 +8,13 @@ import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.RopeGripBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.SheaveBlockEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -21,8 +23,8 @@ public class RopewaysBlockEntityTypes {
     private static final DeferredRegister<BlockEntityType<?>> REGISTER = DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, Ropeways.CONSTANTS.getModId());
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SheaveBlockEntity>> SHEAVE = REGISTER.register("sheave", () -> BlockEntityType.Builder.of(SheaveBlockEntity::new, RopewaysBlocks.SHEAVE.get()).build(null));
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BullwheelBlockEntity>> BULLWHEEL = REGISTER.register("bullwheel", () -> BlockEntityType.Builder.of(BullwheelBlockEntity::new, RopewaysBlocks.BULLWHEEL.get()).build(null));
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeGripBlockEntity>> ROPE_GRIP = REGISTER.register("rope_grip", () -> BlockEntityType.Builder.of(RopeGripBlockEntity::new, RopewaysBlocks.ROPE_GRIP.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BullwheelBlockEntity>> BULLWHEEL = REGISTER.register("bullwheel", () -> BlockEntityType.Builder.of(BullwheelBlockEntity::new, RopewaysBlocks.BULLWHEELS.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RopeGripBlockEntity>> ROPE_GRIP = REGISTER.register("rope_grip", () -> BlockEntityType.Builder.of(RopeGripBlockEntity::new, RopewaysBlocks.ROPE_GRIPS.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
 
     private RopewaysBlockEntityTypes() {}
 

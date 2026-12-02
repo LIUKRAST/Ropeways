@@ -1,14 +1,19 @@
 package net.liukrast.ropeways;
 
+import com.simibubi.create.api.behaviour.interaction.MovingInteractionBehaviour;
 import com.simibubi.create.api.behaviour.movement.MovementBehaviour;
 import com.simibubi.create.api.stress.BlockStressValues;
 import net.liukrast.constants.Constants;
 import net.liukrast.ropeways.client.ClientRopeways;
+import net.liukrast.ropeways.datagen.RopewaysBlockModelProvider;
+import net.liukrast.ropeways.datagen.RopewaysBlockStateProvider;
 import net.liukrast.ropeways.datagen.RopewaysItemModelProvider;
 import net.liukrast.ropeways.datagen.RopewaysLanguageProvider;
 import net.liukrast.ropeways.datagen.tags.RopewaysBlockTagsProvider;
+import net.liukrast.ropeways.network.protocol.IronSeatSitPayload;
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.liukrast.ropeways.registry.*;
+import net.liukrast.ropeways.world.entity.IronSeatInteractionBehaviour;
 import net.liukrast.ropeways.world.entity.RopeGripMovementBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
@@ -49,13 +54,15 @@ public class Ropeways {
     private void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
         event.registrar(Ropeways.CONSTANTS.getModId())
                 .playToClient(RopeCircuitSyncPayload.TYPE, RopeCircuitSyncPayload.STREAM_CODEC,
-                        (payload, context) -> ClientRopeways.handle(payload));
+                        (payload, context) -> ClientRopeways.handle(payload))
+                .playToServer(IronSeatSitPayload.TYPE, IronSeatSitPayload.STREAM_CODEC, IronSeatSitPayload::handle);
     }
 
     @SubscribeEvent
     private void fmlCommonSetup(FMLCommonSetupEvent event) {
-        BlockStressValues.IMPACTS.register(RopewaysBlocks.BULLWHEEL.get(), () -> 8.0);
-        MovementBehaviour.REGISTRY.register(RopewaysBlocks.ROPE_GRIP.get(), new RopeGripMovementBehaviour());
+        RopewaysBlocks.BULLWHEELS.forEach((k, v) -> BlockStressValues.IMPACTS.register(v.get(), () -> 8.0));
+        RopewaysBlocks.ROPE_GRIPS.forEach((k, v) -> MovementBehaviour.REGISTRY.register(v.get(), new RopeGripMovementBehaviour()));
+        RopewaysBlocks.IRON_SEATS.forEach((k, v) -> MovingInteractionBehaviour.REGISTRY.register(v.get(), new IronSeatInteractionBehaviour()));
     }
 
     @SubscribeEvent
@@ -64,6 +71,8 @@ public class Ropeways {
         PackOutput output = generator.getPackOutput();
         ExistingFileHelper helper = event.getExistingFileHelper();
         generator.addProvider(event.includeClient(), new RopewaysLanguageProvider(output));
+        generator.addProvider(event.includeClient(), new RopewaysBlockModelProvider(output, helper));
+        generator.addProvider(event.includeClient(), new RopewaysBlockStateProvider(output, helper));
         generator.addProvider(event.includeClient(), new RopewaysItemModelProvider(output, helper));
         generator.addProvider(event.includeServer(), new RopewaysBlockTagsProvider(output, event.getLookupProvider(), helper));
     }

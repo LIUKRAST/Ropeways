@@ -116,6 +116,19 @@ public class RopewaySavedData extends SavedData {
         return circuit;
     }
 
+    /**
+     * Spreads the carriers of {@code circuit}'s master evenly, and gives the circuits linked to it the same shifts so
+     * double-rope carriers move in step on both ropes.
+     */
+    public void spreadEvenly(RopeCircuit circuit) {
+        RopeCircuit master = circuit.linkedTo() == null ? circuit : circuits.get(circuit.linkedTo());
+        if (master == null) master = circuit;
+        Map<UUID, Double> shifts = master.spreadEvenly();
+        for (RopeCircuit other : circuits.values())
+            if (master.id().equals(other.linkedTo())) other.follow(shifts, master.glideLength());
+        setDirty();
+    }
+
     public void dissolveAt(BlockPos pos) {
         UUID id = byNode.get(pos);
         if (id != null) remove(id);

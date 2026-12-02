@@ -71,8 +71,7 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
         Vec3 axisVec = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
         float factor = stationSpeed == null ? 1 : stationSpeed.getValue() / 100f;
         BullwheelSize size = getSize();
-        return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES,
-                CORNER_RADIUS * size.modelScale());
+        return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES, size.radius);
     }
 
     private void onStationSpeedChanged(int value) {

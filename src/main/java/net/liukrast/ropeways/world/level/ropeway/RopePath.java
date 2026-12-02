@@ -10,6 +10,7 @@ import java.util.List;
 public class RopePath {
     public static final double RAMP_LENGTH = 6;
     public static final double HEADING_WINDOW = 1.5;
+    public static final double DIRECTION_WINDOW = 0.75;
     private static final double MIN_HORIZONTAL = 0.25;
 
     private final List<Piece> pieces = new ArrayList<>();
@@ -155,6 +156,17 @@ public class RopePath {
         s = wrapS(s);
         int i = index(s);
         return pieces.get(i).tangent(local(i, s));
+    }
+
+    /**
+     * Rope direction around {@code s}, taken over a short chord. Unlike {@link #tangent} it does not
+     * jump at the joints between straight pieces (spans, slow-zone steps, polygon wraps), so it turns smoothly.
+     */
+    public Vec3 direction(double s) {
+        if (!isValid()) return new Vec3(1, 0, 0);
+        double window = DIRECTION_WINDOW / Math.max(factorAt(s), 0.05);
+        Vec3 chord = point(s + window).subtract(point(s - window));
+        return chord.lengthSqr() < 1e-12 ? tangent(s) : chord.normalize();
     }
 
     @Nullable

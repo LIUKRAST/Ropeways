@@ -4,6 +4,7 @@ import com.simibubi.create.content.contraptions.render.ContraptionEntityRenderer
 import com.simibubi.create.content.contraptions.render.ContraptionVisual;
 import dev.engine_room.flywheel.lib.visualization.SimpleEntityVisualizer;
 import net.liukrast.ropeways.client.ClientRopeways;
+import net.liukrast.ropeways.client.IronSeatClient;
 import net.liukrast.ropeways.client.RopePlacementPreview;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.registry.RopewaysEntityTypes;
@@ -29,6 +30,7 @@ public class RopewaysClient {
     private void clientTick(ClientTickEvent.Post event) {
         ClientRopeways.tick();
         RopePlacementPreview.tick();
+        IronSeatClient.tick();
     }
 
     @SubscribeEvent

@@ -1,0 +1,35 @@
+{
+  "parent": "ropeways:item/bullwheel",
+  "children": {
+    "base": {
+      "parent": "ropeways:block/bullwheel/large_base_blue",
+      "transform": {
+        "translation": [
+          0.5,
+          0.0,
+          0.5
+        ]
+      }
+    },
+    "rotating": {
+      "parent": "ropeways:block/bullwheel/large_rotating_blue",
+      "transform": {
+        "translation": [
+          0.5,
+          0.0,
+          0.5
+        ]
+      }
+    },
+    "shaft": {
+      "parent": "create:block/shaft"
+    }
+  },
+  "gui_light": "side",
+  "item_render_order": [
+    "rotating",
+    "base",
+    "shaft"
+  ],
+  "loader": "neoforge:composite"
+}

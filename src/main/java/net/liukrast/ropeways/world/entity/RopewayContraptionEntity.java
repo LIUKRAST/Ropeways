@@ -8,8 +8,8 @@ import com.simibubi.create.content.contraptions.StructureTransform;
 import dev.engine_room.flywheel.lib.transform.TransformStack;
 import net.createmod.catnip.math.VecHelper;
 import net.liukrast.ropeways.client.ClientRopeways;
-import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.registry.RopewaysEntityTypes;
+import net.liukrast.ropeways.world.level.block.RopeGripBlock;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
@@ -133,6 +133,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         boolean moving = !attachments.isEmpty() && paths[0] != null && paths[0].isValid()
                 && (level() instanceof ServerLevel server ? readServer(server, s) : readClient(s));
         if (!moving) {
+            // freeze the jaws: otherwise the last prev -> current step is replayed every tick
+            if (level().isClientSide) prevRopeDirections = ropeDirections.clone();
             setContraptionMotion(Vec3.ZERO);
             tickActors();
             return;
@@ -141,9 +143,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         if (level().isClientSide) trackRopeDirections(s);
 
         Vec3 heading = paths[0].heading(s[0]);
-        if (heading != null) yaw += Mth.wrapDegrees(headingDegrees(heading) - initialHeading - yaw);
+        if (heading != null) yaw = (float) (yaw + Mth.wrapDegrees(headingDegrees(heading) - initialHeading - yaw));
 
-        // place the anchor so that every clamp point (rotated around the anchor block center) sits on its rope
         Vec3 center = VecHelper.getCenterOf(BlockPos.ZERO);
         Vec3 target = Vec3.ZERO;
         for (int i = 0; i < s.length; i++) {
@@ -157,12 +158,10 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         tickActors();
     }
 
-    /** Angle, in degrees, of a horizontal direction: the convention {@code initialHeading} and the yaw use */
     public static double headingDegrees(Vec3 heading) {
         return Math.toDegrees(Math.atan2(-heading.z, heading.x));
     }
 
-    /** Horizontal direction the carrier faces, in its own (unrotated) coordinates */
     public Vec3 getLocalHeading(float partialTicks) {
         double angle = Math.toRadians(initialHeading + getViewYaw(partialTicks));
         return reverseRotation(new Vec3(Math.cos(angle), 0, -Math.sin(angle)), partialTicks);
@@ -175,7 +174,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         }
         for (int i = 0; i < s.length; i++) {
             RopePath path = paths[i] != null && paths[i].isValid() ? paths[i] : paths[0];
-            Vec3 direction = path.tangent(s[i]);
+            Vec3 direction = path.direction(s[i]);
             prevRopeDirections[i] = ropeDirections[i] == null ? direction : ropeDirections[i];
             ropeDirections[i] = direction;
         }
@@ -200,7 +199,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
                 setNodes(i, circuit.nodes());
                 entityData.set(ROPE_NODES, writeNodes());
             }
-            s[i] = circuit.sOf(carrier.u());
+            s[i] = circuit.sOf(carrier);
         }
         return true;
     }
@@ -210,7 +209,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
             RopePath path = paths[i] != null && paths[i].isValid() ? paths[i] : paths[0];
             double phase = ClientRopeways.phaseOf(attachments.get(i).circuit());
             if (Double.isNaN(phase)) return false;
-            double u = attachments.get(i).u() + phase;
+            double u = ClientRopeways.carrierU(attachments.get(i).circuit(), getUUID(), attachments.get(i).u()) + phase;
             s[i] = (u - Math.floor(u)) * path.cycle();
         }
         return true;
@@ -271,7 +270,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     @Override
     public boolean handlePlayerInteraction(Player player, BlockPos localPos, Direction side, InteractionHand hand) {
         StructureBlockInfo info = contraption == null ? null : contraption.getBlocks().get(localPos);
-        if (info != null && info.state().is(RopewaysBlocks.ROPE_GRIP.get()) && AllItems.WRENCH.isIn(player.getItemInHand(hand))) {
+        if (info != null && info.state().getBlock() instanceof RopeGripBlock && AllItems.WRENCH.isIn(player.getItemInHand(hand))) {
             if (!level().isClientSide) disassemble();
             return true;
         }
@@ -286,6 +285,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
                 RopeCircuit circuit = data.circuit(attachment.circuit());
                 if (circuit != null) circuit.removeCarrier(getUUID());
             }
+            RopeCircuit primary = attachments.isEmpty() ? null : data.circuit(attachments.getFirst().circuit());
+            if (primary != null) data.spreadEvenly(primary);
             data.setDirty();
         }
         super.remove(reason);

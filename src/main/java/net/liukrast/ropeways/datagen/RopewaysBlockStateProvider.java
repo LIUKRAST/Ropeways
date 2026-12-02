@@ -1,0 +1,43 @@
+package net.liukrast.ropeways.datagen;
+
+import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.registry.RopewaysBlocks;
+import net.minecraft.core.Direction;
+import net.minecraft.data.PackOutput;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
+import net.neoforged.neoforge.client.model.generators.ModelFile;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
+
+public class RopewaysBlockStateProvider extends BlockStateProvider {
+    public RopewaysBlockStateProvider(PackOutput output, ExistingFileHelper existingFileHelper) {
+        super(output, Ropeways.CONSTANTS.getModId(), existingFileHelper);
+    }
+
+    @Override
+    protected void registerStatesAndModels() {
+        for(var b : RopewaysBlocks.IRON_SEATS.entrySet()) {
+            simpleBlock(b.getValue().get(), ConfiguredModel.builder()
+                    .modelFile(new ModelFile.ExistingModelFile(modLoc("block/iron_seat/" + b.getKey().getSerializedName()), models().existingFileHelper))
+                    .build());
+        }
+
+        for (var b : RopewaysBlocks.BULLWHEELS.entrySet()) {
+            ModelFile model = new ModelFile.ExistingModelFile(
+                    modLoc("block/bullwheel/large_base_" + b.getKey().getSerializedName()),
+                    models().existingFileHelper);
+
+            getVariantBuilder(b.getValue().get()).forAllStatesExcept(state -> {
+                Direction.Axis axis = state.getValue(BlockStateProperties.AXIS);
+                ConfiguredModel.Builder<?> builder = ConfiguredModel.builder().modelFile(model);
+
+                switch (axis) {
+                    case X -> builder.rotationX(90).rotationY(90);
+                    case Z -> builder.rotationX(90);
+                }
+                return builder.build();
+            });
+        }
+    }
+}

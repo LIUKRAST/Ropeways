@@ -7,9 +7,9 @@ import com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
-import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.entity.RopewayContraption;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
+import net.liukrast.ropeways.world.level.block.RopeGripBlock;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
@@ -78,7 +78,7 @@ public class RopeGripBlockEntity extends SmartBlockEntity implements IDisplayAss
 
         List<BlockPos> grips = new ArrayList<>();
         for (StructureBlockInfo info : contraption.getBlocks().values())
-            if (RopewaysBlocks.ROPE_GRIP.get() == info.state().getBlock()) grips.add(info.pos());
+            if(info.state().getBlock() instanceof RopeGripBlock) grips.add(info.pos());
         grips.sort(Comparator.comparing(p -> !p.equals(BlockPos.ZERO)));
         if (grips.size() > 2) throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.too_many_grips"));
 
@@ -105,6 +105,11 @@ public class RopeGripBlockEntity extends SmartBlockEntity implements IDisplayAss
             if (secondary.linkedTo() != null && !secondary.linkedTo().equals(primary.id())
                     || primary.linkedTo() != null)
                 throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.ropes_not_parallel"));
+            for (UUID other : secondary.carriers().keySet())
+                if (primary.carrier(other) == null)
+                    throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.ropes_not_parallel"));
+        } else if (primary.linkedTo() != null) {
+            throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.second_rope"));
         }
 
         double radius = contraption.horizontalRadius();
@@ -124,7 +129,7 @@ public class RopeGripBlockEntity extends SmartBlockEntity implements IDisplayAss
             circuit.addCarrier(entity.getUUID(), attachments.get(i).u(), radius);
         }
         if (secondary != null) secondary.setLinkedTo(primary.id());
-        data.setDirty();
+        data.spreadEvenly(primary);
 
         AllSoundEvents.CONTRAPTION_ASSEMBLE.playOnServer(level, worldPosition);
         level.addFreshEntity(entity);

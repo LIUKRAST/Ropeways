@@ -13,8 +13,19 @@ import java.util.List;
 import java.util.UUID;
 
 public record RopeCircuitSyncPayload(UUID id, List<BlockPos> nodes, double phase, double phaseDelta, double travel,
-                                     float speed, long gameTime) implements CustomPacketPayload {
+                                     float speed, long gameTime, double odometer, double glideStart, double glideLength,
+                                     List<CarrierSync> carriers) implements CustomPacketPayload {
     public static final Type<RopeCircuitSyncPayload> TYPE = new Type<>(Ropeways.CONSTANTS.id("circuit_sync"));
+
+    public record CarrierSync(UUID id, double from, double shift) {
+        static final StreamCodec<FriendlyByteBuf, CarrierSync> STREAM_CODEC = StreamCodec.of(
+                (buf, c) -> {
+                    UUIDUtil.STREAM_CODEC.encode(buf, c.id);
+                    buf.writeDouble(c.from);
+                    buf.writeDouble(c.shift);
+                },
+                buf -> new CarrierSync(UUIDUtil.STREAM_CODEC.decode(buf), buf.readDouble(), buf.readDouble()));
+    }
 
     public static final StreamCodec<FriendlyByteBuf, RopeCircuitSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {
@@ -25,11 +36,17 @@ public record RopeCircuitSyncPayload(UUID id, List<BlockPos> nodes, double phase
                 buf.writeDouble(p.travel);
                 buf.writeFloat(p.speed);
                 buf.writeLong(p.gameTime);
+                buf.writeDouble(p.odometer);
+                buf.writeDouble(p.glideStart);
+                buf.writeDouble(p.glideLength);
+                CarrierSync.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, p.carriers);
             },
             buf -> new RopeCircuitSyncPayload(
                     UUIDUtil.STREAM_CODEC.decode(buf),
                     BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf),
-                    buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readLong())
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readLong(),
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    CarrierSync.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf))
     );
 
     @Override

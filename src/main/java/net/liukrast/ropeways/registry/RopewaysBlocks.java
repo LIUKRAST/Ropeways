@@ -3,9 +3,11 @@ package net.liukrast.ropeways.registry;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
 import net.liukrast.ropeways.world.level.block.BullwheelStructuralBlock;
+import net.liukrast.ropeways.world.level.block.IronSeatBlock;
 import net.liukrast.ropeways.world.level.block.RopeGripBlock;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -13,19 +15,32 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.Arrays;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 public class RopewaysBlocks {
     private static final DeferredRegister.Blocks REGISTER = DeferredRegister.createBlocks(Ropeways.CONSTANTS.getModId());
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Ropeways.CONSTANTS.getModId());
 
     public static final DeferredBlock<SheaveBlock> SHEAVE = REGISTER.register("sheave", () -> new SheaveBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
-    public static final DeferredBlock<BullwheelBlock> BULLWHEEL = REGISTER.register("bullwheel", () -> new BullwheelBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STRIPPED_SPRUCE_WOOD).noOcclusion()));
+
     public static final DeferredBlock<BullwheelStructuralBlock> BULLWHEEL_STRUCTURE = REGISTER.register("bullwheel_structure", () -> new BullwheelStructuralBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STRIPPED_SPRUCE_WOOD).noOcclusion().noLootTable()));
-    public static final DeferredBlock<RopeGripBlock> ROPE_GRIP = REGISTER.register("rope_grip", () -> new RopeGripBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
+    public static final Map<DyeColor, DeferredBlock<BullwheelBlock>> BULLWHEELS = dyed(col -> REGISTER.register(col.getSerializedName() + "_bullwheel", () -> new BullwheelBlock(col, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion())));
+    public static final Map<DyeColor, DeferredBlock<RopeGripBlock>> ROPE_GRIPS = dyed(col -> REGISTER.register(col.getSerializedName() + "_rope_grip", () -> new RopeGripBlock(col, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion())));
+    public static final Map<DyeColor, DeferredBlock<IronSeatBlock>> IRON_SEATS = dyed(col -> REGISTER.register(col.getSerializedName() + "_iron_seat", () -> new IronSeatBlock(col, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK))));
 
     static {
         ITEMS.register("sheave", () -> new BlockItem(SHEAVE.get(), new Item.Properties()));
-        ITEMS.register("bullwheel", () -> new BlockItem(BULLWHEEL.get(), new Item.Properties()));
-        ITEMS.register("rope_grip", () -> new BlockItem(ROPE_GRIP.get(), new Item.Properties()));
+        dyed(col -> ITEMS.register(col.getSerializedName() + "_bullwheel", () -> new BlockItem(BULLWHEELS.get(col).get(), new Item.Properties())));
+        dyed(col -> ITEMS.register(col.getSerializedName() + "_rope_grip", () -> new BlockItem(ROPE_GRIPS.get(col).get(), new Item.Properties())));
+        dyed(col -> ITEMS.register(col.getSerializedName() + "_iron_seat", () -> new BlockItem(IRON_SEATS.get(col).get(), new Item.Properties())));
+    }
+
+    private static <T> Map<DyeColor, T> dyed(Function<DyeColor, T> fun) {
+        return Arrays.stream(DyeColor.values()).collect(Collectors.toMap(Function.identity(), fun));
     }
 
     private RopewaysBlocks() {}

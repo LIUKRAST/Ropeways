@@ -1,3 +1,4 @@
-// 1.21.1	2026-11-30T17:25:30.244407417	Tags for minecraft:block mod id ropeways
-4801d40ed43b4c7a8b425a560193ad6b3c1a4014 data/minecraft/tags/block/mineable/axe.json
-4d66ea06b3053881ddf874fdfc5e16c8d270aded data/minecraft/tags/block/mineable/pickaxe.json
+// 1.21.1	2026-12-03T00:33:02.318092947	Tags for minecraft:block mod id ropeways
+8c6c6e5dfbdedbe2f487f382c6c1c7a4f169b9d3 data/create/tags/block/seats.json
+d04bbf40aaa7f7bf8a66dacc81c37d964f8d9f7b data/minecraft/tags/block/mineable/axe.json
+7770df2a8ba0d0629076dd5d39796ef594d874bd data/minecraft/tags/block/mineable/pickaxe.json

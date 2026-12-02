@@ -1,12 +1,15 @@
 package net.liukrast.ropeways.datagen.tags;
 
+import com.simibubi.create.AllTags;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
@@ -18,7 +21,11 @@ public class RopewaysBlockTagsProvider extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
-        tag(BlockTags.MINEABLE_WITH_AXE).add(RopewaysBlocks.BULLWHEEL.get(), RopewaysBlocks.BULLWHEEL_STRUCTURE.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.SHEAVE.get(), RopewaysBlocks.ROPE_GRIP.get());
+        tag(BlockTags.MINEABLE_WITH_AXE).add(RopewaysBlocks.BULLWHEEL_STRUCTURE.get());
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.BULLWHEELS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.ROPE_GRIPS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.IRON_SEATS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.SHEAVE.get());
+        tag(AllTags.AllBlockTags.SEATS.tag).add(RopewaysBlocks.IRON_SEATS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
     }
 }

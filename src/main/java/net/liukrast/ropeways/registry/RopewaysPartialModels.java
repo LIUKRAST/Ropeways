@@ -2,19 +2,41 @@ package net.liukrast.ropeways.registry;
 
 import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.world.level.block.DyedBlock;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 public class RopewaysPartialModels {
     public static final PartialModel SHEAVE_HEAD_SMALL = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head_small"));
     public static final PartialModel SHEAVE_HEAD_MEDIUM = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head_medium"));
     public static final PartialModel SHEAVE_HEAD = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head"));
 
-    public static final PartialModel BULLWHEEL_OCTAGON = PartialModel.of(Ropeways.CONSTANTS.id("block/bullwheel_octagon"));
+    public static final Dyed BULLWHEEL_ROTATING = new Dyed("bullwheel/large_rotating_%s");
 
-    public static final PartialModel ROPE_GRIP_ARM = PartialModel.of(Ropeways.CONSTANTS.id("block/rope_grip_arm"));
-    public static final PartialModel ROPE_GRIP_JAW = PartialModel.of(Ropeways.CONSTANTS.id("block/rope_grip_jaw"));
-    public static final PartialModel BULLWHEEL_AXIS = PartialModel.of(Ropeways.CONSTANTS.id("block/bullwheel_axis"));
+    public static final Dyed ROPE_GRIP_ARM = new Dyed("rope_grip_arm");
+    public static final Dyed ROPE_GRIP_JAW = new Dyed("rope_grip_jaw");
 
     private RopewaysPartialModels() {}
 
     public static void init() {}
+
+    public static final class Dyed {
+        private final Map<DyeColor, PartialModel> models = new EnumMap<>(DyeColor.class);
+
+        private Dyed(String name) {
+            for (DyeColor color : DyeColor.values())
+                models.put(color, PartialModel.of(Ropeways.CONSTANTS.id("block/" + String.format(name, color.getSerializedName()))));
+        }
+
+        public PartialModel get(DyeColor color) {
+            return models.get(color);
+        }
+
+        public PartialModel get(BlockState state) {
+            return state.getBlock() instanceof DyedBlock db ? get(db.getColor()) : null;
+        }
+    }
 }

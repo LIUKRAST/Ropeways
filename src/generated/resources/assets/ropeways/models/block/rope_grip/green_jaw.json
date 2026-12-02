@@ -1,0 +1,7 @@
+{
+  "parent": "ropeways:block/rope_grip/jaw",
+  "textures": {
+    "0": "ropeways:block/rope_grip/green",
+    "particle": "ropeways:block/rope_grip/green"
+  }
+}
