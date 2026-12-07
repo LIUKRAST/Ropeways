@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record RopeCircuitSyncPayload(UUID id, List<BlockPos> nodes, double phase, double phaseDelta, double travel,
-                                     float speed, long gameTime, double odometer, double glideStart, double glideLength,
+                                     float speed, boolean jammed, long gameTime, double odometer, double glideStart, double glideLength,
                                      List<CarrierSync> carriers) implements CustomPacketPayload {
     public static final Type<RopeCircuitSyncPayload> TYPE = new Type<>(Ropeways.CONSTANTS.id("circuit_sync"));
 
@@ -35,6 +35,7 @@ public record RopeCircuitSyncPayload(UUID id, List<BlockPos> nodes, double phase
                 buf.writeDouble(p.phaseDelta);
                 buf.writeDouble(p.travel);
                 buf.writeFloat(p.speed);
+                buf.writeBoolean(p.jammed);
                 buf.writeLong(p.gameTime);
                 buf.writeDouble(p.odometer);
                 buf.writeDouble(p.glideStart);
@@ -44,7 +45,7 @@ public record RopeCircuitSyncPayload(UUID id, List<BlockPos> nodes, double phase
             buf -> new RopeCircuitSyncPayload(
                     UUIDUtil.STREAM_CODEC.decode(buf),
                     BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf),
-                    buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readLong(),
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readBoolean(), buf.readLong(),
                     buf.readDouble(), buf.readDouble(), buf.readDouble(),
                     CarrierSync.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf))
     );

@@ -13,8 +13,8 @@ import java.util.*;
 
 public class RopeCircuit {
     public static final double MARGIN = 1.0;
-    /** While regrouping, a carrier moves at most this fraction of the rope speed faster or slower than the rope */
     public static final double MAX_SLIP = 0.25;
+    public static final float SPEED_TOLERANCE = 0.01f;
 
     private final UUID id;
     private List<RopeNode> nodes;
@@ -24,23 +24,35 @@ public class RopeCircuit {
     private double travel;
     private boolean syncNeeded = true;
     private float speed;
-    private float pendingSpeed;
-    private long drivenTick = -1;
+    private boolean jammed;
+    private float power;
+    private final Map<BlockPos, Driver> drivers = new HashMap<>();
+    private final Map<BlockPos, Long> generators = new HashMap<>();
     @Nullable private UUID linkedTo;
     private final Map<UUID, Carrier> carriers = new LinkedHashMap<>();
-    /** Rope travelled in either direction, in cycles: drives the regrouping glide, so it stops with the rope */
     private double odometer;
     private double glideStart;
-    /** Length of the current regrouping glide, in cycles of odometer; 0 when none is running */
     private double glideLength;
 
-    /**
-     * A carrier sits at {@code from + shift * glide progress}: every carrier of the circuit shares the same progress,
-     * so their order never changes and the gaps between them change linearly from the old to the new spacing.
-     */
     public record Carrier(double from, double shift, double halfLength) {
         public double u(double progress) {
             return from + shift * progress;
+        }
+    }
+
+    private static final class Driver {
+        float ropeSpeed;
+        float power;
+        long lastTick;
+
+        Driver(float ropeSpeed, float power, long lastTick) {
+            this.ropeSpeed = ropeSpeed;
+            this.power = power;
+            this.lastTick = lastTick;
+        }
+
+        boolean live(long gameTime) {
+            return gameTime - lastTick <= 1;
         }
     }
 
@@ -54,6 +66,7 @@ public class RopeCircuit {
     public List<RopeNode> nodes() { return nodes; }
     public RopePath path() { return path; }
     public float speed() { return speed; }
+    public boolean jammed() { return jammed; }
     public Map<UUID, Carrier> carriers() { return Collections.unmodifiableMap(carriers); }
     @Nullable public UUID linkedTo() { return linkedTo; }
     public void setLinkedTo(@Nullable UUID linkedTo) { this.linkedTo = linkedTo; }
@@ -63,25 +76,71 @@ public class RopeCircuit {
         return false;
     }
 
-    public void drive(long gameTime, float ropeSpeed) {
-        if (drivenTick != gameTime || Math.abs(ropeSpeed) > Math.abs(pendingSpeed)) pendingSpeed = ropeSpeed;
-        drivenTick = gameTime;
+    public void drive(BlockPos pos, long gameTime, float ropeSpeed, float power) {
+        Driver driver = drivers.get(pos);
+        if (driver == null) drivers.put(pos, new Driver(ropeSpeed, power, gameTime));
+        else {
+            driver.ropeSpeed = ropeSpeed;
+            driver.power = power;
+            driver.lastTick = gameTime;
+        }
     }
 
-    void tick(long gameTime, @Nullable RopeCircuit master, boolean driversTicking) {
+    public void release(BlockPos pos) {
+        drivers.remove(pos);
+    }
+
+    public boolean isDriver(BlockPos pos) {
+        return drivers.containsKey(pos);
+    }
+
+    public void generate(BlockPos pos, long gameTime) {
+        generators.put(pos, gameTime);
+    }
+
+    public float powerPerGenerator() {
+        return generators.isEmpty() ? 0 : power / generators.size();
+    }
+
+    void tick(long gameTime, @Nullable RopeCircuit master) {
         float oldSpeed = speed;
+        boolean oldJammed = jammed;
+        generators.values().removeIf(tick -> gameTime - tick > 1);
+        drivers.keySet().removeIf(pos -> !contains(pos));
         if (master != null) {
             speed = (float) (master.lastDelta * path.cycle());
             lastDelta = master.lastDelta;
+            jammed = master.jammed;
+            power = 0;
         } else {
-            if (drivenTick == gameTime) speed = pendingSpeed;
-            else if (driversTicking) speed = 0;
+            resolveDrivers(gameTime);
             lastDelta = path.cycle() > 0 ? speed / path.cycle() : 0;
         }
         phase = frac(phase + lastDelta);
         odometer += Math.abs(lastDelta);
         travel += speed;
-        if (oldSpeed != speed) syncNeeded = true;
+        if (oldSpeed != speed || oldJammed != jammed) syncNeeded = true;
+    }
+
+    private void resolveDrivers(long gameTime) {
+        jammed = false;
+        power = 0;
+        if (drivers.isEmpty()) {
+            speed = 0;
+            return;
+        }
+        float common = Float.NaN;
+        for (Driver driver : drivers.values()) {
+            if (Float.isNaN(common)) common = driver.ropeSpeed;
+            else if (Math.abs(driver.ropeSpeed - common) > SPEED_TOLERANCE * Math.max(Math.abs(common), 1e-3f)) jammed = true;
+            if (driver.live(gameTime)) power += driver.power;
+        }
+        if (jammed) {
+            speed = 0;
+            power = 0;
+            return;
+        }
+        speed = common;
     }
 
     boolean consumeSyncNeeded() {
@@ -95,11 +154,9 @@ public class RopeCircuit {
         for (RopeNode node : nodes) positions.add(node.pos());
         List<RopeCircuitSyncPayload.CarrierSync> list = new ArrayList<>();
         carriers.forEach((uuid, c) -> list.add(new RopeCircuitSyncPayload.CarrierSync(uuid, c.from(), c.shift())));
-        return new RopeCircuitSyncPayload(id, positions, phase, lastDelta, travel, speed, gameTime,
+        return new RopeCircuitSyncPayload(id, positions, phase, lastDelta, travel, speed, jammed, gameTime,
                 odometer, glideStart, glideLength, list);
     }
-
-    // ---------------------------------------------------------------- carriers
 
     public double sOf(double u) {
         return frac(phase + u) * path.cycle();
@@ -172,8 +229,6 @@ public class RopeCircuit {
         carriers.remove(carrier);
     }
 
-    // ---------------------------------------------------------------- even spacing
-    
     public Map<UUID, Double> spreadEvenly() {
         List<Map.Entry<UUID, Double>> current = new ArrayList<>();
         for (Map.Entry<UUID, Carrier> e : carriers.entrySet()) current.add(Map.entry(e.getKey(), uOf(e.getValue())));
@@ -257,7 +312,6 @@ public class RopeCircuit {
         return v - Math.floor(v);
     }
 
-
     public CompoundTag write() {
         CompoundTag tag = new CompoundTag();
         tag.putUUID("Id", id);
@@ -271,6 +325,14 @@ public class RopeCircuit {
         tag.putDouble("GlideStart", glideStart);
         tag.putDouble("GlideLength", glideLength);
         if (linkedTo != null) tag.putUUID("LinkedTo", linkedTo);
+        ListTag driverList = new ListTag();
+        drivers.forEach((pos, driver) -> {
+            CompoundTag dt = new CompoundTag();
+            dt.putLong("Pos", pos.asLong());
+            dt.putFloat("Speed", driver.ropeSpeed);
+            driverList.add(dt);
+        });
+        tag.put("Drivers", driverList);
         ListTag carrierList = new ListTag();
         carriers.forEach((uuid, c) -> {
             CompoundTag ct = new CompoundTag();
@@ -293,6 +355,10 @@ public class RopeCircuit {
         circuit.glideStart = tag.getDouble("GlideStart");
         circuit.glideLength = tag.getDouble("GlideLength");
         if (tag.hasUUID("LinkedTo")) circuit.linkedTo = tag.getUUID("LinkedTo");
+        for (Tag t : tag.getList("Drivers", Tag.TAG_COMPOUND)) {
+            CompoundTag dt = (CompoundTag) t;
+            circuit.drivers.put(BlockPos.of(dt.getLong("Pos")), new Driver(dt.getFloat("Speed"), 0, Long.MIN_VALUE / 2));
+        }
         for (Tag t : tag.getList("Carriers", Tag.TAG_COMPOUND)) {
             CompoundTag ct = (CompoundTag) t;
             circuit.carriers.put(ct.getUUID("Id"), new Carrier(ct.getDouble("U"), ct.getDouble("Shift"), ct.getDouble("Half")));

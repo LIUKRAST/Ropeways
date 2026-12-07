@@ -1,0 +1,7 @@
+{
+  "parent": "ropeways:block/bullwheel/medium_rotating",
+  "textures": {
+    "particle": "ropeways:block/bullwheel/black",
+    "texture": "ropeways:block/bullwheel/black"
+  }
+}

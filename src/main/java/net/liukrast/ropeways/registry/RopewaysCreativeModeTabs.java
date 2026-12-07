@@ -4,8 +4,12 @@ import net.liukrast.ropeways.Ropeways;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.Map;
 
 public class RopewaysCreativeModeTabs {
     private static final DeferredRegister<CreativeModeTab> REGISTER = DeferredRegister.create(BuiltInRegistries.CREATIVE_MODE_TAB, Ropeways.CONSTANTS.getModId());
@@ -13,13 +17,20 @@ public class RopewaysCreativeModeTabs {
     static {
         REGISTER.register("main_tab", () -> Ropeways.CONSTANTS.createMainTab(RopewaysBlocks.SHEAVE::toStack)
                 .displayItems((pars, out) -> {
-                    out.accept(RopewaysBlocks.BULLWHEELS.get(DyeColor.RED));
+                    dyed(out, RopewaysBlocks.BULLWHEELS);
                     out.accept(RopewaysBlocks.SHEAVE.get());
-                    out.accept(RopewaysBlocks.ROPE_GRIPS.get(DyeColor.RED));
-                    out.accept(RopewaysBlocks.IRON_SEATS.get(DyeColor.RED));
+                    dyed(out, RopewaysBlocks.ROPE_GRIPS);
+                    dyed(out, RopewaysBlocks.IRON_SEATS);
                     out.accept(RopewaysItems.ROPE.get());
                 })
                 .build());
+    }
+
+    private static void dyed(CreativeModeTab.Output out, Map<DyeColor, ? extends DeferredBlock<?>> blocks) {
+        for (DyeColor color : DyeColor.values())
+            out.accept(new ItemStack(blocks.get(color)), color == DyeColor.RED
+                    ? CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS
+                    : CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
     }
 
     private RopewaysCreativeModeTabs() {}

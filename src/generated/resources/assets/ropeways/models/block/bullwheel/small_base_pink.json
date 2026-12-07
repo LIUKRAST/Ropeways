@@ -1,0 +1,7 @@
+{
+  "parent": "ropeways:block/bullwheel/small_base",
+  "textures": {
+    "particle": "ropeways:block/bullwheel/pink",
+    "texture": "ropeways:block/bullwheel/pink"
+  }
+}

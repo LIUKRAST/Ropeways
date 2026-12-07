@@ -1,15 +1,39 @@
 {
   "variants": {
-    "axis=x": {
+    "axis=x,size=large": {
       "model": "ropeways:block/bullwheel/large_base_orange",
       "x": 90,
       "y": 90
     },
-    "axis=y": {
+    "axis=x,size=medium": {
+      "model": "ropeways:block/bullwheel/medium_base_orange",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,size=small": {
+      "model": "ropeways:block/bullwheel/small_base_orange",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,size=large": {
       "model": "ropeways:block/bullwheel/large_base_orange"
     },
-    "axis=z": {
+    "axis=y,size=medium": {
+      "model": "ropeways:block/bullwheel/medium_base_orange"
+    },
+    "axis=y,size=small": {
+      "model": "ropeways:block/bullwheel/small_base_orange"
+    },
+    "axis=z,size=large": {
       "model": "ropeways:block/bullwheel/large_base_orange",
+      "x": 90
+    },
+    "axis=z,size=medium": {
+      "model": "ropeways:block/bullwheel/medium_base_orange",
+      "x": 90
+    },
+    "axis=z,size=small": {
+      "model": "ropeways:block/bullwheel/small_base_orange",
       "x": 90
     }
   }

@@ -12,6 +12,7 @@ public class RopePath {
     public static final double HEADING_WINDOW = 1.5;
     public static final double DIRECTION_WINDOW = 0.75;
     private static final double MIN_HORIZONTAL = 0.25;
+    private static final double HEADING_STEP = 0.25;
 
     private final List<Piece> pieces = new ArrayList<>();
     private final List<RopeGeometry.Wrap> wraps = new ArrayList<>();
@@ -20,6 +21,8 @@ public class RopePath {
     private double length;
     private float minFactor = 1;
     private double spacingFactor = 1;
+    @Nullable private Vec3[] headings = new Vec3[0];
+    private double headingStep = 1;
 
     public interface Piece {
         double length();
@@ -60,6 +63,7 @@ public class RopePath {
             path.addSpan(wrap.out(), path.wraps.get((i + 1) % n).in(), node.speedFactor(), next.speedFactor());
         }
         path.bake();
+        path.bakeHeadings();
         return path;
     }
 
@@ -158,10 +162,6 @@ public class RopePath {
         return pieces.get(i).tangent(local(i, s));
     }
 
-    /**
-     * Rope direction around {@code s}, taken over a short chord. Unlike {@link #tangent} it does not
-     * jump at the joints between straight pieces (spans, slow-zone steps, polygon wraps), so it turns smoothly.
-     */
     public Vec3 direction(double s) {
         if (!isValid()) return new Vec3(1, 0, 0);
         double window = DIRECTION_WINDOW / Math.max(factorAt(s), 0.05);
@@ -169,12 +169,42 @@ public class RopePath {
         return chord.lengthSqr() < 1e-12 ? tangent(s) : chord.normalize();
     }
 
+    private void bakeHeadings() {
+        if (!isValid()) return;
+        int count = Math.max(64, Mth.ceil(cycle / HEADING_STEP));
+        headingStep = cycle / count;
+        headings = new Vec3[count];
+        int first = 0;
+        for (int i = 0; i < pieces.size(); i++)
+            if (pieces.get(i) instanceof Line) {
+                first = Math.min((int) (starts[i] / headingStep), count - 1);
+                break;
+            }
+        Vec3 previous = null;
+        for (int j = 0; j < count; j++) {
+            int k = (first + j) % count;
+            Vec3 raw = rawHeading(k * headingStep);
+            if (raw != null && previous != null && raw.dot(previous) < 0) raw = raw.reverse();
+            if (raw != null) previous = raw;
+            headings[k] = previous;
+        }
+        for (int j = 0; j < count && headings[(first + j) % count] == null; j++)
+            headings[(first + j) % count] = previous;
+    }
+
     @Nullable
     public Vec3 heading(double s) {
+        Vec3 raw = rawHeading(s);
+        if (raw == null || headings.length == 0) return raw;
+        Vec3 reference = headings[Math.min((int) (wrapS(s) / headingStep), headings.length - 1)];
+        return reference != null && raw.dot(reference) < 0 ? raw.reverse() : raw;
+    }
+
+    @Nullable
+    private Vec3 rawHeading(double s) {
         double scanned = 0;
         double at = s;
         while (scanned <= cycle) {
-            // inside slow zones one unit of rope time covers less rope
             double window = HEADING_WINDOW / Math.max(factorAt(at), 0.05);
             Vec3 chord = point(at + window).subtract(point(at - window));
             double horizontal = Math.hypot(chord.x, chord.z);

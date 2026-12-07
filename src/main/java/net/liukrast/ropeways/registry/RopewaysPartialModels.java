@@ -3,6 +3,7 @@ package net.liukrast.ropeways.registry;
 import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.world.level.block.DyedBlock;
+import net.liukrast.ropeways.world.level.block.state.properties.BullwheelSize;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -14,10 +15,15 @@ public class RopewaysPartialModels {
     public static final PartialModel SHEAVE_HEAD_MEDIUM = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head_medium"));
     public static final PartialModel SHEAVE_HEAD = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head"));
 
-    public static final Dyed BULLWHEEL_ROTATING = new Dyed("bullwheel/large_rotating_%s");
+    public static final Map<BullwheelSize, Dyed> BULLWHEEL_ROTATING = new EnumMap<>(BullwheelSize.class);
 
-    public static final Dyed ROPE_GRIP_ARM = new Dyed("rope_grip_arm");
-    public static final Dyed ROPE_GRIP_JAW = new Dyed("rope_grip_jaw");
+    static {
+        for (BullwheelSize size : BullwheelSize.values())
+            BULLWHEEL_ROTATING.put(size, new Dyed("bullwheel/" + size.getSerializedName() + "_rotating_%s"));
+    }
+
+    public static final Dyed ROPE_GRIP_ARM = new Dyed("rope_grip/%s_arm");
+    public static final Dyed ROPE_GRIP_JAW = new Dyed("rope_grip/%s_jaw");
 
     private RopewaysPartialModels() {}
 

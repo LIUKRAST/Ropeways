@@ -6,6 +6,7 @@ import net.createmod.catnip.data.Iterate;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
+import net.liukrast.ropeways.world.level.block.state.properties.BullwheelSize;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
@@ -29,6 +30,9 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -40,16 +44,41 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<BullwheelBlockEntity>, DyedBlock {
+    public static final EnumProperty<BullwheelSize> SIZE = EnumProperty.create("size", BullwheelSize.class);
 
-    private static final VoxelShape SHAPE_X = box(3, 0, 0, 13, 16, 16);
-    private static final VoxelShape SHAPE_Y = box(0, 3, 0, 16, 13, 16);
-    private static final VoxelShape SHAPE_Z = box(0, 0, 3, 16, 16, 13);
+    public static final VoxelShape SHAPE_X = box(3, 0, 0, 13, 16, 16);
+    public static final VoxelShape SHAPE_Y = box(0, 3, 0, 16, 13, 16);
+    public static final VoxelShape SHAPE_Z = box(0, 0, 3, 16, 16, 13);
 
     private final DyeColor color;
 
     public BullwheelBlock(DyeColor color, Properties properties) {
         super(properties);
         this.color = color;
+        registerDefaultState(defaultBlockState().setValue(SIZE, BullwheelSize.SMALL));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder.add(SIZE));
+    }
+
+    public static VoxelShape shape(Axis axis) {
+        return switch (axis) {
+            case X -> SHAPE_X;
+            case Y -> SHAPE_Y;
+            case Z -> SHAPE_Z;
+        };
+    }
+
+    public static AABB wheelBounds(BlockPos pos, BlockState state) {
+        Axis axis = state.getValue(AXIS);
+        double radius = state.getValue(SIZE).radius;
+        double half = 5 / 16d;
+        return new AABB(pos).deflate(0.5).inflate(
+                axis == Axis.X ? half : radius,
+                axis == Axis.Y ? half : radius,
+                axis == Axis.Z ? half : radius);
     }
 
     @Override
@@ -81,11 +110,16 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(AXIS)) {
-            case X -> SHAPE_X;
-            case Y -> SHAPE_Y;
-            case Z -> SHAPE_Z;
-        };
+        return shape(state.getValue(AXIS));
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (newState.getBlock() instanceof BullwheelBlock && !state.is(newState.getBlock())) {
+            level.removeBlockEntity(pos);
+            return;
+        }
+        super.onRemove(state, level, pos, newState, isMoving);
     }
 
     @Override
@@ -125,7 +159,8 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
                 BlockPos structurePos = (secondary ? pos.relative(side) : pos).relative(targetSide);
                 BlockState occupied = level.getBlockState(structurePos);
                 BlockState required = RopewaysBlocks.BULLWHEEL_STRUCTURE.get().defaultBlockState()
-                        .setValue(BullwheelStructuralBlock.FACING, targetSide.getOpposite());
+                        .setValue(BullwheelStructuralBlock.FACING, targetSide.getOpposite())
+                        .setValue(BullwheelStructuralBlock.AXIS, axis);
                 if (occupied == required) continue;
                 if (!occupied.canBeReplaced()) {
                     level.destroyBlock(pos, true);

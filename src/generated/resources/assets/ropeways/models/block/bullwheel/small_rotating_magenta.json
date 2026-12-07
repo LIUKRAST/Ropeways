@@ -1,0 +1,7 @@
+{
+  "parent": "ropeways:block/bullwheel/small_rotating",
+  "textures": {
+    "particle": "ropeways:block/bullwheel/magenta",
+    "texture": "ropeways:block/bullwheel/magenta"
+  }
+}

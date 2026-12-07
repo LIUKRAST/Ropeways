@@ -31,7 +31,6 @@ public final class RopeConnectionHandler {
     public record Plan(RopeLinkBehaviour source, RopeLinkBehaviour target, @Nullable RopeLinkBehaviour reverse, double distance) {
         boolean apply(int cost) {
             if (reverse != null && !reverse.reverseChain()) return false;
-            // the merged chain keeps the thickness of the side that already had rope
             int size = source.getPrev() != null || target.getNext() == null ? source.getRopeSize() : target.getRopeSize();
             source.linkTo(target, cost);
             RopeChains.setRopeSize(source.getWorld(), source, size);
@@ -102,6 +101,7 @@ public final class RopeConnectionHandler {
         if (source == null || link == null) return new Attempt(null, "rope.no_connection");
         List<RopeLinkBehaviour> sourceGroup = RopeChains.train(level, source);
         if (sourceGroup.contains(link)) return new Attempt(null, "rope.cancelled");
+        if (!sameDriverAxis(level, source, link)) return new Attempt(null, "rope.bullwheel_axis");
         Plan plan = plan(level, sourceGroup, RopeChains.train(level, link), true);
         if (plan == null) return new Attempt(null, "rope.no_connection");
         if (plan.tooLong()) return new Attempt(plan, "rope.too_long");
@@ -226,6 +226,21 @@ public final class RopeConnectionHandler {
     @Nullable
     private static RopeLinkBehaviour link(BlockGetter level, @Nullable BlockPos pos) {
         return pos == null ? null : RopeLinkBehaviour.get(level, pos);
+    }
+
+    private static boolean sameDriverAxis(BlockGetter level, RopeLinkBehaviour a, RopeLinkBehaviour b) {
+        Vec3 axisA = driverAxis(level, a);
+        Vec3 axisB = driverAxis(level, b);
+        return axisA == null || axisB == null || Math.abs(axisA.dot(axisB)) > 0.999;
+    }
+
+    @Nullable
+    private static Vec3 driverAxis(BlockGetter level, RopeLinkBehaviour link) {
+        for (RopeLinkBehaviour member : RopeChains.chain(level, link)) {
+            RopeNode node = member.toNode();
+            if (node.driver()) return node.axis();
+        }
+        return null;
     }
 
     private static boolean hasFreeEnd(RopeLinkBehaviour link) {

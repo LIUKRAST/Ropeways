@@ -5,10 +5,14 @@ import com.mojang.math.Axis;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
 import com.simibubi.create.foundation.blockEntity.renderer.SafeBlockEntityRenderer;
 import net.createmod.catnip.render.CachedBuffers;
+import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.registry.RopewaysPartialModels;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
 import net.liukrast.ropeways.world.level.block.DyedBlock;
 import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
+import net.liukrast.ropeways.world.level.ropeway.RopeChains;
+import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
+import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -41,12 +45,26 @@ public class BullwheelRenderer extends SafeBlockEntityRenderer<BullwheelBlockEnt
             default -> {}
         }
 
-        ms.rotateAround(Axis.YP.rotation(KineticBlockEntityRenderer.getAngleForBe(be, be.getBlockPos(), axis)), 0.5f, 0, 0.5f);
-        CachedBuffers.partial(RopewaysPartialModels.BULLWHEEL_ROTATING.get(dyed.getColor()), state).light(light)
+        ms.rotateAround(Axis.YP.rotation(wheelAngle(be, axis, partialTicks)), 0.5f, 0, 0.5f);
+        CachedBuffers.partial(RopewaysPartialModels.BULLWHEEL_ROTATING.get(state.getValue(BullwheelBlock.SIZE)).get(dyed.getColor()), state).light(light)
                 .renderInto(ms, buffer.getBuffer(RenderType.cutout()));
         ms.popPose();
 
         RopeRenderer.render(be.getLevel(), be.getBlockPos(), be.link, partialTicks, ms, buffer);
+    }
+
+    private static float wheelAngle(BullwheelBlockEntity be, Direction.Axis axis, float partialTicks) {
+        float kinetic = KineticBlockEntityRenderer.getAngleForBe(be, be.getBlockPos(), axis);
+        if (be.getSpeed() != 0) return kinetic;
+        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(be.getBlockPos());
+        if (circuit == null) return kinetic;
+        RopeGeometry.Wrap wrap = RopeChains.wrap(be.getLevel(), be.link);
+        if (wrap == null) return kinetic;
+        RopeNode node = be.link.toNode();
+        double winding = node.axis().dot(wrap.radial().cross(wrap.side()));
+        double turns = circuit.travelAt(ClientRopeways.renderTime(partialTicks)) / (Math.PI * 2 * node.radius());
+        turns -= Math.floor(turns);
+        return (float) (turns * Math.PI * 2 * (winding < 0 ? -1 : 1));
     }
 
     @Override

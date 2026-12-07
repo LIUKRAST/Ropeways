@@ -112,7 +112,6 @@ public final class RopeGeometry {
             int omega = dirIn == null ? 1 : winding(head, dirIn, dirOut);
             for (int i = first; i <= last; i++) {
                 RopeNode node = nodes.get((start + i) % n);
-                // sheaves of a train may face opposite ways: same rope side means opposite winding sign
                 result[(start + i) % n] = node.axis().dot(head.axis()) < 0 ? -omega : omega;
             }
         }
@@ -130,7 +129,6 @@ public final class RopeGeometry {
         }
         if (node.driver()) return 1;
 
-        // straight rope over a sheave: it rests on top of it, carrying the weight
         Vec3 dir = li > 1e-6 ? in.scale(1 / li) : lo > 1e-6 ? out.scale(1 / lo) : null;
         if (dir == null) return 1;
         Vec3 up = flatten(UP, a);
@@ -157,7 +155,6 @@ public final class RopeGeometry {
 
         double angle = angle(c, a, in, out, omega);
         if (angle > Math.PI && trainIn != trainOut) {
-            // the end of a train bending against the rest of it: the rope just rests on it instead of wrapping around
             if (trainOut) in = out;
             else out = in;
             angle = 0;
@@ -255,10 +252,6 @@ public final class RopeGeometry {
         return vertices;
     }
 
-    /**
-     * Whether every corner circle lies on the winding side of the line through {@code origin} along {@code dir},
-     * at least {@code r} away from it (touching is allowed)
-     */
     private static boolean clearOf(List<Vec3> corners, Vec3 axis, double r, Vec3 origin, Vec3 dir, int omega) {
         double length = dir.length();
         if (length < 1e-9) return false;

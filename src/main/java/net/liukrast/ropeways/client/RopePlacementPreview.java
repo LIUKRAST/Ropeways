@@ -3,6 +3,7 @@ package net.liukrast.ropeways.client;
 import net.createmod.catnip.outliner.Outliner;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
+import net.liukrast.ropeways.world.level.block.BullwheelBlock;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.minecraft.ChatFormatting;
@@ -13,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -36,7 +38,7 @@ public final class RopePlacementPreview {
         BlockPos from = stack == null ? null : stack.get(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
         if (from == null || RopeLinkBehaviour.get(level, from) == null) return;
 
-        Outliner.getInstance().showAABB(SOURCE, new AABB(from)).colored(VALID).lineWidth(1 / 16f);
+        Outliner.getInstance().showAABB(SOURCE, bounds(level, from)).colored(VALID).lineWidth(1 / 16f);
 
         HitResult hit = mc.hitResult;
         BlockPos wheel = hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK
@@ -70,6 +72,12 @@ public final class RopePlacementPreview {
             status(player, Ropeways.CONSTANTS.translatable("rope.not_enough", cost).withStyle(ChatFormatting.RED));
         else if (!player.isCreative())
             status(player, Ropeways.CONSTANTS.translatable("rope.cost", cost).withStyle(ChatFormatting.GREEN));
+    }
+
+    private static AABB bounds(ClientLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof BullwheelBlock) return BullwheelBlock.wheelBounds(pos, state);
+        return new AABB(pos);
     }
 
     @Nullable

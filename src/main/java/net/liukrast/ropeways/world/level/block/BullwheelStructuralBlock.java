@@ -23,21 +23,32 @@ import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenchable {
     public static final MapCodec<BullwheelStructuralBlock> CODEC = simpleCodec(BullwheelStructuralBlock::new);
+    public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
 
     public BullwheelStructuralBlock(Properties properties) {
         super(properties);
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(AXIS, Direction.Axis.Y));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder.add(FACING));
+        super.createBlockStateDefinition(builder.add(FACING, AXIS));
+    }
+
+    @Override
+    protected @NotNull VoxelShape getShape(@NotNull BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
+        return BullwheelBlock.shape(state.getValue(AXIS));
     }
 
     @Override
@@ -64,7 +75,8 @@ public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenc
     @Override
     protected @NotNull ItemInteractionResult useItemOn(@NotNull ItemStack stack, @NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull Player player, @NotNull InteractionHand hand, @NotNull BlockHitResult hit) {
         if (!stillValid(level, pos, state, false)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        return level.getBlockState(getMaster(level, pos, state)).useItemOn(stack, level, player, hand, hit);
+        BlockPos master = getMaster(level, pos, state);
+        return level.getBlockState(master).useItemOn(stack, level, player, hand, hit.withPosition(master));
     }
 
     @Override
@@ -105,11 +117,14 @@ public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenc
     public boolean stillValid(BlockGetter level, BlockPos pos, BlockState state, boolean directlyAdjacent) {
         if (!state.is(this)) return false;
         Direction direction = state.getValue(FACING);
+        Direction.Axis axis = state.getValue(AXIS);
+        if (direction.getAxis() == axis) return false;
         BlockPos target = pos.relative(direction);
         BlockState targetState = level.getBlockState(target);
-        if (!directlyAdjacent && stillValid(level, target, targetState, true)) return true;
+        if (!directlyAdjacent && targetState.is(this) && targetState.getValue(AXIS) == axis
+                && stillValid(level, target, targetState, true)) return true;
         return targetState.getBlock() instanceof BullwheelBlock
-                && targetState.getValue(BullwheelBlock.AXIS) != direction.getAxis();
+                && targetState.getValue(BullwheelBlock.AXIS) == axis;
     }
 
     @Override

@@ -23,10 +23,14 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
         for(var b : RopewaysBlocks.BULLWHEELS.entrySet()) {
             withExistingParent(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath(), modLoc("item/bullwheel"))
                     .customLoader(CompositeModelBuilder::begin)
-                    .child("rotating", centredObj("block/bullwheel/large_rotating_" + b.getKey().getSerializedName()))
-                    .child("base", centredObj("block/bullwheel/large_base_" + b.getKey().getSerializedName()))
+                    .child("rotating", centredObj("block/bullwheel/small_rotating_" + b.getKey().getSerializedName()))
+                    .child("base", centredObj("block/bullwheel/small_base_" + b.getKey().getSerializedName()))
                     .child("shaft", nested().parent(new ModelFile.ExistingModelFile(ResourceLocation.fromNamespaceAndPath("create", "block/shaft"), existingFileHelper)))
                     .end().guiLight(BlockModel.GuiLight.SIDE);
+        }
+
+        for(var b : RopewaysBlocks.IRON_SEATS.entrySet()) {
+            getBuilder(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath()).parent(unchecked("block/iron_seat/" + b.getKey().getSerializedName()));
         }
     }
 

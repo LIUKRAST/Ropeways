@@ -40,21 +40,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * A contraption riding one or two ropes. It stays vertical however steep the rope is,
- * and turns around the grip's vertical axis to follow the rope's horizontal direction.
- * <p>
- * Position is never integrated: every tick it is read from the circuit's shared phase
- * (on the client, from the extrapolated {@link ClientRopeways} mirror of it).
- */
 public class RopewayContraptionEntity extends AbstractContraptionEntity {
     private static final EntityDataAccessor<CompoundTag> ROPE_NODES = SynchedEntityData.defineId(RopewayContraptionEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
-    /**
-     * @param circuit the circuit the grip clamps
-     * @param u       offset of the carrier relative to the circuit phase
-     * @param clamp   point riding the rope, in contraption-local coordinates (unrotated)
-     */
     public record Attachment(UUID circuit, double u, Vec3 clamp) {
         CompoundTag write() {
             CompoundTag tag = new CompoundTag();
@@ -74,10 +62,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     private final List<Attachment> attachments = new ArrayList<>();
     private final RopePath[] paths = new RopePath[2];
     private final List<List<RopeNode>> nodes = new ArrayList<>(List.of(List.of(), List.of()));
-    /** Rope direction at each attachment (client only, for the grip jaws) */
     private Vec3[] ropeDirections = new Vec3[0];
     private Vec3[] prevRopeDirections = new Vec3[0];
-    /** Rope heading (degrees, VecHelper convention) at assembly: the structure's unrotated orientation */
     private float initialHeading;
     private float yaw;
     private float prevYaw;
@@ -101,7 +87,6 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         return attachments;
     }
 
-    /** @return world position of the point where this attachment's grip clamps the rope */
     public Vec3 getClampPosition(Attachment attachment) {
         Vec3 center = VecHelper.getCenterOf(BlockPos.ZERO);
         return position().add(applyRotation(attachment.clamp().subtract(center), 1)).add(center);
@@ -124,16 +109,17 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         if (tag.contains("Secondary")) setNodes(1, RopeCircuit.readNodes(tag.getList("Secondary", Tag.TAG_COMPOUND)));
     }
 
-    // ---------------------------------------------------------------- movement
-
     @Override
     protected void tickContraption() {
         prevYaw = yaw;
         double[] s = new double[attachments.size()];
+        if (level() instanceof ServerLevel server && (attachments.isEmpty() || !readServer(server, s))) {
+            disassemble();
+            return;
+        }
         boolean moving = !attachments.isEmpty() && paths[0] != null && paths[0].isValid()
-                && (level() instanceof ServerLevel server ? readServer(server, s) : readClient(s));
+                && (!level().isClientSide || readClient(s));
         if (!moving) {
-            // freeze the jaws: otherwise the last prev -> current step is replayed every tick
             if (level().isClientSide) prevRopeDirections = ropeDirections.clone();
             setContraptionMotion(Vec3.ZERO);
             tickActors();

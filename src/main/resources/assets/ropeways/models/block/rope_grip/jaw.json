@@ -1,6 +1,7 @@
 {
 	"format_version": "1.9.0",
 	"credit": "Made by LiukRast",
+	"render_type": "cutout",
 	"parent": "block/block",
 	"texture_size": [32, 32],
 	"elements": [
@@ -106,9 +107,7 @@
 			"rotation": {"angle": 0, "axis": "y", "origin": [8, 15, 8]},
 			"faces": {
 				"north": {"uv": [8, 2, 8.5, 0], "rotation": 90, "texture": "#0"},
-				"east": {"uv": [8, 0, 10, 0.5], "texture": "#0"},
 				"south": {"uv": [9.5, 0, 10, 2], "rotation": 90, "texture": "#0"},
-				"west": {"uv": [8, 1.5, 10, 2], "texture": "#0"},
 				"up": {"uv": [8, 0, 10, 2], "rotation": 90, "texture": "#0"},
 				"down": {"uv": [8, 0, 10, 2], "rotation": 90, "texture": "#0"}
 			}

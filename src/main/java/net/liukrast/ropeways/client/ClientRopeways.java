@@ -62,7 +62,6 @@ public final class ClientRopeways {
             return state.odometer() + Math.abs(state.phaseDelta()) * (time - receivedAt) + odometerCorrection * fade(time);
         }
 
-        /** @return the carrier's offset relative to the phase, mirroring RopeCircuit#uOf, or NaN if unknown */
         public double carrierU(UUID carrier, double time) {
             RopeCircuitSyncPayload.CarrierSync c = carriers.get(carrier);
             if (c == null) return Double.NaN;
@@ -87,9 +86,14 @@ public final class ClientRopeways {
         public float speed() {
             return state.speed();
         }
+
+        public boolean jammed() {
+            return state.jammed();
+        }
     }
 
     public static void tick() {
+        if (Minecraft.getInstance().isPaused()) return;
         ticks++;
     }
 
@@ -116,7 +120,6 @@ public final class ClientRopeways {
         });
     }
 
-    /** @return the carrier's current offset on that circuit, or {@code fallback} if the circuit doesn't list it yet */
     public static double carrierU(UUID circuitId, UUID carrier, double fallback) {
         ClientCircuit circuit = circuit(circuitId);
         if (circuit == null) return fallback;

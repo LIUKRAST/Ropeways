@@ -2,6 +2,7 @@ package net.liukrast.ropeways.datagen;
 
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
+import net.liukrast.ropeways.world.level.block.BullwheelBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -24,12 +25,11 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
         }
 
         for (var b : RopewaysBlocks.BULLWHEELS.entrySet()) {
-            ModelFile model = new ModelFile.ExistingModelFile(
-                    modLoc("block/bullwheel/large_base_" + b.getKey().getSerializedName()),
-                    models().existingFileHelper);
-
             getVariantBuilder(b.getValue().get()).forAllStatesExcept(state -> {
                 Direction.Axis axis = state.getValue(BlockStateProperties.AXIS);
+                ModelFile model = new ModelFile.ExistingModelFile(
+                        modLoc("block/bullwheel/" + state.getValue(BullwheelBlock.SIZE).getSerializedName() + "_base_" + b.getKey().getSerializedName()),
+                        models().existingFileHelper);
                 ConfiguredModel.Builder<?> builder = ConfiguredModel.builder().modelFile(model);
 
                 switch (axis) {

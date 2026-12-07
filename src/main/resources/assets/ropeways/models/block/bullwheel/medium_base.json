@@ -1,0 +1,7 @@
+{
+  "loader": "neoforge:obj",
+  "flip_v": true,
+  "render_type": "cutout",
+  "model" : "ropeways:models/block/bullwheel/medium_base.obj",
+  "transform": {"translation": [0.5, 0, 0.5]}
+}

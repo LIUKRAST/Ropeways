@@ -27,6 +27,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
 
         addPrefixed("bullwheel.station_speed", "Speed in station");
         addPrefixed("bullwheel.size", "Bullwheel size");
+        addPrefixed("bullwheel.jammed", "Rope jammed: stations are driving it at different speeds");
         addPrefixed("bullwheel.size.small", "Small");
         addPrefixed("bullwheel.size.medium", "Medium");
         addPrefixed("bullwheel.size.large", "Large");
@@ -42,6 +43,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("rope.no_free_end", "Every end of the rope on this wheel is already used");
         addPrefixed("rope.no_connection", "These wheels can't be linked: the rope would branch off");
         addPrefixed("rope.too_long", "Span too long");
+        addPrefixed("rope.bullwheel_axis", "Bullwheels facing different directions can't share a rope");
         addPrefixed("rope.not_enough", "This span needs %s Ropes");
         addPrefixed("rope.cost", "Uses %s Ropes");
         addPrefixed("rope.circuit_closed", "Circuit closed: %s wheels, %s blocks of rope");

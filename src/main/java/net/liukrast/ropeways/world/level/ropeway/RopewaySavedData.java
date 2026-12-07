@@ -62,7 +62,7 @@ public class RopewaySavedData extends SavedData {
     public void tick(ServerLevel level) {
         long time = level.getGameTime();
         for (RopeCircuit circuit : circuits.values())
-            if (circuit.linkedTo() == null) circuit.tick(time, null, driversTicking(level, circuit));
+            if (circuit.linkedTo() == null) circuit.tick(time, null);
         for (RopeCircuit circuit : circuits.values()) {
             if (circuit.linkedTo() == null) continue;
             RopeCircuit master = circuits.get(circuit.linkedTo());
@@ -70,18 +70,12 @@ public class RopewaySavedData extends SavedData {
                 circuit.setLinkedTo(null);
                 master = null;
             }
-            circuit.tick(time, master, driversTicking(level, circuit));
+            circuit.tick(time, master);
         }
         for (RopeCircuit circuit : circuits.values())
             if (circuit.consumeSyncNeeded() || time % SYNC_INTERVAL == 0)
                 PacketDistributor.sendToPlayersInDimension(level, circuit.syncPayload(time));
         if (time % 100 == 0) setDirty();
-    }
-
-    private static boolean driversTicking(ServerLevel level, RopeCircuit circuit) {
-        for (RopeNode node : circuit.nodes())
-            if (node.driver() && level.shouldTickBlocksAt(node.pos())) return true;
-        return false;
     }
 
     @Nullable
@@ -116,10 +110,6 @@ public class RopewaySavedData extends SavedData {
         return circuit;
     }
 
-    /**
-     * Spreads the carriers of {@code circuit}'s master evenly, and gives the circuits linked to it the same shifts so
-     * double-rope carriers move in step on both ropes.
-     */
     public void spreadEvenly(RopeCircuit circuit) {
         RopeCircuit master = circuit.linkedTo() == null ? circuit : circuits.get(circuit.linkedTo());
         if (master == null) master = circuit;

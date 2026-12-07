@@ -2,7 +2,7 @@
   "parent": "ropeways:item/bullwheel",
   "children": {
     "base": {
-      "parent": "ropeways:block/bullwheel/large_base_yellow",
+      "parent": "ropeways:block/bullwheel/small_base_yellow",
       "transform": {
         "translation": [
           0.5,
@@ -12,7 +12,7 @@
       }
     },
     "rotating": {
-      "parent": "ropeways:block/bullwheel/large_rotating_yellow",
+      "parent": "ropeways:block/bullwheel/small_rotating_yellow",
       "transform": {
         "translation": [
           0.5,

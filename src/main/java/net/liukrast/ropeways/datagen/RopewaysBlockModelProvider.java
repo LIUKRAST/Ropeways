@@ -2,6 +2,7 @@ package net.liukrast.ropeways.datagen;
 
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
+import net.liukrast.ropeways.world.level.block.state.properties.BullwheelSize;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.model.generators.BlockModelProvider;
@@ -33,13 +34,16 @@ public class RopewaysBlockModelProvider extends BlockModelProvider {
         }
 
         for(var b : RopewaysBlocks.BULLWHEELS.entrySet()) {
-            withExistingParent("block/bullwheel/large_base_" + b.getKey().getSerializedName(), modLoc("block/bullwheel/large_base"))
-                    .texture("texture", modLoc("block/bullwheel/" + b.getKey().getSerializedName()))
-                    .texture("particle", modLoc("block/bullwheel/" + b.getKey().getSerializedName()));
+            for (BullwheelSize size : BullwheelSize.values()) {
+                String prefix = "block/bullwheel/" + size.getSerializedName();
+                withExistingParent(prefix + "_base_" + b.getKey().getSerializedName(), modLoc(prefix + "_base"))
+                        .texture("texture", modLoc("block/bullwheel/" + b.getKey().getSerializedName()))
+                        .texture("particle", modLoc("block/bullwheel/" + b.getKey().getSerializedName()));
 
-            withExistingParent("block/bullwheel/large_rotating_" + b.getKey().getSerializedName(), modLoc("block/bullwheel/large_rotating"))
-                    .texture("texture", modLoc("block/bullwheel/" + b.getKey().getSerializedName()))
-                    .texture("particle", modLoc("block/bullwheel/" + b.getKey().getSerializedName()));
+                withExistingParent(prefix + "_rotating_" + b.getKey().getSerializedName(), modLoc(prefix + "_rotating"))
+                        .texture("texture", modLoc("block/bullwheel/" + b.getKey().getSerializedName()))
+                        .texture("particle", modLoc("block/bullwheel/" + b.getKey().getSerializedName()));
+            }
         }
     }
 }

@@ -1,6 +1,10 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
-import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
+import com.simibubi.create.infrastructure.config.AllConfigs;
+import net.liukrast.ropeways.client.ClientRopeways;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -10,6 +14,7 @@ import net.createmod.catnip.math.VecHelper;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
+import net.liukrast.ropeways.world.level.block.state.properties.BullwheelSize;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
@@ -17,6 +22,8 @@ import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,16 +32,18 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public class BullwheelBlockEntity extends KineticBlockEntity {
+public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
     public static final int SIDES = 8;
-    public static final double CORNER_RADIUS = 1.0;
     public static final int DEFAULT_STATION_SPEED = 30;
+    private static final float MIN_GENERATED_SPEED = 0.05f;
 
     public RopeLinkBehaviour link;
     public ScrollValueBehaviour stationSpeed;
     public ScrollOptionBehaviour<BullwheelSize> size;
     private int lastAcceptedStationSpeed = DEFAULT_STATION_SPEED;
     private BullwheelSize lastAcceptedSize = BullwheelSize.SMALL;
+    private float generatedSpeed;
+    private float capacityPerRpm;
 
     public BullwheelBlockEntity(BlockPos pos, BlockState state) {
         super(RopewaysBlockEntityTypes.BULLWHEEL.get(), pos, state);
@@ -50,6 +59,18 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
             public boolean bypassesInput(ItemStack stack) {
                 return super.bypassesInput(stack) || RopeConnectionHandler.isRopeItem(stack);
             }
+
+            @Override
+            public void write(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
+                super.write(nbt, registries, clientPacket);
+                nbt.putInt("StationSpeed", value);
+            }
+
+            @Override
+            public void read(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
+                super.read(nbt, registries, clientPacket);
+                value = nbt.contains("StationSpeed") ? nbt.getInt("StationSpeed") : DEFAULT_STATION_SPEED;
+            }
         };
         stationSpeed.between(10, 100);
         stationSpeed.value = DEFAULT_STATION_SPEED;
@@ -58,12 +79,13 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
         behaviours.add(stationSpeed);
 
         size = new SizeBehaviour(this);
+        size.value = getBlockState().getValue(BullwheelBlock.SIZE).ordinal();
         size.withCallback(this::onSizeChanged);
         behaviours.add(size);
     }
 
     public BullwheelSize getSize() {
-        return size == null ? BullwheelSize.SMALL : size.get();
+        return getBlockState().getValue(BullwheelBlock.SIZE);
     }
 
     private RopeNode toNode() {
@@ -71,7 +93,7 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
         Vec3 axisVec = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
         float factor = stationSpeed == null ? 1 : stationSpeed.getValue() / 100f;
         BullwheelSize size = getSize();
-        return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES, size.radius);
+        return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES, size.cornerRadius());
     }
 
     private void onStationSpeedChanged(int value) {
@@ -85,10 +107,14 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
 
     private void onSizeChanged(int value) {
         if (!(level instanceof ServerLevel server)) return;
+        BullwheelSize next = BullwheelSize.values()[value];
+        if (next == getSize()) return;
+        level.setBlockAndUpdate(worldPosition, getBlockState().setValue(BullwheelBlock.SIZE, next));
         if (RopewaySavedData.get(server).refreshNode(server, worldPosition)) {
-            lastAcceptedSize = BullwheelSize.values()[value];
+            lastAcceptedSize = next;
             return;
         }
+        level.setBlockAndUpdate(worldPosition, getBlockState().setValue(BullwheelBlock.SIZE, lastAcceptedSize));
         size.setValue(lastAcceptedSize.ordinal());
     }
 
@@ -103,23 +129,106 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
     public void tick() {
         super.tick();
         if (!(level instanceof ServerLevel server)) return;
-        float rpm = getSpeed();
-        if (rpm == 0) return;
         RopeCircuit circuit = RopewaySavedData.get(server).circuitAt(worldPosition);
-        if (circuit == null || circuit.linkedTo() != null) return;
-        circuit.drive(level.getGameTime(), ropeSpeed(circuit, rpm));
+        if (circuit == null) {
+            setGenerated(0, 0);
+            return;
+        }
+        boolean master = circuit.linkedTo() == null;
+        float rpm = getSpeed();
+        if (master && generatedSpeed == 0 && rpm != 0 && !poweredByCircuit(circuit)) {
+            circuit.drive(worldPosition, level.getGameTime(), ropeSpeed(circuit, rpm), Math.abs(rpm) * calculateStressApplied());
+            return;
+        }
+        circuit.release(worldPosition);
+        if (!master || (generatedSpeed == 0 && hasSource())) {
+            setGenerated(0, 0);
+            return;
+        }
+        circuit.generate(worldPosition, level.getGameTime());
+        float power = circuit.powerPerGenerator();
+        float target = power > 0 ? rpmFor(circuit, circuit.speed()) : 0;
+        setGenerated(target, target == 0 ? 0 : power / Math.abs(target));
     }
 
-    private float ropeSpeed(RopeCircuit circuit, float rpm) {
-        float surface = (float) (rpm / 1200f * Math.PI * 2 * getSize().radius);
+    private boolean poweredByCircuit(RopeCircuit circuit) {
+        return network != null && circuit.contains(BlockPos.of(network));
+    }
+
+    private void setGenerated(float speed, float capacity) {
+        int max = AllConfigs.server().kinetics.maxRotationSpeed.get();
+        speed = Math.clamp(speed, -max, max);
+        if (Math.abs(speed) < MIN_GENERATED_SPEED) speed = 0;
+        boolean speedChanged = Math.abs(speed - generatedSpeed) > 1e-3f || (speed == 0) != (generatedSpeed == 0);
+        boolean capacityChanged = Math.abs(capacity - capacityPerRpm) > 1e-3f * Math.max(1, capacityPerRpm);
+        if (!speedChanged && !capacityChanged) return;
+        generatedSpeed = speed;
+        capacityPerRpm = speed == 0 ? 0 : capacity;
+        updateGeneratedRotation();
+    }
+
+    @Override
+    public float getGeneratedSpeed() {
+        return generatedSpeed;
+    }
+
+    @Override
+    public float calculateAddedStressCapacity() {
+        lastCapacityProvided = capacityPerRpm;
+        return capacityPerRpm;
+    }
+
+    @Override
+    public float calculateStressApplied() {
+        if (generatedSpeed != 0) {
+            lastStressApplied = 0;
+            return 0;
+        }
+        return super.calculateStressApplied();
+    }
+
+    private float rpmFor(RopeCircuit circuit, float ropeSpeed) {
+        double rpm = ropeSpeed * 1200f / (Math.PI * 2 * getSize().radius);
+        return (float) (winding(circuit) < 0 ? -rpm : rpm);
+    }
+
+    private double winding(RopeCircuit circuit) {
         List<RopeNode> nodes = circuit.nodes();
         for (int i = 0; i < nodes.size(); i++) {
             if (!nodes.get(i).pos().equals(worldPosition)) continue;
             RopeGeometry.Wrap wrap = circuit.path().wraps().get(i);
-            double winding = nodes.get(i).axis().dot(wrap.radial().cross(wrap.side()));
-            return winding < 0 ? -surface : surface;
+            return nodes.get(i).axis().dot(wrap.radial().cross(wrap.side()));
         }
-        return surface;
+        return 1;
+    }
+
+    private float ropeSpeed(RopeCircuit circuit, float rpm) {
+        float surface = (float) (rpm / 1200f * Math.PI * 2 * getSize().radius);
+        return winding(circuit) < 0 ? -surface : surface;
+    }
+
+    @Override
+    public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+        boolean added = super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+        if (level == null || !level.isClientSide) return added;
+        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(worldPosition);
+        if (circuit == null || !circuit.jammed()) return added;
+        tooltip.add(Component.literal("    ").append(Ropeways.CONSTANTS.translatable("bullwheel.jammed").withStyle(ChatFormatting.RED)));
+        return true;
+    }
+
+    @Override
+    protected void write(CompoundTag compound, HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(compound, registries, clientPacket);
+        compound.putFloat("GeneratedSpeed", generatedSpeed);
+        compound.putFloat("CapacityPerRpm", capacityPerRpm);
+    }
+
+    @Override
+    protected void read(CompoundTag compound, HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(compound, registries, clientPacket);
+        generatedSpeed = compound.getFloat("GeneratedSpeed");
+        capacityPerRpm = compound.getFloat("CapacityPerRpm");
     }
 
     @Override
@@ -145,6 +254,12 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
         }
 
         @Override
+        public void read(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
+            super.read(nbt, registries, clientPacket);
+            value = blockEntity.getBlockState().getValue(BullwheelBlock.SIZE).ordinal();
+        }
+
+        @Override
         public boolean bypassesInput(ItemStack mainhandItem) {
             return super.bypassesInput(mainhandItem) || RopeConnectionHandler.isRopeItem(mainhandItem);
         }
@@ -159,7 +274,7 @@ public class BullwheelBlockEntity extends KineticBlockEntity {
 
         @Override
         protected Vec3 getSouthLocation() {
-            return VecHelper.voxelSpace(x, 8, 16.25);
+            return VecHelper.voxelSpace(x, 8, 13.25);
         }
 
         @Override
