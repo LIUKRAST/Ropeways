@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_rope_grip": {
+      "conditions": {
+        "items": [
+          {
+            "items": "ropeways:white_rope_grip"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "ropeways:dyeing/red_rope_grip"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_rope_grip"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ropeways:dyeing/red_rope_grip"
+    ]
+  }
+}

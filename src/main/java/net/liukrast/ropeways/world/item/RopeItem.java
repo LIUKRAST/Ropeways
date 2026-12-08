@@ -1,8 +1,7 @@
 package net.liukrast.ropeways.world.item;
 
-import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
-import net.minecraft.ChatFormatting;
+import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -26,10 +25,7 @@ public class RopeItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!player.isShiftKeyDown() || !stack.has(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM))
             return super.use(level, player, hand);
-        if (!level.isClientSide) {
-            stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
-            player.displayClientMessage(Ropeways.CONSTANTS.translatable("rope.cancelled").withStyle(ChatFormatting.GRAY), true);
-        }
+        RopeConnectionHandler.clearSelection(level, player, stack);
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 }

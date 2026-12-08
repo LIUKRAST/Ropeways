@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
+import com.simibubi.create.AllSoundEvents;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.registry.RopewaysItems;
@@ -7,8 +8,10 @@ import net.liukrast.ropeways.world.level.block.BullwheelStructuralBlock;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -46,14 +49,14 @@ public final class RopeConnectionHandler {
         }
 
         public Vec3[] ends(BlockGetter level) {
-            RopeLinkBehaviour before = link(level, reverse == source ? source.getNext() : source.getPrev());
-            RopeLinkBehaviour after = link(level, reverse == target ? target.getPrev() : target.getNext());
+            RopeNode before = reverse == source ? RopeChains.after(level, source) : RopeChains.before(level, source);
+            RopeNode after = reverse == target ? RopeChains.before(level, target) : RopeChains.after(level, target);
             List<RopeNode> window = new ArrayList<>();
-            if (before != null) window.add(before.toNode());
+            if (before != null) window.add(before);
             int s = window.size();
             window.add(source.toNode());
             window.add(target.toNode());
-            if (after != null) window.add(after.toNode());
+            if (after != null) window.add(after);
             int[] windings = RopeGeometry.windings(window, false);
             RopeGeometry.Wrap from = RopeGeometry.wrap(s > 0 ? window.get(s - 1) : null, window.get(s), window.get(s + 1), windings[s]);
             RopeGeometry.Wrap to = RopeGeometry.wrap(window.get(s), window.get(s + 1), s + 2 < window.size() ? window.get(s + 2) : null, windings[s + 1]);
@@ -63,7 +66,7 @@ public final class RopeConnectionHandler {
 
     public record Attempt(@Nullable Plan plan, @Nullable String message) {
         public boolean cancels() {
-            return "rope.cancelled".equals(message);
+            return "rope.selection_cleared".equals(message);
         }
     }
 
@@ -100,11 +103,13 @@ public final class RopeConnectionHandler {
         RopeLinkBehaviour link = RopeLinkBehaviour.get(level, wheel);
         if (source == null || link == null) return new Attempt(null, "rope.no_connection");
         List<RopeLinkBehaviour> sourceGroup = RopeChains.train(level, source);
-        if (sourceGroup.contains(link)) return new Attempt(null, "rope.cancelled");
+        if (sourceGroup.contains(link)) return new Attempt(null, "rope.selection_cleared");
         if (!sameDriverAxis(level, source, link)) return new Attempt(null, "rope.bullwheel_axis");
         Plan plan = plan(level, sourceGroup, RopeChains.train(level, link), true);
         if (plan == null) return new Attempt(null, "rope.no_connection");
-        if (plan.tooLong()) return new Attempt(plan, "rope.too_long");
+        String misaligned = misaligned(plan);
+        if (misaligned != null) return new Attempt(plan, misaligned);
+        if (plan.tooLong()) return new Attempt(plan, "rope.too_far");
         return new Attempt(plan, null);
     }
 
@@ -114,65 +119,77 @@ public final class RopeConnectionHandler {
         List<RopeLinkBehaviour> group = RopeChains.train(level, link);
 
         if (player.isShiftKeyDown()) {
+            boolean selected = stack.has(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
             stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
             if (removeRope(group, wheel, player.blockPosition()))
-                message(player, "rope.removed", ChatFormatting.YELLOW);
+                message(player, "rope.removed", ChatFormatting.WHITE);
+            else if (selected)
+                message(player, "rope.selection_cleared", ChatFormatting.WHITE);
             return;
         }
 
         BlockPos from = stack.get(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
-        if (from == null || RopeLinkBehaviour.get(level, from) == null) {
+        if (from == null) {
             if (group.stream().noneMatch(RopeConnectionHandler::hasFreeEnd)) {
-                stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
-                message(player, "rope.no_free_end", ChatFormatting.RED);
+                deny(player, "rope.cannot_add_more_connections");
                 return;
             }
             stack.set(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM, wheel);
-            message(player, "rope.selected", ChatFormatting.GREEN);
+            level.playSound(null, wheel, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.75f, 1);
+            return;
+        }
+        if (RopeLinkBehaviour.get(level, from) == null) {
+            deny(player, "rope.original_missing");
             return;
         }
 
         Attempt attempt = attempt(level, from, wheel);
         if (attempt.cancels()) {
-            stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
-            message(player, "rope.cancelled", ChatFormatting.GRAY);
+            clearSelection(level, player, stack);
             return;
         }
         Plan plan = attempt.plan();
         if (attempt.message() != null || plan == null) {
-            message(player, attempt.message() == null ? "rope.no_connection" : attempt.message(), ChatFormatting.RED);
+            deny(player, attempt.message() == null ? "rope.no_connection" : attempt.message());
             return;
         }
         int cost = plan.cost();
         if (!player.isCreative() && stack.getCount() < cost) {
-            player.displayClientMessage(Ropeways.CONSTANTS.translatable("rope.not_enough", cost).withStyle(ChatFormatting.RED), true);
+            deny(player, "rope.not_enough");
             return;
         }
         if (!plan.apply(player.isCreative() ? 0 : cost)) {
-            message(player, "rope.no_connection", ChatFormatting.RED);
+            deny(player, "rope.no_connection");
             return;
         }
         stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
         if (!player.isCreative()) stack.shrink(cost);
+        level.playSound(null, wheel, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1, 0.8f);
 
         RopeCircuit circuit = RopewaySavedData.get(level).tryForm(level, plan.target().getPos());
         if (circuit != null)
             player.displayClientMessage(Ropeways.CONSTANTS.translatable("rope.circuit_closed",
                     circuit.nodes().size(), Mth.floor(circuit.path().length())).withStyle(ChatFormatting.GOLD), true);
         else
-            message(player, "rope.linked", ChatFormatting.GREEN);
+            player.displayClientMessage(Component.empty(), true);
     }
 
-    public static void linkTrain(ServerLevel level, BlockPos pos) {
-        RopeLinkBehaviour link = RopeLinkBehaviour.get(level, pos);
-        if (link == null) return;
-        RopeNode node = link.toNode();
-        for (Direction direction : Direction.values()) {
-            RopeLinkBehaviour other = RopeLinkBehaviour.get(level, pos.relative(direction));
-            if (other == null || !RopeGeometry.sameTrain(node, other.toNode())) continue;
-            Plan plan = plan(level, List.of(link), List.of(other), false);
-            if (plan != null && plan.apply(0)) RopewaySavedData.get(level).tryForm(level, pos);
-        }
+    public static void clearSelection(Level level, Player player, ItemStack stack) {
+        if (level.isClientSide) return;
+        stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
+        level.playSound(null, player.blockPosition(), SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 0.75f, 1);
+        message(player, "rope.selection_cleared", ChatFormatting.WHITE);
+    }
+
+    public static boolean canLinkDirectly(BlockGetter level, RopeLinkBehaviour source, RopeLinkBehaviour target) {
+        return plan(level, List.of(source), List.of(target), true) != null;
+    }
+
+    public static boolean linkDirectly(ServerLevel level, RopeLinkBehaviour source, RopeLinkBehaviour target) {
+        Plan plan = plan(level, List.of(source), List.of(target), true);
+        if (plan == null || !plan.apply(0)) return false;
+        RopewaySavedData.get(level).tryForm(level, target.getPos());
+        return true;
     }
 
     @Nullable
@@ -224,8 +241,12 @@ public final class RopeConnectionHandler {
     }
 
     @Nullable
-    private static RopeLinkBehaviour link(BlockGetter level, @Nullable BlockPos pos) {
-        return pos == null ? null : RopeLinkBehaviour.get(level, pos);
+    private static String misaligned(Plan plan) {
+        RopeNode a = plan.source().toNode(), b = plan.target().toNode();
+        if (!a.driver() || !b.driver()) return null;
+        Vec3 axis = a.axis();
+        if (Math.abs(axis.dot(b.center().subtract(a.center()))) < 1e-3) return null;
+        return Math.abs(axis.y) > 0.5 ? "rope.bullwheel_height" : "rope.bullwheel_aligned";
     }
 
     private static boolean sameDriverAxis(BlockGetter level, RopeLinkBehaviour a, RopeLinkBehaviour b) {
@@ -249,5 +270,10 @@ public final class RopeConnectionHandler {
 
     private static void message(Player player, String key, ChatFormatting color) {
         player.displayClientMessage(Ropeways.CONSTANTS.translatable(key).withStyle(color), true);
+    }
+
+    private static void deny(Player player, String key) {
+        message(player, key, ChatFormatting.RED);
+        AllSoundEvents.DENY.playFrom(player, 1, 1);
     }
 }

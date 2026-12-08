@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "ropeways:block/rope_grip/light_blue"
+    },
+    "powered=true": {
+      "model": "ropeways:block/rope_grip/light_blue"
+    }
+  }
+}

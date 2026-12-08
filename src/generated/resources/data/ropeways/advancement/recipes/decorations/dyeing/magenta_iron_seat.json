@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_iron_seat": {
+      "conditions": {
+        "items": [
+          {
+            "items": "ropeways:white_iron_seat"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "ropeways:dyeing/magenta_iron_seat"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_iron_seat"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ropeways:dyeing/magenta_iron_seat"
+    ]
+  }
+}

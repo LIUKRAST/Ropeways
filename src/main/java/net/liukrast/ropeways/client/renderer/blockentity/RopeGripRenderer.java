@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 @OnlyIn(Dist.CLIENT)
 public class RopeGripRenderer extends SafeBlockEntityRenderer<RopeGripBlockEntity> {
     private static final int MODEL_FORWARD = 1;
-    private static final float PIVOT_X = 0.5f, PIVOT_Y = 1f, PIVOT_Z = 0.5f;
+    private static final float PIVOT_X = 0.5f, PIVOT_Y = 11 / 16f, PIVOT_Z = 0.5f;
 
     public RopeGripRenderer(BlockEntityRendererProvider.Context ignored) {}
 

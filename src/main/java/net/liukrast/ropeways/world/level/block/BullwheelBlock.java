@@ -34,7 +34,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -93,7 +92,7 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
 
     @Override
     public DyeColor defaultColor() {
-        return DyeColor.RED;
+        return DyeColor.WHITE;
     }
 
     @Override
@@ -120,12 +119,6 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
             return;
         }
         super.onRemove(state, level, pos, newState, isMoving);
-    }
-
-    @Override
-    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-        if(color == defaultColor()) return super.getCloneItemStack(state, target, level, pos, player);
-        return getColoredBlock(defaultColor()).getCloneItemStack(state, target, level, pos, player);
     }
 
     @Override

@@ -3,6 +3,7 @@ package net.liukrast.ropeways.datagen;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
+import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -23,6 +24,17 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
                     .modelFile(new ModelFile.ExistingModelFile(modLoc("block/iron_seat/" + b.getKey().getSerializedName()), models().existingFileHelper))
                     .build());
         }
+
+        for (var b : RopewaysBlocks.ROPE_GRIPS.entrySet()) {
+            ModelFile model = models().getBuilder("block/rope_grip/" + b.getKey().getSerializedName())
+                    .texture("particle", modLoc("block/rope_grip/" + b.getKey().getSerializedName()));
+            getVariantBuilder(b.getValue().get()).forAllStates(state -> ConfiguredModel.builder().modelFile(model).build());
+        }
+
+        getVariantBuilder(RopewaysBlocks.CABLE_CAR_CONTROLS.get()).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(new ModelFile.ExistingModelFile(modLoc("block/cable_car_controls/" + (state.getValue(CableCarControlsBlock.POWERED) ? "powered" : "block")), models().existingFileHelper))
+                .rotationY(((int) state.getValue(CableCarControlsBlock.FACING).toYRot() + 180) % 360)
+                .build());
 
         for (var b : RopewaysBlocks.BULLWHEELS.entrySet()) {
             getVariantBuilder(b.getValue().get()).forAllStatesExcept(state -> {

@@ -1,8 +1,10 @@
 package net.liukrast.ropeways.client;
 
+import com.simibubi.create.content.equipment.blueprint.BlueprintOverlayRenderer;
 import net.createmod.catnip.outliner.Outliner;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
+import net.liukrast.ropeways.registry.RopewaysItems;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
@@ -36,7 +38,11 @@ public final class RopePlacementPreview {
         if (player == null || level == null || mc.screen != null) return;
         ItemStack stack = heldRope(player);
         BlockPos from = stack == null ? null : stack.get(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
-        if (from == null || RopeLinkBehaviour.get(level, from) == null) return;
+        if (from == null) return;
+        if (RopeLinkBehaviour.get(level, from) == null) {
+            status(player, Ropeways.CONSTANTS.translatable("rope.original_missing").withStyle(ChatFormatting.RED));
+            return;
+        }
 
         Outliner.getInstance().showAABB(SOURCE, bounds(level, from)).colored(VALID).lineWidth(1 / 16f);
 
@@ -46,15 +52,18 @@ public final class RopePlacementPreview {
         if (wheel == null) {
             Vec3 start = Vec3.atCenterOf(from);
             Vec3 end = hit == null || hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
-            if (end == null) return;
-            boolean tooLong = start.distanceTo(end) > RopeConnectionHandler.MAX_SPAN;
-            line(start, end, tooLong ? INVALID : VALID);
-            if (tooLong) status(player, Ropeways.CONSTANTS.translatable("rope.too_long").withStyle(ChatFormatting.RED));
+            boolean tooLong = end != null && start.distanceTo(end) > RopeConnectionHandler.MAX_SPAN;
+            if (end != null) line(start, end, tooLong ? INVALID : VALID);
+            if (tooLong) status(player, Ropeways.CONSTANTS.translatable("rope.too_far").withStyle(ChatFormatting.RED));
+            else secondPoint(player);
             return;
         }
 
         RopeConnectionHandler.Attempt attempt = RopeConnectionHandler.attempt(level, from, wheel);
-        if (attempt.cancels()) return;
+        if (attempt.cancels()) {
+            secondPoint(player);
+            return;
+        }
         RopeConnectionHandler.Plan plan = attempt.plan();
         if (plan == null) {
             status(player, Ropeways.CONSTANTS.translatable(attempt.message()).withStyle(ChatFormatting.RED));
@@ -66,12 +75,15 @@ public final class RopePlacementPreview {
         boolean valid = attempt.message() == null && enough;
         line(ends[0], ends[1], valid ? VALID : INVALID);
 
+        if (!player.isCreative() && (attempt.message() == null || !enough))
+            BlueprintOverlayRenderer.displayChainRequirements(RopewaysItems.ROPE.get(), cost, enough);
+
         if (attempt.message() != null)
             status(player, Ropeways.CONSTANTS.translatable(attempt.message()).withStyle(ChatFormatting.RED));
         else if (!enough)
-            status(player, Ropeways.CONSTANTS.translatable("rope.not_enough", cost).withStyle(ChatFormatting.RED));
-        else if (!player.isCreative())
-            status(player, Ropeways.CONSTANTS.translatable("rope.cost", cost).withStyle(ChatFormatting.GREEN));
+            status(player, Ropeways.CONSTANTS.translatable("rope.not_enough").withStyle(ChatFormatting.RED));
+        else
+            status(player, Ropeways.CONSTANTS.translatable("rope.valid_connection").withStyle(ChatFormatting.GREEN));
     }
 
     private static AABB bounds(ClientLevel level, BlockPos pos) {
@@ -91,6 +103,10 @@ public final class RopePlacementPreview {
 
     private static void line(Vec3 start, Vec3 end, int color) {
         Outliner.getInstance().showLine(LINE, start, end).colored(color).lineWidth(1 / 8f).disableLineNormals();
+    }
+
+    private static void secondPoint(LocalPlayer player) {
+        status(player, Ropeways.CONSTANTS.translatable("rope.second_point").withStyle(ChatFormatting.WHITE));
     }
 
     private static void status(LocalPlayer player, Component text) {

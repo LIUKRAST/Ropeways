@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ropeways:blue_rope_grip"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "ropeways:blocks/blue_rope_grip"
+}

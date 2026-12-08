@@ -29,6 +29,18 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
                     .end().guiLight(BlockModel.GuiLight.SIDE);
         }
 
+        for(var b : RopewaysBlocks.ROPE_GRIPS.entrySet()) {
+            String color = b.getKey().getSerializedName();
+            withExistingParent(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath(), modLoc("item/rope_grip"))
+                    .texture("particle", modLoc("block/rope_grip/" + color))
+                    .customLoader(CompositeModelBuilder::begin)
+                    .child("arm", nested().parent(unchecked("block/rope_grip/" + color + "_arm")))
+                    .child("jaw", nested().parent(unchecked("block/rope_grip/" + color + "_jaw")))
+                    .end();
+        }
+
+        getBuilder("cable_car_controls").parent(unchecked("block/cable_car_controls/block"));
+
         for(var b : RopewaysBlocks.IRON_SEATS.entrySet()) {
             getBuilder(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath()).parent(unchecked("block/iron_seat/" + b.getKey().getSerializedName()));
         }

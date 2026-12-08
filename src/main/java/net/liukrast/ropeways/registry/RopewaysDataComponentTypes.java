@@ -16,6 +16,11 @@ public class RopewaysDataComponentTypes {
             .networkSynchronized(BlockPos.STREAM_CODEC)
             .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SHEAVE_CURVE_FROM = REGISTER.register("sheave_curve_from", () -> DataComponentType.<BlockPos>builder()
+            .persistent(BlockPos.CODEC)
+            .networkSynchronized(BlockPos.STREAM_CODEC)
+            .build());
+
     private RopewaysDataComponentTypes() {}
 
     public static void register(IEventBus bus) {

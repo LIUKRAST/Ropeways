@@ -14,6 +14,9 @@ public class RopewaysPartialModels {
     public static final PartialModel SHEAVE_HEAD_SMALL = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head_small"));
     public static final PartialModel SHEAVE_HEAD_MEDIUM = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head_medium"));
     public static final PartialModel SHEAVE_HEAD = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_head"));
+    public static final PartialModel SHEAVE_BASE_SMALL = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_small"));
+    public static final PartialModel SHEAVE_BASE_MEDIUM = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave_medium"));
+    public static final PartialModel SHEAVE_BASE = PartialModel.of(Ropeways.CONSTANTS.id("block/sheave"));
 
     public static final Map<BullwheelSize, Dyed> BULLWHEEL_ROTATING = new EnumMap<>(BullwheelSize.class);
 

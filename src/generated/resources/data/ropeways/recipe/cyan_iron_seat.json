@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "W": {
+      "item": "minecraft:cyan_wool"
+    }
+  },
+  "pattern": [
+    "W",
+    "I"
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:cyan_iron_seat"
+  }
+}

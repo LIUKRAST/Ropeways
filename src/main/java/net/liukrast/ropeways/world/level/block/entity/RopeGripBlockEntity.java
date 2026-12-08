@@ -41,7 +41,7 @@ public class RopeGripBlockEntity extends SmartBlockEntity implements IDisplayAss
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
 
-    public static final Vec3 CLAMP_OFFSET = new Vec3(0.5, 14 / 16d, 0.5);
+    public static final Vec3 CLAMP_OFFSET = new Vec3(0.5, 9 / 16d, 0.5);
 
     public static Vec3 clampPoint(BlockPos gripPos) {
         return Vec3.atLowerCornerOf(gripPos).add(CLAMP_OFFSET);

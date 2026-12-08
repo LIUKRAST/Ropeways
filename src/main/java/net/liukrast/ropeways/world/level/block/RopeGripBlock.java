@@ -16,7 +16,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -25,7 +24,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -35,8 +33,13 @@ public class RopeGripBlock extends Block implements IBE<RopeGripBlockEntity>, IW
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
     private static final VoxelShape SHAPE = Shapes.or(
-            Block.box(6, 0, 6, 10, 12, 10),
-            Block.box(3, 12, 3, 13, 16, 13));
+            Block.box(3, 0, 5, 10, 2, 11),
+            Block.box(1, 0, 6, 3, 9, 10),
+            Block.box(3, 2, 7.5, 9, 7, 8.5),
+            Block.box(4, 7, 4, 6, 10, 12),
+            Block.box(3, 8, 5, 7, 11, 11),
+            Block.box(1, 10, 5, 9, 12, 11),
+            Block.box(0, 12, 3, 4, 16, 13));
 
     private final DyeColor color;
 
@@ -71,12 +74,6 @@ public class RopeGripBlock extends Block implements IBE<RopeGripBlockEntity>, IW
             return ItemInteractionResult.SUCCESS;
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-    }
-
-    @Override
-    public @NotNull ItemStack getCloneItemStack(@NotNull BlockState state, @NotNull HitResult target, @NotNull LevelReader level, @NotNull BlockPos pos, @NotNull Player player) {
-        if(color == defaultColor()) return super.getCloneItemStack(state, target, level, pos, player);
-        return getColoredBlock(defaultColor()).getCloneItemStack(state, target, level, pos, player);
     }
 
     @Override
@@ -122,6 +119,6 @@ public class RopeGripBlock extends Block implements IBE<RopeGripBlockEntity>, IW
 
     @Override
     public DyeColor defaultColor() {
-        return DyeColor.RED;
+        return DyeColor.WHITE;
     }
 }

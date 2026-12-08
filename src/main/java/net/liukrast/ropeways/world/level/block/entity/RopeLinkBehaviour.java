@@ -68,6 +68,13 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
         target.prev = getPos();
         blockEntity.notifyUpdate();
         target.blockEntity.notifyUpdate();
+        refreshCurves(getPos(), target.getPos());
+    }
+
+    private void refreshCurves(BlockPos a, BlockPos b) {
+        if (!(getWorld() instanceof ServerLevel level)) return;
+        SheaveCurveBehaviour.refresh(level, a);
+        SheaveCurveBehaviour.refresh(level, b);
     }
 
     public void unlinkNext(BlockPos dropPos) {
@@ -80,10 +87,13 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
         }
         dissolve();
         if (target != null) target.dissolve();
+        SheaveCurveBehaviour.disconnect(level, getPos(), next, dropPos);
         dropRope(level, dropPos, nextCost);
+        BlockPos former = next;
         next = null;
         nextCost = 0;
         blockEntity.notifyUpdate();
+        refreshCurves(getPos(), former);
     }
 
     public void unlinkPrev(BlockPos dropPos) {

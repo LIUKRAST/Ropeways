@@ -80,21 +80,10 @@ public class RopewaySavedData extends SavedData {
 
     @Nullable
     public RopeCircuit tryForm(Level level, BlockPos start) {
-        List<RopeNode> nodes = new ArrayList<>();
-        Set<BlockPos> seen = new HashSet<>();
-        BlockPos current = start;
+        List<RopeNode> nodes = collectLoop(level, start);
+        if (nodes == null) return null;
         boolean hasDriver = false;
-        while (true) {
-            RopeLinkBehaviour link = RopeLinkBehaviour.get(level, current);
-            if (link == null || !seen.add(current) || nodes.size() > MAX_NODES) return null;
-            RopeNode node = link.toNode();
-            hasDriver |= node.driver();
-            nodes.add(node);
-            BlockPos next = link.getNext();
-            if (next == null) return null;
-            if (next.equals(start)) break;
-            current = next;
-        }
+        for (RopeNode node : nodes) hasDriver |= node.driver();
         if (nodes.size() < 2 || !hasDriver) return null;
 
         for (RopeNode node : nodes) {
@@ -108,6 +97,24 @@ public class RopewaySavedData extends SavedData {
         for (RopeNode node : nodes) byNode.put(node.pos(), circuit.id());
         setDirty();
         return circuit;
+    }
+
+    @Nullable
+    private static List<RopeNode> collectLoop(Level level, BlockPos start) {
+        List<RopeNode> nodes = new ArrayList<>();
+        Set<BlockPos> seen = new HashSet<>();
+        BlockPos current = start;
+        while (true) {
+            RopeLinkBehaviour link = RopeLinkBehaviour.get(level, current);
+            if (link == null || !seen.add(current) || nodes.size() > MAX_NODES) return null;
+            nodes.add(link.toNode());
+            BlockPos next = link.getNext();
+            RopeLinkBehaviour nextLink = next == null ? null : RopeLinkBehaviour.get(level, next);
+            if (nextLink == null) return null;
+            nodes.addAll(RopeChains.between(level, link, nextLink));
+            if (next.equals(start)) return nodes;
+            current = next;
+        }
     }
 
     public void spreadEvenly(RopeCircuit circuit) {
@@ -134,11 +141,9 @@ public class RopewaySavedData extends SavedData {
     public boolean refreshNode(Level level, BlockPos pos) {
         RopeCircuit circuit = circuitAt(pos);
         if (circuit == null) return true;
-        RopeLinkBehaviour link = RopeLinkBehaviour.get(level, pos);
-        if (link == null) return true;
-        List<RopeNode> nodes = new ArrayList<>(circuit.nodes());
-        for (int i = 0; i < nodes.size(); i++)
-            if (nodes.get(i).pos().equals(pos)) nodes.set(i, link.toNode());
+        List<RopeNode> nodes = circuit.nodes().isEmpty() ? null : collectLoop(level, circuit.nodes().getFirst().pos());
+        if (nodes == null) nodes = collectLoop(level, pos);
+        if (nodes == null) return true;
         if (!circuit.setNodes(nodes)) return false;
         setDirty();
         return true;

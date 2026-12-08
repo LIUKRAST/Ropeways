@@ -17,18 +17,19 @@ public class RopewaysCreativeModeTabs {
     static {
         REGISTER.register("main_tab", () -> Ropeways.CONSTANTS.createMainTab(RopewaysBlocks.SHEAVE::toStack)
                 .displayItems((pars, out) -> {
-                    dyed(out, RopewaysBlocks.BULLWHEELS);
+                    dyed(out, RopewaysBlocks.BULLWHEELS, DyeColor.WHITE);
                     out.accept(RopewaysBlocks.SHEAVE.get());
-                    dyed(out, RopewaysBlocks.ROPE_GRIPS);
-                    dyed(out, RopewaysBlocks.IRON_SEATS);
+                    dyed(out, RopewaysBlocks.ROPE_GRIPS, DyeColor.WHITE);
+                    dyed(out, RopewaysBlocks.IRON_SEATS, DyeColor.RED);
+                    out.accept(RopewaysBlocks.CABLE_CAR_CONTROLS.get());
                     out.accept(RopewaysItems.ROPE.get());
                 })
                 .build());
     }
 
-    private static void dyed(CreativeModeTab.Output out, Map<DyeColor, ? extends DeferredBlock<?>> blocks) {
+    private static void dyed(CreativeModeTab.Output out, Map<DyeColor, ? extends DeferredBlock<?>> blocks, DyeColor shown) {
         for (DyeColor color : DyeColor.values())
-            out.accept(new ItemStack(blocks.get(color)), color == DyeColor.RED
+            out.accept(new ItemStack(blocks.get(color)), color == shown
                     ? CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS
                     : CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
     }

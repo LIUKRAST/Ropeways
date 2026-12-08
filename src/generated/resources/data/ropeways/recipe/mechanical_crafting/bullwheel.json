@@ -1,0 +1,27 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "create:andesite_alloy"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "L": {
+      "item": "create:large_cogwheel"
+    }
+  },
+  "pattern": [
+    " III ",
+    "I A I",
+    "IALAI",
+    "I A I",
+    " III "
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:white_bullwheel"
+  }
+}

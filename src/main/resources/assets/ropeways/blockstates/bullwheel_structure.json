@@ -1,5 +1,5 @@
 {
   "variants": {
-    "": { "model": "ropeways:block/bullwheel" }
+    "": { "model": "ropeways:block/bullwheel_structure" }
   }
 }

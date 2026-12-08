@@ -1,8 +1,10 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
+import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -41,24 +43,108 @@ public final class RopeChains {
         return new ArrayList<>(train);
     }
 
+    private record Window(List<RopeNode> nodes, int[] windings, int index) {}
+
+    @Nullable private static Level cachedLevel;
+    private static long cachedTime = Long.MIN_VALUE;
+    private static final Map<BlockPos, Window> CACHE = new HashMap<>();
+
     @Nullable
     public static RopeGeometry.Wrap wrap(BlockGetter level, @Nullable RopeLinkBehaviour link) {
         if (link == null || (link.getPrev() == null && link.getNext() == null)) return null;
-        List<RopeLinkBehaviour> train = train(level, link);
-        RopeLinkBehaviour before = link(level, train.getFirst().getPrev());
-        RopeLinkBehaviour after = link(level, train.getLast().getNext());
-
-        List<RopeNode> window = new ArrayList<>();
-        if (before != null) window.add(before.toNode());
-        int index = window.size() + train.indexOf(link);
-        for (RopeLinkBehaviour member : train) window.add(member.toNode());
-        if (after != null) window.add(after.toNode());
-
-        int[] windings = RopeGeometry.windings(window, false);
-        RopeNode prev = index > 0 ? window.get(index - 1) : null;
-        RopeNode next = index + 1 < window.size() ? window.get(index + 1) : null;
+        Window window = window(level, link);
+        List<RopeNode> nodes = window.nodes();
+        int index = window.index();
+        RopeNode prev = index > 0 ? nodes.get(index - 1) : null;
+        RopeNode next = index + 1 < nodes.size() ? nodes.get(index + 1) : null;
         if (prev == null && next == null) return null;
-        return RopeGeometry.wrap(prev, window.get(index), next, windings[index]);
+        return RopeGeometry.wrap(prev, nodes.get(index), next, window.windings()[index]);
+    }
+
+    private static Window window(BlockGetter level, RopeLinkBehaviour link) {
+        if (level instanceof Level world && world.isClientSide) {
+            if (world != cachedLevel || world.getGameTime() != cachedTime) {
+                CACHE.clear();
+                cachedLevel = world;
+                cachedTime = world.getGameTime();
+            }
+            return CACHE.computeIfAbsent(link.getPos(), pos -> buildWindow(level, link));
+        }
+        return buildWindow(level, link);
+    }
+
+    private static Window buildWindow(BlockGetter level, RopeLinkBehaviour link) {
+        Deque<RopeNode> nodes = new ArrayDeque<>();
+        RopeNode self = link.toNode();
+        nodes.add(self);
+        Set<BlockPos> seen = new HashSet<>();
+        seen.add(link.getPos());
+        RopeLinkBehaviour current = link;
+        RopeNode currentNode = self;
+        while (nodes.size() < RopewaySavedData.MAX_NODES) {
+            RopeLinkBehaviour prev = link(level, current.getPrev());
+            if (prev == null) break;
+            boolean fresh = seen.add(prev.getPos());
+            List<RopeNode> inner = between(level, prev, current);
+            for (int i = inner.size() - 1; i >= 0; i--) nodes.addFirst(inner.get(i));
+            RopeNode node = prev.toNode();
+            nodes.addFirst(node);
+            boolean go = fresh && (!inner.isEmpty() || RopeGeometry.sameTrain(node, currentNode));
+            current = prev;
+            currentNode = node;
+            if (!go) break;
+        }
+        int index = nodes.size() - 1;
+        current = link;
+        currentNode = self;
+        while (nodes.size() < RopewaySavedData.MAX_NODES * 2) {
+            RopeLinkBehaviour next = link(level, current.getNext());
+            if (next == null) break;
+            boolean fresh = seen.add(next.getPos());
+            List<RopeNode> inner = between(level, current, next);
+            nodes.addAll(inner);
+            RopeNode node = next.toNode();
+            nodes.addLast(node);
+            boolean go = fresh && (!inner.isEmpty() || RopeGeometry.sameTrain(currentNode, node));
+            current = next;
+            currentNode = node;
+            if (!go) break;
+        }
+        List<RopeNode> list = new ArrayList<>(nodes);
+        return new Window(list, RopeGeometry.windings(list, false), index);
+    }
+
+    public static List<RopeNode> between(BlockGetter level, RopeLinkBehaviour from, RopeLinkBehaviour to) {
+        return SheaveCurveBehaviour.between(level, from.getPos(), to.getPos());
+    }
+
+    @Nullable
+    public static RopeNode before(BlockGetter level, RopeLinkBehaviour link) {
+        RopeLinkBehaviour prev = link(level, link.getPrev());
+        if (prev == null) return null;
+        List<RopeNode> inner = between(level, prev, link);
+        return inner.isEmpty() ? prev.toNode() : inner.getLast();
+    }
+
+    @Nullable
+    public static RopeNode after(BlockGetter level, RopeLinkBehaviour link) {
+        RopeLinkBehaviour next = link(level, link.getNext());
+        if (next == null) return null;
+        List<RopeNode> inner = between(level, link, next);
+        return inner.isEmpty() ? next.toNode() : inner.getFirst();
+    }
+
+    public static List<RopeGeometry.Wrap> innerWraps(BlockGetter level, RopeLinkBehaviour link) {
+        RopeLinkBehaviour next = link(level, link.getNext());
+        if (next == null) return List.of();
+        List<RopeNode> inner = between(level, link, next);
+        if (inner.isEmpty()) return List.of();
+        Window window = window(level, link);
+        List<RopeNode> nodes = window.nodes();
+        List<RopeGeometry.Wrap> wraps = new ArrayList<>(inner.size());
+        for (int i = window.index() + 1; i <= window.index() + inner.size() && i + 1 < nodes.size(); i++)
+            wraps.add(RopeGeometry.wrap(nodes.get(i - 1), nodes.get(i), nodes.get(i + 1), window.windings()[i]));
+        return wraps;
     }
 
     public static List<RopeLinkBehaviour> chain(BlockGetter level, RopeLinkBehaviour link) {

@@ -9,19 +9,25 @@ import net.liukrast.ropeways.datagen.RopewaysBlockModelProvider;
 import net.liukrast.ropeways.datagen.RopewaysBlockStateProvider;
 import net.liukrast.ropeways.datagen.RopewaysItemModelProvider;
 import net.liukrast.ropeways.datagen.RopewaysLanguageProvider;
+import net.liukrast.ropeways.datagen.RopewaysRecipeProvider;
+import net.liukrast.ropeways.datagen.loot.RopewaysBlockLootProvider;
 import net.liukrast.ropeways.datagen.tags.RopewaysBlockTagsProvider;
 import net.liukrast.ropeways.network.protocol.IronSeatSitPayload;
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.liukrast.ropeways.registry.*;
 import net.liukrast.ropeways.world.entity.IronSeatInteractionBehaviour;
+import net.liukrast.ropeways.world.entity.CableCarControlsMovingInteraction;
+import net.liukrast.ropeways.world.level.ropeway.ContraptionLinkPulses;
 import net.liukrast.ropeways.world.entity.RopeGripMovementBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
+import net.minecraft.data.loot.LootTableProvider;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -32,6 +38,9 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+import java.util.List;
+import java.util.Set;
 
 @Mod("ropeways")
 public class Ropeways {
@@ -63,6 +72,7 @@ public class Ropeways {
         RopewaysBlocks.BULLWHEELS.forEach((k, v) -> BlockStressValues.IMPACTS.register(v.get(), () -> 8.0));
         RopewaysBlocks.ROPE_GRIPS.forEach((k, v) -> MovementBehaviour.REGISTRY.register(v.get(), new RopeGripMovementBehaviour()));
         RopewaysBlocks.IRON_SEATS.forEach((k, v) -> MovingInteractionBehaviour.REGISTRY.register(v.get(), new IronSeatInteractionBehaviour()));
+        MovingInteractionBehaviour.REGISTRY.register(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), new CableCarControlsMovingInteraction());
     }
 
     @SubscribeEvent
@@ -74,11 +84,17 @@ public class Ropeways {
         generator.addProvider(event.includeClient(), new RopewaysBlockModelProvider(output, helper));
         generator.addProvider(event.includeClient(), new RopewaysBlockStateProvider(output, helper));
         generator.addProvider(event.includeClient(), new RopewaysItemModelProvider(output, helper));
+        generator.addProvider(event.includeServer(), new RopewaysRecipeProvider(output, event.getLookupProvider()));
+        generator.addProvider(event.includeServer(), new LootTableProvider(output, Set.of(),
+                List.of(new LootTableProvider.SubProviderEntry(RopewaysBlockLootProvider::new, LootContextParamSets.BLOCK)),
+                event.getLookupProvider()));
         generator.addProvider(event.includeServer(), new RopewaysBlockTagsProvider(output, event.getLookupProvider(), helper));
     }
 
     private void levelTick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerLevel level) RopewaySavedData.get(level).tick(level);
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        RopewaySavedData.get(level).tick(level);
+        ContraptionLinkPulses.tick(level);
     }
 
     private void rightClickBlock(PlayerInteractEvent.RightClickBlock event) {

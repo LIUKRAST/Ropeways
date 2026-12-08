@@ -1,0 +1,63 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "ropeways:white_bullwheel"
+      },
+      {
+        "item": "ropeways:orange_bullwheel"
+      },
+      {
+        "item": "ropeways:magenta_bullwheel"
+      },
+      {
+        "item": "ropeways:light_blue_bullwheel"
+      },
+      {
+        "item": "ropeways:yellow_bullwheel"
+      },
+      {
+        "item": "ropeways:lime_bullwheel"
+      },
+      {
+        "item": "ropeways:pink_bullwheel"
+      },
+      {
+        "item": "ropeways:gray_bullwheel"
+      },
+      {
+        "item": "ropeways:light_gray_bullwheel"
+      },
+      {
+        "item": "ropeways:cyan_bullwheel"
+      },
+      {
+        "item": "ropeways:purple_bullwheel"
+      },
+      {
+        "item": "ropeways:blue_bullwheel"
+      },
+      {
+        "item": "ropeways:brown_bullwheel"
+      },
+      {
+        "item": "ropeways:green_bullwheel"
+      },
+      {
+        "item": "ropeways:red_bullwheel"
+      },
+      {
+        "item": "ropeways:black_bullwheel"
+      }
+    ],
+    {
+      "item": "minecraft:blue_dye"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:blue_bullwheel"
+  }
+}

@@ -7,6 +7,7 @@ import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeChains;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
+import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -55,6 +56,14 @@ public final class RopeRenderer {
         else points.add(wrap.out());
         while (refs.size() < points.size()) refs.add(axis);
         if (nextWrap != null) {
+            List<RopeGeometry.Wrap> inner = RopeChains.innerWraps(level, link);
+            List<RopeNode> innerNodes = RopeChains.between(level, link, nextLink);
+            for (int i = 0; i < inner.size(); i++) {
+                RopeGeometry.Wrap innerWrap = inner.get(i);
+                if (innerWrap.arcLength() > 1e-3) points.addAll(innerWrap.arcSamples());
+                else points.add(innerWrap.in());
+                while (refs.size() < points.size()) refs.add(innerNodes.get(i).axis());
+            }
             points.add(nextWrap.in());
             refs.add(nextLink.toNode().axis());
         }
@@ -83,7 +92,10 @@ public final class RopeRenderer {
 
     @Nullable
     private static Vec3 entryDirection(Level level, RopeLinkBehaviour link, RopeGeometry.Wrap wrap) {
-        RopeGeometry.Wrap prevWrap = RopeChains.wrap(level, link(level, link.getPrev()));
+        RopeLinkBehaviour prev = link(level, link.getPrev());
+        if (prev == null) return null;
+        List<RopeGeometry.Wrap> inner = RopeChains.innerWraps(level, prev);
+        RopeGeometry.Wrap prevWrap = inner.isEmpty() ? RopeChains.wrap(level, prev) : inner.getLast();
         return prevWrap == null ? null : unit(wrap.in().subtract(prevWrap.out()));
     }
 
@@ -93,7 +105,8 @@ public final class RopeRenderer {
             List<Vec3> samples = wrap.arcSamples();
             return unit(samples.get(1).subtract(samples.get(0)));
         }
-        RopeGeometry.Wrap nextWrap = RopeChains.wrap(level, link(level, link.getNext()));
+        List<RopeGeometry.Wrap> inner = RopeChains.innerWraps(level, link);
+        RopeGeometry.Wrap nextWrap = inner.isEmpty() ? RopeChains.wrap(level, link(level, link.getNext())) : inner.getFirst();
         return nextWrap == null ? null : unit(nextWrap.in().subtract(wrap.out()));
     }
 

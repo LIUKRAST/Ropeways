@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_bullwheel": {
+      "conditions": {
+        "items": [
+          {
+            "items": "ropeways:white_bullwheel"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "ropeways:dyeing/lime_bullwheel"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_bullwheel"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ropeways:dyeing/lime_bullwheel"
+    ]
+  }
+}

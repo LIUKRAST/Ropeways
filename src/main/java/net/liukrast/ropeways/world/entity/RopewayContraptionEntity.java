@@ -10,6 +10,7 @@ import net.createmod.catnip.math.VecHelper;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.registry.RopewaysEntityTypes;
 import net.liukrast.ropeways.world.level.block.RopeGripBlock;
+import net.liukrast.ropeways.world.level.block.entity.RopeGripBlockEntity;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
@@ -87,6 +88,12 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         return attachments;
     }
 
+    public boolean isStoppedOnRope() {
+        if (!(level() instanceof ServerLevel server) || attachments.isEmpty() || isStalled()) return false;
+        RopeCircuit circuit = RopewaySavedData.get(server).circuit(attachments.getFirst().circuit());
+        return circuit != null && Math.abs(circuit.speed()) < 1e-4f;
+    }
+
     public Vec3 getClampPosition(Attachment attachment) {
         Vec3 center = VecHelper.getCenterOf(BlockPos.ZERO);
         return position().add(applyRotation(attachment.clamp().subtract(center), 1)).add(center);
@@ -101,12 +108,14 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         CompoundTag tag = new CompoundTag();
         tag.put("Primary", RopeCircuit.writeNodes(nodes.get(0)));
         tag.put("Secondary", RopeCircuit.writeNodes(nodes.get(1)));
+        tag.putFloat("InitialHeading", initialHeading);
         return tag;
     }
 
     private void readNodes(CompoundTag tag) {
         if (tag.contains("Primary")) setNodes(0, RopeCircuit.readNodes(tag.getList("Primary", Tag.TAG_COMPOUND)));
         if (tag.contains("Secondary")) setNodes(1, RopeCircuit.readNodes(tag.getList("Secondary", Tag.TAG_COMPOUND)));
+        if (tag.contains("InitialHeading")) initialHeading = tag.getFloat("InitialHeading");
     }
 
     @Override
@@ -177,17 +186,30 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
 
     private boolean readServer(ServerLevel server, double[] s) {
         RopewaySavedData data = RopewaySavedData.get(server);
+        boolean changed = false;
         for (int i = 0; i < attachments.size(); i++) {
             RopeCircuit circuit = data.circuit(attachments.get(i).circuit());
             RopeCircuit.Carrier carrier = circuit == null ? null : circuit.carrier(getUUID());
             if (carrier == null) return false;
             if (circuit.nodes() != nodes.get(i)) {
                 setNodes(i, circuit.nodes());
-                entityData.set(ROPE_NODES, writeNodes());
+                changed = true;
             }
             s[i] = circuit.sOf(carrier);
         }
+        if (changed) {
+            keepHeadingContinuous(s[0]);
+            entityData.set(ROPE_NODES, writeNodes());
+        }
         return true;
+    }
+
+    private void keepHeadingContinuous(double s) {
+        if (paths[0] == null || !paths[0].isValid()) return;
+        Vec3 heading = paths[0].heading(s);
+        if (heading == null) return;
+        if (Math.abs(Mth.wrapDegrees(headingDegrees(heading) - initialHeading - yaw)) > 90)
+            initialHeading = Mth.wrapDegrees(initialHeading + 180);
     }
 
     private boolean readClient(double[] s) {
@@ -302,7 +324,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         for (Tag t : tag.getList("Attachments", Tag.TAG_COMPOUND)) {
             CompoundTag at = (CompoundTag) t;
             if (!at.contains("CX")) at.putDouble("CX", 0.5);
-            if (!at.contains("CY")) at.putDouble("CY", 14 / 16d);
+            if (!at.contains("CY")) at.putDouble("CY", RopeGripBlockEntity.CLAMP_OFFSET.y);
             if (!at.contains("CZ")) at.putDouble("CZ", 0.5);
             attachments.add(Attachment.read(at));
         }

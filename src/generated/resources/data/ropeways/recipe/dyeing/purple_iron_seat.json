@@ -1,0 +1,63 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "ropeways:white_iron_seat"
+      },
+      {
+        "item": "ropeways:orange_iron_seat"
+      },
+      {
+        "item": "ropeways:magenta_iron_seat"
+      },
+      {
+        "item": "ropeways:light_blue_iron_seat"
+      },
+      {
+        "item": "ropeways:yellow_iron_seat"
+      },
+      {
+        "item": "ropeways:lime_iron_seat"
+      },
+      {
+        "item": "ropeways:pink_iron_seat"
+      },
+      {
+        "item": "ropeways:gray_iron_seat"
+      },
+      {
+        "item": "ropeways:light_gray_iron_seat"
+      },
+      {
+        "item": "ropeways:cyan_iron_seat"
+      },
+      {
+        "item": "ropeways:purple_iron_seat"
+      },
+      {
+        "item": "ropeways:blue_iron_seat"
+      },
+      {
+        "item": "ropeways:brown_iron_seat"
+      },
+      {
+        "item": "ropeways:green_iron_seat"
+      },
+      {
+        "item": "ropeways:red_iron_seat"
+      },
+      {
+        "item": "ropeways:black_iron_seat"
+      }
+    ],
+    {
+      "item": "minecraft:purple_dye"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:purple_iron_seat"
+  }
+}

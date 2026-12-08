@@ -12,6 +12,7 @@ public final class RopeGeometry {
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final double STRAIGHT = 1e-3;
     private static final double ARC_STEP = Math.PI / 24;
+    private static final double MIN_VOTE = Math.toRadians(0.5);
 
     private RopeGeometry() {}
 
@@ -69,6 +70,10 @@ public final class RopeGeometry {
         return Math.abs(Vec3.atLowerCornerOf(d).dot(a.axis())) < 1e-6;
     }
 
+    public static boolean virtual(RopeNode node) {
+        return node.center().distanceToSqr(Vec3.atCenterOf(node.pos())) > 1e-8;
+    }
+
     public static int[] windings(List<RopeNode> nodes, boolean closed) {
         int n = nodes.size();
         int[] result = new int[n];
@@ -86,6 +91,8 @@ public final class RopeGeometry {
             }
         }
 
+        List<int[]> groups = new ArrayList<>();
+        List<Vec3[]> directions = new ArrayList<>();
         int k = 0;
         while (k < n) {
             int first = k;
@@ -114,8 +121,78 @@ public final class RopeGeometry {
                 RopeNode node = nodes.get((start + i) % n);
                 result[(start + i) % n] = node.axis().dot(head.axis()) < 0 ? -omega : omega;
             }
+            groups.add(new int[]{(start + first) % n, (start + last) % n, omega});
+            directions.add(new Vec3[]{dirIn, dirOut});
         }
+        alignLines(nodes, groups, directions, result, closed);
         return result;
+    }
+
+    private static void alignLines(List<RopeNode> nodes, List<int[]> groups, List<Vec3[]> directions, int[] result, boolean closed) {
+        int g = groups.size();
+        int n = nodes.size();
+        if (g == 0) return;
+        boolean[] joined = new boolean[g];
+        for (int i = 0; i < g; i++) {
+            if (!closed && i == g - 1) continue;
+            RopeNode last = nodes.get(groups.get(i)[1]);
+            RopeNode first = nodes.get(groups.get((i + 1) % g)[0]);
+            joined[i] = virtual(last) || virtual(first);
+        }
+        int offset = 0;
+        if (closed) {
+            offset = -1;
+            for (int i = 0; i < g && offset < 0; i++)
+                if (!joined[i]) offset = (i + 1) % g;
+            if (offset < 0) return;
+        }
+        int i = 0;
+        while (i < g) {
+            List<Integer> run = new ArrayList<>();
+            run.add((offset + i) % g);
+            while (i < g - 1 && joined[(offset + i) % g]) {
+                i++;
+                run.add((offset + i) % g);
+            }
+            i++;
+            if (run.size() > 1) alignRun(nodes, groups, directions, result, run, n);
+        }
+    }
+
+    private static void alignRun(List<RopeNode> nodes, List<int[]> groups, List<Vec3[]> directions, int[] result, List<Integer> run, int n) {
+        int[] tops = new int[run.size()];
+        int votes = 0;
+        double weight = 0;
+        for (int r = 0; r < run.size(); r++) {
+            int[] member = groups.get(run.get(r));
+            Vec3[] dirs = directions.get(run.get(r));
+            RopeNode head = nodes.get(member[0]);
+            if (head.driver() || dirs[0] == null || dirs[1] == null) continue;
+            Vec3 in = flatten(dirs[0], head.axis()), out = flatten(dirs[1], head.axis());
+            if (in.lengthSqr() < 1e-8 || out.lengthSqr() < 1e-8) continue;
+            in = in.normalize();
+            out = out.normalize();
+            Vec3 travel = in.add(out);
+            if (travel.lengthSqr() < 1e-8) continue;
+            Vec3 normal = travel.normalize().cross(head.axis());
+            if (Math.abs(normal.y) < 0.3) continue;
+            tops[r] = normal.y > 0 ? 1 : -1;
+            double bend = Math.acos(Mth.clamp(in.dot(out), -1, 1));
+            int vote = member[2] == tops[r] ? 1 : -1;
+            if (bend > MIN_VOTE) votes += vote;
+            weight += vote * bend;
+        }
+        boolean top = votes != 0 ? votes > 0 : weight >= 0;
+        for (int r = 0; r < run.size(); r++) {
+            if (tops[r] == 0) continue;
+            int[] member = groups.get(run.get(r));
+            int omega = top ? tops[r] : -tops[r];
+            RopeNode head = nodes.get(member[0]);
+            for (int idx = member[0]; ; idx = (idx + 1) % n) {
+                result[idx] = nodes.get(idx).axis().dot(head.axis()) < 0 ? -omega : omega;
+                if (idx == member[1]) break;
+            }
+        }
     }
 
     private static int winding(RopeNode node, Vec3 dirIn, Vec3 dirOut) {
@@ -140,7 +217,6 @@ public final class RopeGeometry {
     public static Wrap wrap(@Nullable RopeNode prev, RopeNode node, @Nullable RopeNode next, int omega) {
         Vec3 a = node.axis();
         Vec3 c = node.center();
-        double r = node.radius();
 
         Vec3 relPrev = prev == null ? Vec3.ZERO : flatten(prev.center().subtract(c), a);
         Vec3 relNext = next == null ? Vec3.ZERO : flatten(next.center().subtract(c), a);
@@ -150,6 +226,10 @@ public final class RopeGeometry {
 
         boolean trainIn = prev != null && sameTrain(prev, node);
         boolean trainOut = next != null && sameTrain(node, next);
+        return circle(c, a, node.radius(), relPrev, relNext, trainIn, trainOut, omega);
+    }
+
+    private static Wrap circle(Vec3 c, Vec3 a, double r, Vec3 relPrev, Vec3 relNext, boolean trainIn, boolean trainOut, int omega) {
         Vec3 in = trainIn ? alongside(c, a, r, relPrev.scale(-1), omega) : tangentPoint(c, a, r, relPrev, omega, true);
         Vec3 out = trainOut ? alongside(c, a, r, relNext, omega) : tangentPoint(c, a, r, relNext, omega, false);
 

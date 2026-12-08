@@ -1,0 +1,191 @@
+package net.liukrast.ropeways.world.level.block.entity;
+
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import net.liukrast.ropeways.registry.RopewaysBlocks;
+import net.liukrast.ropeways.world.level.block.SheaveBlock;
+import net.liukrast.ropeways.world.level.ropeway.RopeNode;
+import net.liukrast.ropeways.world.level.ropeway.SheaveCurveHandler;
+import net.liukrast.ropeways.world.level.ropeway.SheaveCurve;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.*;
+
+public class SheaveCurveBehaviour extends BlockEntityBehaviour {
+    public static final BehaviourType<SheaveCurveBehaviour> TYPE = new BehaviourType<>("sheave_curve");
+    public static final int MAX_CURVES = 2;
+
+    private final Map<BlockPos, SheaveCurve.Shape> owned = new LinkedHashMap<>();
+    private final Map<BlockPos, Integer> costs = new HashMap<>();
+    private final Set<BlockPos> incoming = new LinkedHashSet<>();
+
+    public SheaveCurveBehaviour(SmartBlockEntity be) {
+        super(be);
+    }
+
+    @Nullable
+    public static SheaveCurveBehaviour get(BlockGetter level, BlockPos pos) {
+        return BlockEntityBehaviour.get(level, pos, TYPE);
+    }
+
+    @Override
+    public BehaviourType<?> getType() {
+        return TYPE;
+    }
+
+    public Map<BlockPos, SheaveCurve.Shape> owned() {
+        return Collections.unmodifiableMap(owned);
+    }
+
+    public boolean hasRoom() {
+        return owned.size() + incoming.size() < MAX_CURVES;
+    }
+
+    public boolean connectedTo(BlockPos pos) {
+        return owned.containsKey(pos) || incoming.contains(pos);
+    }
+
+    public void connect(SheaveCurveBehaviour target, SheaveCurve.Shape shape, int cost) {
+        owned.put(target.getPos(), shape);
+        costs.put(target.getPos(), cost);
+        target.incoming.add(getPos());
+        blockEntity.notifyUpdate();
+        target.blockEntity.notifyUpdate();
+    }
+
+    @Nullable
+    private RopeNode controllerNode() {
+        RopeLinkBehaviour link = blockEntity.getBehaviour(RopeLinkBehaviour.TYPE);
+        return link == null ? null : link.toNode();
+    }
+
+    public static List<RopeNode> between(BlockGetter level, BlockPos from, BlockPos to) {
+        List<RopeNode> nodes = owned(get(level, from), to, false);
+        return nodes != null ? nodes : Objects.requireNonNullElse(owned(get(level, to), from, true), List.of());
+    }
+
+    @Nullable
+    private static List<RopeNode> owned(@Nullable SheaveCurveBehaviour curves, BlockPos partner, boolean reversed) {
+        if (curves == null) return null;
+        SheaveCurve.Shape shape = curves.owned.get(partner);
+        RopeNode controller = shape == null ? null : curves.controllerNode();
+        return controller == null ? null : shape.nodes(controller, reversed);
+    }
+
+    public static void refresh(Level level, BlockPos pos) {
+        SheaveCurveBehaviour curves = get(level, pos);
+        if (curves == null) return;
+        for (BlockPos partner : new ArrayList<>(curves.owned.keySet())) curves.recompute(level, partner);
+        for (BlockPos source : new ArrayList<>(curves.incoming)) {
+            SheaveCurveBehaviour controller = get(level, source);
+            if (controller != null) controller.recompute(level, pos);
+        }
+    }
+
+    private void recompute(Level level, BlockPos partner) {
+        SheaveCurve.Shape old = owned.get(partner);
+        BlockState from = level.getBlockState(getPos()), to = level.getBlockState(partner);
+        if (old == null || !(from.getBlock() instanceof SheaveBlock) || !(to.getBlock() instanceof SheaveBlock)) return;
+        SheaveCurve.Result result = SheaveCurve.compute(Vec3.atCenterOf(getPos()), from.getValue(SheaveBlock.FACING).vector(),
+                Vec3.atCenterOf(partner), to.getValue(SheaveBlock.FACING).vector(),
+                SheaveCurveHandler.neighbour(level, getPos(), partner), SheaveCurveHandler.neighbour(level, partner, getPos()));
+        if (result.shape() == null || result.shape().centers().size() != old.centers().size() || result.shape().equals(old)) return;
+        owned.put(partner, result.shape());
+        blockEntity.notifyUpdate();
+    }
+
+    public static void disconnect(Level level, BlockPos a, BlockPos b, BlockPos dropPos) {
+        SheaveCurveBehaviour first = get(level, a), second = get(level, b);
+        int cost = 0;
+        if (first != null) cost += first.forget(b);
+        if (second != null) cost += second.forget(a);
+        if (!level.isClientSide && cost > 0)
+            Block.popResource(level, dropPos, new ItemStack(RopewaysBlocks.SHEAVE.get(), cost));
+    }
+
+    private int forget(BlockPos partner) {
+        boolean changed = owned.remove(partner) != null | incoming.remove(partner);
+        Integer cost = costs.remove(partner);
+        if (changed) blockEntity.notifyUpdate();
+        return cost == null ? 0 : cost;
+    }
+
+    @Override
+    public void destroy() {
+        super.destroy();
+        Level level = getWorld();
+        Set<BlockPos> partners = new LinkedHashSet<>(owned.keySet());
+        partners.addAll(incoming);
+        if (level != null)
+            for (BlockPos partner : partners) disconnect(level, getPos(), partner, getPos());
+        owned.clear();
+        costs.clear();
+        incoming.clear();
+    }
+
+    @Override
+    public void write(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(nbt, registries, clientPacket);
+        ListTag curves = new ListTag();
+        owned.forEach((partner, shape) -> {
+            CompoundTag tag = new CompoundTag();
+            tag.put("Partner", NbtUtils.writeBlockPos(partner));
+            tag.putInt("Cost", costs.getOrDefault(partner, 0));
+            ListTag points = new ListTag();
+            for (int i = 0; i < shape.centers().size(); i++) {
+                Vec3 c = shape.centers().get(i), a = shape.axes().get(i);
+                CompoundTag point = new CompoundTag();
+                point.putDouble("CX", c.x);
+                point.putDouble("CY", c.y);
+                point.putDouble("CZ", c.z);
+                point.putDouble("AX", a.x);
+                point.putDouble("AY", a.y);
+                point.putDouble("AZ", a.z);
+                points.add(point);
+            }
+            tag.put("Points", points);
+            curves.add(tag);
+        });
+        nbt.put("SheaveCurves", curves);
+        ListTag sources = new ListTag();
+        for (BlockPos pos : incoming) sources.add(LongTag.valueOf(pos.asLong()));
+        nbt.put("SheaveCurveSources", sources);
+    }
+
+    @Override
+    public void read(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(nbt, registries, clientPacket);
+        owned.clear();
+        costs.clear();
+        incoming.clear();
+        for (Tag t : nbt.getList("SheaveCurves", Tag.TAG_COMPOUND)) {
+            CompoundTag tag = (CompoundTag) t;
+            BlockPos partner = NbtUtils.readBlockPos(tag, "Partner").orElse(null);
+            if (partner == null) continue;
+            List<Vec3> centers = new ArrayList<>(), axes = new ArrayList<>();
+            for (Tag p : tag.getList("Points", Tag.TAG_COMPOUND)) {
+                CompoundTag point = (CompoundTag) p;
+                centers.add(new Vec3(point.getDouble("CX"), point.getDouble("CY"), point.getDouble("CZ")));
+                axes.add(new Vec3(point.getDouble("AX"), point.getDouble("AY"), point.getDouble("AZ")));
+            }
+            owned.put(partner, new SheaveCurve.Shape(List.copyOf(centers), List.copyOf(axes)));
+            costs.put(partner, tag.getInt("Cost"));
+        }
+        for (Tag t : nbt.getList("SheaveCurveSources", Tag.TAG_LONG))
+            incoming.add(BlockPos.of(((LongTag) t).getAsLong()));
+    }
+}

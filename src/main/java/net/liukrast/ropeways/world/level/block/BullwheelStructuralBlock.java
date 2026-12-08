@@ -5,6 +5,8 @@ import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -12,6 +14,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -28,6 +32,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
@@ -105,6 +110,27 @@ public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenc
     @Override
     protected void tick(@NotNull BlockState state, @NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull RandomSource random) {
         if (!stillValid(level, pos, state, false)) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+    }
+
+    @Override
+    public boolean addLandingEffects(@NotNull BlockState state, @NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState sameState, @NotNull LivingEntity entity, int numberOfParticles) {
+        if (!stillValid(level, pos, state, false)) return false;
+        BlockState master = level.getBlockState(getMaster(level, pos, state));
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, master), entity.getX(), entity.getY(), entity.getZ(),
+                numberOfParticles, 0, 0, 0, 0.15);
+        return true;
+    }
+
+    @Override
+    public boolean addRunningEffects(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull Entity entity) {
+        if (!stillValid(level, pos, state, false)) return false;
+        BlockState master = level.getBlockState(getMaster(level, pos, state));
+        Vec3 motion = entity.getDeltaMovement();
+        double width = entity.getBbWidth();
+        level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, master),
+                entity.getX() + (level.random.nextDouble() - 0.5) * width, entity.getY() + 0.1,
+                entity.getZ() + (level.random.nextDouble() - 0.5) * width, motion.x * -4, 1.5, motion.z * -4);
+        return true;
     }
 
     public static BlockPos getMaster(BlockGetter level, BlockPos pos, BlockState state) {
