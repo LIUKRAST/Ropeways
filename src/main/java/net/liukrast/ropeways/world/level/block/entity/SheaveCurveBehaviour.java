@@ -1,6 +1,8 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import net.createmod.catnip.data.WorldAttached;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
@@ -26,13 +28,16 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 public class SheaveCurveBehaviour extends BlockEntityBehaviour implements StructurePositions {
     public static final BehaviourType<SheaveCurveBehaviour> TYPE = new BehaviourType<>("sheave_curve");
     public static final int MAX_CURVES = 2;
+    public static final WorldAttached<Set<BlockPos>> CLIENT_CONTROLLERS = new WorldAttached<>(level -> new HashSet<>());
 
     private final Map<BlockPos, SheaveCurve.Shape> owned = new LinkedHashMap<>();
     private final Map<BlockPos, Integer> costs = new HashMap<>();
+    private final Map<BlockPos, Integer> girders = new HashMap<>();
     private final Set<BlockPos> incoming = new LinkedHashSet<>();
 
     public SheaveCurveBehaviour(SmartBlockEntity be) {
@@ -61,10 +66,41 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
         return owned.containsKey(pos) || incoming.contains(pos);
     }
 
+    public boolean supported(BlockPos partner) {
+        return girders.containsKey(partner);
+    }
+
     public void connect(SheaveCurveBehaviour target, SheaveCurve.Shape shape, int cost) {
+        connect(target, shape, cost, false, 0);
+    }
+
+    @Override
+    public void initialize() {
+        super.initialize();
+        track();
+    }
+
+    @Override
+    public void unload() {
+        super.unload();
+        Level level = getWorld();
+        if (level != null && level.isClientSide) CLIENT_CONTROLLERS.get(level).remove(getPos());
+    }
+
+    private void track() {
+        Level level = getWorld();
+        if (level == null || !level.isClientSide) return;
+        if (owned.isEmpty()) CLIENT_CONTROLLERS.get(level).remove(getPos());
+        else CLIENT_CONTROLLERS.get(level).add(getPos());
+    }
+
+    public void connect(SheaveCurveBehaviour target, SheaveCurve.Shape shape, int cost, boolean girder, int girderCost) {
         owned.put(target.getPos(), shape);
         costs.put(target.getPos(), cost);
+        if (girder) girders.put(target.getPos(), girderCost);
+        else girders.remove(target.getPos());
         target.incoming.add(getPos());
+        track();
         RopeSync.update(blockEntity);
         RopeSync.update(target.blockEntity);
     }
@@ -111,19 +147,33 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
     }
 
     public static void disconnect(Level level, BlockPos a, BlockPos b, BlockPos dropPos) {
-        SheaveCurveBehaviour first = get(level, a), second = get(level, b);
-        int cost = 0;
-        if (first != null) cost += first.forget(b);
-        if (second != null) cost += second.forget(a);
-        if (!level.isClientSide && cost > 0)
-            Block.popResource(level, dropPos, new ItemStack(RopewaysBlocks.SHEAVE.get(), cost));
+        disconnect(level, a, b, stack -> Block.popResource(level, dropPos, stack));
     }
 
-    private int forget(BlockPos partner) {
+    public static void disconnect(Level level, BlockPos a, BlockPos b, Consumer<ItemStack> sink) {
+        SheaveCurveBehaviour first = get(level, a), second = get(level, b);
+        int[] refund = new int[2];
+        if (first != null) first.forget(b, refund);
+        if (second != null) second.forget(a, refund);
+        if (level.isClientSide) return;
+        drop(sink, new ItemStack(RopewaysBlocks.SHEAVE.get()), refund[0]);
+        drop(sink, AllBlocks.METAL_GIRDER.asStack(), refund[1]);
+    }
+
+    private static void drop(Consumer<ItemStack> sink, ItemStack item, int count) {
+        while (count > 0) {
+            int amount = Math.min(count, item.getMaxStackSize());
+            sink.accept(item.copyWithCount(amount));
+            count -= amount;
+        }
+    }
+
+    private void forget(BlockPos partner, int[] refund) {
         boolean changed = owned.remove(partner) != null | incoming.remove(partner);
-        Integer cost = costs.remove(partner);
+        refund[0] += Objects.requireNonNullElse(costs.remove(partner), 0);
+        refund[1] += Objects.requireNonNullElse(girders.remove(partner), 0);
         if (changed) RopeSync.update(blockEntity);
-        return cost == null ? 0 : cost;
+        track();
     }
 
     @Override
@@ -136,7 +186,9 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
             for (BlockPos partner : partners) disconnect(level, getPos(), partner, getPos());
         owned.clear();
         costs.clear();
+        girders.clear();
         incoming.clear();
+        track();
     }
 
     @Override
@@ -147,6 +199,10 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
             CompoundTag tag = new CompoundTag();
             tag.put("Partner", NbtUtils.writeBlockPos(partner));
             tag.putInt("Cost", costs.getOrDefault(partner, 0));
+            if (girders.containsKey(partner)) {
+                tag.putBoolean("Girder", true);
+                tag.putInt("GirderCost", girders.get(partner));
+            }
             ListTag points = new ListTag();
             for (int i = 0; i < shape.centers().size(); i++) {
                 Vec3 c = shape.centers().get(i), a = shape.axes().get(i);
@@ -173,6 +229,7 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
         super.read(nbt, registries, clientPacket);
         owned.clear();
         costs.clear();
+        girders.clear();
         incoming.clear();
         for (Tag t : nbt.getList("SheaveCurves", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) t;
@@ -186,9 +243,11 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
             }
             owned.put(partner, new SheaveCurve.Shape(List.copyOf(centers), List.copyOf(axes)));
             costs.put(partner, tag.getInt("Cost"));
+            if (tag.getBoolean("Girder")) girders.put(partner, tag.getInt("GirderCost"));
         }
         for (Tag t : nbt.getList("SheaveCurveSources", Tag.TAG_LONG))
             incoming.add(BlockPos.of(((LongTag) t).getAsLong()));
+        track();
     }
 
     @Override

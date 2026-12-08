@@ -1,0 +1,7 @@
+{
+  "parent": "ropeways:block/piste_marker/panel",
+  "textures": {
+    "0": "ropeways:block/piste_marker/gray",
+    "particle": "ropeways:block/piste_marker/gray"
+  }
+}

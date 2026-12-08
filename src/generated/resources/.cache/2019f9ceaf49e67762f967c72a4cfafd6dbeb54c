@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-08T10:59:05.99458827	Block Models: ropeways
+// 1.21.1	2026-12-08T17:36:36.093494232	Block Models: ropeways
 50ee94de383e5547f593f9fbca174d6dfceb6b30 assets/ropeways/models/block/bullwheel/large_base_black.json
 805599f6a28d67c3560ee251c6bf4be87fdb65f7 assets/ropeways/models/block/bullwheel/large_base_blue.json
 79a970c6bcc1b45df4eaf1f2d276a7407e0feb84 assets/ropeways/models/block/bullwheel/large_base_brown.json
@@ -143,3 +143,35 @@ ca8af2cdb2045dcb231915923e4c0f66d0ef5d56 assets/ropeways/models/block/iron_seat/
 4888f560882651ea257533b193eecaff6d244dcb assets/ropeways/models/block/iron_seat/red.json
 0b6834e46b57ca503ef14ed621f15ff7e64667c3 assets/ropeways/models/block/iron_seat/white.json
 e0ac764284413bd2f1167e9ea4fe047f0b0fdbd5 assets/ropeways/models/block/iron_seat/yellow.json
+ac5f4e3f6e9136981a0ac481148ecefd1bf295ff assets/ropeways/models/block/piste_marker/black.json
+b0c51e7be86ed6e1cb2cb1cfd1f523bb4e0015e4 assets/ropeways/models/block/piste_marker/black_panel.json
+709025a34d98c263e187d133b3f6a825d1e1c98a assets/ropeways/models/block/piste_marker/blue.json
+cc1c13273db99f0ee139e19cd1dc89933fe2f030 assets/ropeways/models/block/piste_marker/blue_panel.json
+894513ca61dddf96f432c7d43f57cdd51f20300d assets/ropeways/models/block/piste_marker/brown.json
+8c2614a059a6fc49633dc4357bb4305678d60360 assets/ropeways/models/block/piste_marker/brown_panel.json
+dae653c3aad8f384db146a99b9e56e845d8b69d2 assets/ropeways/models/block/piste_marker/cyan.json
+2c01b286a41e77e9cbe0e12828ec5f3c69e7173d assets/ropeways/models/block/piste_marker/cyan_panel.json
+0fae47c3ce2a61323ef6aa1f7faba14cee4c1d8a assets/ropeways/models/block/piste_marker/gray.json
+dc7d957ba3d6978cdb1f6901d7b93cfba743d1e9 assets/ropeways/models/block/piste_marker/gray_panel.json
+2e3fb3604d4f1d631b9724f0419749f4ff324b5c assets/ropeways/models/block/piste_marker/green.json
+9a503323349e902401eb3122e985641023a5b91c assets/ropeways/models/block/piste_marker/green_panel.json
+828e7e9bf39f45b6696a0f45ad6fa4c18c1bc935 assets/ropeways/models/block/piste_marker/light_blue.json
+e816947a3743dc53c258b6d97996dafb3b45f142 assets/ropeways/models/block/piste_marker/light_blue_panel.json
+b9408930f6dbef7a2b6a2708cc6bf565cb2ea32e assets/ropeways/models/block/piste_marker/light_gray.json
+73d3b2001d74afeb719fe3662f54976efe84b01a assets/ropeways/models/block/piste_marker/light_gray_panel.json
+33904373fe83422f560cb9167a7402530e15bdb9 assets/ropeways/models/block/piste_marker/lime.json
+2b2b486120d475cca3372b5e52bf2ba16ec7f9cf assets/ropeways/models/block/piste_marker/lime_panel.json
+056d4f49a5d4e7d439feae160e6edd7960891110 assets/ropeways/models/block/piste_marker/magenta.json
+5cf45b4816c84aefc7ffc87a0d578500b9270fc0 assets/ropeways/models/block/piste_marker/magenta_panel.json
+f44e26d22b2c5c9609a9fde16e07422aa464c8ed assets/ropeways/models/block/piste_marker/orange.json
+f691f6ab536b0ebad6112f54563d45d6a75231ff assets/ropeways/models/block/piste_marker/orange_panel.json
+742bad74f83c0d71426e881c9d45e914f4851fbf assets/ropeways/models/block/piste_marker/pink.json
+0c56f26a2108fa6a078b0d986b3c257aecbce07f assets/ropeways/models/block/piste_marker/pink_panel.json
+ae797079262a10cf7003a69225debcbc6d481325 assets/ropeways/models/block/piste_marker/purple.json
+052b07b20889c9b8498d3b3f976073f8ab9d6776 assets/ropeways/models/block/piste_marker/purple_panel.json
+e6343e4fbc3e78ac5a2b28d7c2eeef0e3051b0b8 assets/ropeways/models/block/piste_marker/red.json
+bcf731162c29cb956ee1be3550f5b0f38953936a assets/ropeways/models/block/piste_marker/red_panel.json
+ffcf6ec226482fb4dc644faf05535ef89be2b166 assets/ropeways/models/block/piste_marker/white.json
+c1324142585579326bc6775cc91951fa1be1b91b assets/ropeways/models/block/piste_marker/white_panel.json
+55587cf6698cdbc143b15f2e75bfb61bcde80d42 assets/ropeways/models/block/piste_marker/yellow.json
+4fbc691ee22db23e697367edd8a672c632b48de1 assets/ropeways/models/block/piste_marker/yellow_panel.json

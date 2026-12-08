@@ -1,0 +1,19 @@
+{
+  "parent": "ropeways:item/piste_marker",
+  "children": {
+    "panel": {
+      "parent": "ropeways:block/piste_marker/green_panel"
+    },
+    "stick": {
+      "parent": "ropeways:block/piste_marker/green"
+    }
+  },
+  "item_render_order": [
+    "stick",
+    "panel"
+  ],
+  "loader": "neoforge:composite",
+  "textures": {
+    "particle": "ropeways:block/piste_marker/green"
+  }
+}

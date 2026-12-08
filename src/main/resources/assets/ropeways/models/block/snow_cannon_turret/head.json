@@ -1,0 +1,60 @@
+{
+	"format_version": "26.3",
+	"credit": "Made by LiukRast",
+	"parent": "block/block",
+	"textures": {
+		"0": "ropeways:block/snow_cannon",
+		"1": "ropeways:block/snow_cannon_bars",
+		"2": "ropeways:block/snow_cannon_small_front",
+		"3": "ropeways:block/snow_cannon_inside",
+		"4": "create:block/brass_gearbox",
+		"particle": "ropeways:block/snow_cannon"
+	},
+	"elements": [
+		{
+			"from": [2, 2, 0],
+			"to": [14, 14, 16],
+			"faces": {
+				"north": {"uv": [2, 2, 14, 14], "texture": "#2", "cullface": "north"},
+				"east": {"uv": [0, 2, 16, 14], "rotation": 180, "texture": "#0", "cullface": "east"},
+				"south": {"uv": [2, 2, 14, 14], "texture": "#2", "cullface": "south"},
+				"west": {"uv": [0, 2, 16, 14], "texture": "#0", "cullface": "west"},
+				"up": {"uv": [0, 2, 16, 14], "rotation": 90, "texture": "#0", "cullface": "up"},
+				"down": {"uv": [0, 2, 16, 14], "rotation": 270, "texture": "#0", "cullface": "down"}
+			}
+		},
+		{
+			"from": [13, 13, 16],
+			"to": [3, 3, 0],
+			"rotation": {"angle": 0, "axis": "y", "origin": [15, 15, 16]},
+			"faces": {
+				"north": {"uv": [3, 3, 13, 13], "texture": "#2"},
+				"east": {"uv": [0, 13, 16, 3], "texture": "#3"},
+				"south": {"uv": [3, 3, 13, 13], "texture": "#2"},
+				"west": {"uv": [0, 13, 16, 3], "texture": "#3"},
+				"up": {"uv": [0, 13, 16, 3], "rotation": 90, "texture": "#3"},
+				"down": {"uv": [0, 13, 16, 3], "rotation": 90, "texture": "#3"}
+			}
+		},
+		{
+			"from": [2, 2, 1],
+			"to": [14, 14, 1],
+			"faces": {
+				"north": {"uv": [2, 2, 14, 14], "texture": "#1"},
+				"east": {"uv": [2, 0, 2, 12], "texture": "#0"},
+				"south": {"uv": [2, 2, 14, 14], "texture": "#1"},
+				"west": {"uv": [0, 0, 0, 12], "texture": "#0"},
+				"up": {"uv": [2, 0, 14, 0], "texture": "#0"},
+				"down": {"uv": [2, 2, 14, 2], "texture": "#0"}
+			}
+		},
+		{
+			"from": [2, 2, 9],
+			"to": [14, 14, 15],
+			"faces": {
+				"north": {"uv": [2, 2, 14, 14], "texture": "#4"},
+				"south": {"uv": [2, 2, 14, 14], "texture": "#4"}
+			}
+		}
+	]
+}

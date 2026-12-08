@@ -21,7 +21,11 @@ public class RopewaysCreativeModeTabs {
                     out.accept(RopewaysBlocks.SHEAVE.get());
                     dyed(out, RopewaysBlocks.CABLE_GRIPS, DyeColor.WHITE);
                     dyed(out, RopewaysBlocks.IRON_SEATS, DyeColor.RED);
+                    dyed(out, RopewaysBlocks.PISTE_MARKERS, DyeColor.RED);
                     out.accept(RopewaysBlocks.CABLE_CAR_CONTROLS.get());
+                    out.accept(RopewaysBlocks.SNOW_GROOMER.get());
+                    out.accept(RopewaysBlocks.SNOW_CANNON.get());
+                    out.accept(RopewaysBlocks.SNOW_CANNON_TURRET.get());
                     out.accept(RopewaysItems.CABLE.get());
                 })
                 .build());

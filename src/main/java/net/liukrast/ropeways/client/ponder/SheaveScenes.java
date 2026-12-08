@@ -86,16 +86,16 @@ public final class SheaveScenes {
 
         scene.world().showSection(secondPylon, Direction.DOWN);
         scene.idle(20);
+        scene.overlay().showText(80)
+                .text("From here, the cable can climb freely")
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(top(leftLow));
+        scene.idle(90);
         click(scene, top(leftLow), cable);
         click(scene, top(leftHigh), cable);
         link(scene, leftLow, leftHigh);
-        scene.idle(10);
-        scene.overlay().showText(80)
-                .text("From there, the cable can climb freely")
-                .attachKeyFrame()
-                .placeNearTarget()
-                .pointAt(top(leftHigh));
-        scene.idle(90);
+        scene.idle(30);
 
         link(scene, leftHigh, upper);
         scene.idle(8);
@@ -165,7 +165,7 @@ public final class SheaveScenes {
             scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "curve_wheel_" + i, new AABB(path.get(i), path.get(i)).inflate(0.2), 60);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "curve_target", new AABB(westLow), 60);
         scene.idle(50);
-        curve(scene, westHigh, westLow);
+        curve(scene, westHigh, westLow, false);
         scene.idle(10);
         scene.overlay().showText(80)
                 .text("The Sheaves in between are added automatically, forming a smooth curve")
@@ -173,13 +173,29 @@ public final class SheaveScenes {
                 .pointAt(path.get(path.size() / 2));
         scene.idle(90);
 
+        scene.overlay().showText(90)
+                .text("Metal Girders in the other hand build a girder support along the curve")
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(top(eastLow));
+        scene.idle(20);
+        ItemStack girder = AllBlocks.METAL_GIRDER.asStack();
+        scene.overlay().showControls(top(eastLow), Pointing.LEFT, 30).withItem(sheave);
+        scene.idle(4);
+        scene.overlay().showControls(top(eastLow), Pointing.RIGHT, 26).withItem(girder);
+        scene.idle(30);
+        scene.overlay().showControls(top(eastHigh), Pointing.LEFT, 30).withItem(sheave);
+        scene.idle(4);
+        scene.overlay().showControls(top(eastHigh), Pointing.RIGHT, 26).withItem(girder);
+        scene.idle(20);
+        curve(scene, eastLow, eastHigh, true);
+        scene.idle(60);
+
         link(scene, upper, westHigh);
         scene.idle(8);
         link(scene, westLow, driven);
         scene.idle(8);
         link(scene, driven, eastLow);
-        scene.idle(8);
-        curve(scene, eastLow, eastHigh);
         scene.idle(8);
         link(scene, eastHigh, upper);
         refresh(scene, westHigh, eastLow);
@@ -217,7 +233,7 @@ public final class SheaveScenes {
         });
     }
 
-    private static void curve(CreateSceneBuilder scene, BlockPos from, BlockPos to) {
+    private static void curve(CreateSceneBuilder scene, BlockPos from, BlockPos to, boolean girder) {
         scene.world().modifyBlockEntity(from, SmartBlockEntity.class, be -> {
             var level = be.getLevel();
             SheaveCurveHandler.Attempt attempt = SheaveCurveHandler.attempt(level, from, to, level.getBlockState(to));
@@ -226,8 +242,9 @@ public final class SheaveScenes {
             RopeLinkBehaviour sourceLink = RopeLinkBehaviour.get(level, from);
             RopeLinkBehaviour targetLink = RopeLinkBehaviour.get(level, to);
             if (!attempt.valid() || source == null || target == null || sourceLink == null || targetLink == null) return;
-            source.connect(target, attempt.shape(), 0);
+            source.connect(target, attempt.shape(), 0, girder, 0);
             sourceLink.linkTo(targetLink, 0);
+            RopeChains.invalidate();
         });
     }
 

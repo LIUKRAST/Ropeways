@@ -25,8 +25,14 @@ public class RopewaysPartialModels {
             BULLWHEEL_ROTATING.put(size, new Dyed("bullwheel/" + size.getSerializedName() + "_rotating_%s"));
     }
 
+    public static final PartialModel SNOW_GROOMER_HEAD = PartialModel.of(Ropeways.CONSTANTS.id("block/snow_groomer/head"));
+
+    public static final PartialModel SNOW_CANNON_TURRET_SWIVEL = PartialModel.of(Ropeways.CONSTANTS.id("block/snow_cannon_turret/swivel"));
+    public static final PartialModel SNOW_CANNON_TURRET_HEAD = PartialModel.of(Ropeways.CONSTANTS.id("block/snow_cannon_turret/head"));
+
     public static final Dyed CABLE_GRIP_ARM = new Dyed("cable_grip/%s_arm");
     public static final Dyed CABLE_GRIP_JAW = new Dyed("cable_grip/%s_jaw");
+    public static final Dyed PISTE_MARKER_PANEL = new Dyed("piste_marker/%s_panel");
 
     private RopewaysPartialModels() {}
 

@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "ropeways:block/snow_cannon/block",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "ropeways:block/snow_cannon/block",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "ropeways:block/snow_cannon/block"
+    },
+    "facing=south": {
+      "model": "ropeways:block/snow_cannon/block",
+      "y": 180
+    },
+    "facing=up": {
+      "model": "ropeways:block/snow_cannon/block",
+      "x": 270
+    },
+    "facing=west": {
+      "model": "ropeways:block/snow_cannon/block",
+      "y": 270
+    }
+  }
+}

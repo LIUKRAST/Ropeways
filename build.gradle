@@ -17,6 +17,7 @@ repositories {
     maven { url = "https://cursemaven.com"}
     maven { url = "https://maven.liukrast.net" }
     maven { url = "https://api.modrinth.com/maven" }
+    maven { url = "https://maven.ryanhcode.dev/releases" }
     flatDir {
         dirs 'libs'
     }
@@ -84,6 +85,7 @@ neoForge {
 
 configurations {
     localRuntime
+    aeronauticsRuntime
     runtimeClasspath.extendsFrom localRuntime
     gametestImplementation.extendsFrom implementation
     gametestCompileOnly.extendsFrom compileOnly
@@ -92,6 +94,11 @@ configurations {
 }
 
 neoForge.addModdingDependenciesTo(sourceSets.gametest)
+
+if (project.findProperty("dev_aeronautics") == "true") {
+    configurations.runtimeClasspath.extendsFrom configurations.aeronauticsRuntime
+    configurations.runtimeClasspath.resolutionStrategy.force("com.simibubi.create:create-${minecraft_version}:${aeronautics_create_version}")
+}
 
 dependencies {
     implementation("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
@@ -102,6 +109,18 @@ dependencies {
 
     implementation(jarJar("io.github.llamalad7:mixinextras-neoforge:0.5.5") { version { strictly "[0.5.0,)"; prefer "0.5.5" } })
     implementation(jarJar("net.liukrast:constants_manager-${minecraft_version}:${constants_manager_version}") { version { strictly "[${constants_manager_version},2.0.0)"; prefer "${constants_manager_version}" } })
+    implementation(jarJar("net.liukrast:compat_manager-${minecraft_version}:${compat_manager_version}") { version { strictly "[${compat_manager_version},2.0.0)"; prefer "${compat_manager_version}" } })
+
+    compileOnly("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}") { transitive = false }
+    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}")
+    aeronauticsRuntime("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}") {
+        exclude group: 'com.simibubi.create'
+        exclude group: 'net.createmod.ponder'
+        exclude group: 'dev.engine-room.flywheel'
+        exclude group: 'com.tterrag.registrate'
+    }
+    aeronauticsRuntime("dev.simulated_team.simulated:simulated-neoforge-${minecraft_version}:${simulated_version}") { transitive = false }
+    aeronauticsRuntime("dev.eriksonn.aeronautics:aeronautics-neoforge-${minecraft_version}:${aeronautics_version}") { transitive = false }
 
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
     localRuntime("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")

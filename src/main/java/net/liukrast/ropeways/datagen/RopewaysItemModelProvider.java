@@ -40,9 +40,28 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
                     .end();
         }
 
+        for (var b : RopewaysBlocks.PISTE_MARKERS.entrySet()) {
+            String color = b.getKey().getSerializedName();
+            withExistingParent(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath(), modLoc("item/piste_marker"))
+                    .texture("particle", modLoc("block/piste_marker/" + color))
+                    .customLoader(CompositeModelBuilder::begin)
+                    .child("stick", nested().parent(unchecked("block/piste_marker/" + color)))
+                    .child("panel", nested().parent(unchecked("block/piste_marker/" + color + "_panel")))
+                    .end();
+        }
+
         basicItem(RopewaysItems.CABLE.get());
 
         getBuilder("cable_car_controls").parent(unchecked("block/cable_car_controls/block"));
+        getBuilder("snow_groomer").parent(unchecked("block/snow_groomer/item"));
+        getBuilder("snow_cannon").parent(unchecked("block/snow_cannon/block"));
+        withExistingParent("snow_cannon_turret", mcLoc("block/block"))
+                .texture("particle", ResourceLocation.fromNamespaceAndPath("create", "block/andesite_casing"))
+                .customLoader(CompositeModelBuilder::begin)
+                .child("base", nested().parent(unchecked("block/snow_cannon_turret/block")))
+                .child("swivel", nested().parent(unchecked("block/snow_cannon_turret/swivel")))
+                .child("head", nested().parent(unchecked("block/snow_cannon_turret/head")))
+                .end();
 
         for(var b : RopewaysBlocks.IRON_SEATS.entrySet()) {
             getBuilder(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath()).parent(unchecked("block/iron_seat/" + b.getKey().getSerializedName()));

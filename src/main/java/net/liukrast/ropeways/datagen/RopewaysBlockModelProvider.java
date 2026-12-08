@@ -33,6 +33,17 @@ public class RopewaysBlockModelProvider extends BlockModelProvider {
                     .texture("particle", modLoc("block/cable_grip/" + b.getKey().getSerializedName()));
         }
 
+        for (var b : RopewaysBlocks.PISTE_MARKERS.entrySet()) {
+            String color = b.getKey().getSerializedName();
+            withExistingParent("block/piste_marker/" + color, modLoc("block/piste_marker/stick"))
+                    .texture("0", modLoc("block/piste_marker/" + color))
+                    .texture("particle", modLoc("block/piste_marker/" + color));
+
+            withExistingParent("block/piste_marker/" + color + "_panel", modLoc("block/piste_marker/panel"))
+                    .texture("0", modLoc("block/piste_marker/" + color))
+                    .texture("particle", modLoc("block/piste_marker/" + color));
+        }
+
         for(var b : RopewaysBlocks.BULLWHEELS.entrySet()) {
             for (BullwheelSize size : BullwheelSize.values()) {
                 String prefix = "block/bullwheel/" + size.getSerializedName();

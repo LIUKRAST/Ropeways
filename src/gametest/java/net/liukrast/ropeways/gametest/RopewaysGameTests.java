@@ -1,5 +1,17 @@
 package net.liukrast.ropeways.gametest;
 
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.core.registries.Registries;
+import net.liukrast.ropeways.world.level.block.SnowDeposit;
+import net.liukrast.ropeways.world.level.block.SnowCannonBlock;
+import net.liukrast.ropeways.world.level.block.entity.SnowCannonBlockEntity;
+import net.liukrast.ropeways.world.level.block.entity.SnowCannonTurretBlockEntity;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraft.world.InteractionResult;
+import net.liukrast.ropeways.registry.RopewaysItems;
+import com.simibubi.create.AllItems;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import com.simibubi.create.AllBlocks;
@@ -12,7 +24,15 @@ import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
+import net.liukrast.ropeways.world.level.block.PisteMarkerBlock;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
+import net.liukrast.ropeways.world.level.block.SnowGroomerBlock;
+import net.liukrast.ropeways.world.level.block.SnowGrooming;
+import net.liukrast.ropeways.world.level.block.entity.SnowGroomerBlockEntity;
+import com.simibubi.create.content.contraptions.piston.MechanicalPistonBlock;
+import com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.liukrast.ropeways.world.level.block.entity.PisteMarkerBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
@@ -43,6 +63,8 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowyDirtBlock;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -150,6 +172,74 @@ public class RopewaysGameTests {
             throw new GameTestAssertException(name + " jaw not on rope: " + now);
         if (upright && now.upright() < 0.95)
             throw new GameTestAssertException(name + " jaw not upright on straight rope: " + now);
+    }
+
+    @GameTest(template = "empty")
+    public static void pisteMarkerHeadFollowsTopOfChain(GameTestHelper helper) {
+        BlockPos bottom = new BlockPos(4, 2, 4), top = bottom.above();
+        BlockState red = RopewaysBlocks.PISTE_MARKERS.get(DyeColor.RED).get().defaultBlockState().setValue(PisteMarkerBlock.ROTATION, 4);
+        helper.setBlock(bottom, red);
+        if (!(helper.getBlockEntity(bottom) instanceof PisteMarkerBlockEntity first))
+            throw new GameTestAssertException("single marker has no block entity");
+        first.setNumber(42);
+
+        helper.setBlock(top, RopewaysBlocks.PISTE_MARKERS.get(DyeColor.BLUE).get().defaultBlockState());
+        if (helper.getBlockState(bottom).getValue(PisteMarkerBlock.HEAD))
+            throw new GameTestAssertException("lower marker still a head");
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(bottom)) != null)
+            throw new GameTestAssertException("lower marker kept its block entity");
+        if (!(helper.getBlockEntity(top) instanceof PisteMarkerBlockEntity upper) || upper.getNumber() != 42)
+            throw new GameTestAssertException("number not moved to the new head");
+        upper.setNumber(7);
+
+        helper.setBlock(top, Blocks.AIR.defaultBlockState());
+        BlockState promoted = helper.getBlockState(bottom);
+        if (!promoted.getValue(PisteMarkerBlock.HEAD) || promoted.getValue(PisteMarkerBlock.ROTATION) != 0)
+            throw new GameTestAssertException("lower marker not promoted with the removed head's rotation: " + promoted);
+        if (!(helper.getBlockEntity(bottom) instanceof PisteMarkerBlockEntity again) || again.getNumber() != 7)
+            throw new GameTestAssertException("number not moved back down");
+
+        ItemStack picked = new ItemStack(RopewaysBlocks.PISTE_MARKERS.get(DyeColor.RED).get());
+        picked.applyComponents(again.collectComponents());
+        if (!Objects.equals(picked.get(RopewaysDataComponentTypes.PISTE_MARKER_NUMBER.get()), 7))
+            throw new GameTestAssertException("number not copied to item");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void pisteMarkerSnowBehavesLikeSnow(GameTestHelper helper) {
+        BlockPos ground = new BlockPos(6, 1, 6), bottom = ground.above(), top = bottom.above();
+        BlockState marker = RopewaysBlocks.PISTE_MARKERS.get(DyeColor.RED).get().defaultBlockState();
+        helper.setBlock(ground, Blocks.GRASS_BLOCK.defaultBlockState());
+        helper.setBlock(bottom, marker);
+        helper.setBlock(top, marker);
+
+        BlockPos absoluteTop = helper.absolutePos(top);
+        marker.getBlock().handlePrecipitation(helper.getLevel().getBlockState(absoluteTop), helper.getLevel(), absoluteTop, Biome.Precipitation.SNOW);
+        marker.getBlock().handlePrecipitation(helper.getLevel().getBlockState(absoluteTop), helper.getLevel(), absoluteTop, Biome.Precipitation.SNOW);
+        if (helper.getBlockState(bottom).getValue(PisteMarkerBlock.SNOW) != 1)
+            throw new GameTestAssertException("snowfall should add exactly one layer at the bottom of the stack");
+        if (helper.getBlockState(top).getValue(PisteMarkerBlock.SNOW) != 0)
+            throw new GameTestAssertException("snow settled on the upper marker");
+        if (!helper.getBlockState(ground).getValue(SnowyDirtBlock.SNOWY))
+            throw new GameTestAssertException("grass under snowy marker is not snowy");
+
+        helper.setBlock(top, marker.setValue(PisteMarkerBlock.SNOW, 3));
+        helper.getLevel().neighborShapeChanged(Direction.DOWN, helper.getBlockState(bottom), helper.absolutePos(top), helper.absolutePos(bottom), Block.UPDATE_ALL, 512);
+        if (helper.getBlockState(top).getValue(PisteMarkerBlock.SNOW) != 0)
+            throw new GameTestAssertException("snow without support should vanish");
+
+        helper.setBlock(bottom, helper.getBlockState(bottom).setValue(PisteMarkerBlock.SNOW, 4));
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos absoluteBottom = helper.absolutePos(bottom);
+        BlockState snowy = helper.getLevel().getBlockState(absoluteBottom);
+        snowy.onDestroyedByPlayer(helper.getLevel(), absoluteBottom, player, true, helper.getLevel().getFluidState(absoluteBottom));
+        BlockState left = helper.getBlockState(bottom);
+        if (!left.is(Blocks.SNOW) || left.getValue(SnowLayerBlock.LAYERS) != 4)
+            throw new GameTestAssertException("breaking the marker should leave its snow behind: " + left);
+        if (!helper.getBlockState(ground).getValue(SnowyDirtBlock.SNOWY))
+            throw new GameTestAssertException("grass under left snow is not snowy");
+        helper.succeed();
     }
 
     @GameTest(template = "empty")
@@ -601,6 +691,73 @@ public class RopewaysGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sneakWrenchRemovesCableIntoInventory(GameTestHelper helper) {
+        BlockPos a = new BlockPos(3, 4, 3), b = new BlockPos(13, 4, 3);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var level = helper.getLevel();
+                    BlockPos aa = helper.absolutePos(a), ba = helper.absolutePos(b);
+                    RopeLinkBehaviour.get(level, aa).linkTo(RopeLinkBehaviour.get(level, ba), 5);
+                    Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, AllItems.WRENCH.asStack());
+                    UseOnContext context = new UseOnContext(player, InteractionHand.MAIN_HAND,
+                            new BlockHitResult(Vec3.atCenterOf(aa), Direction.UP, aa, false));
+                    if (RopeConnectionHandler.sneakWrench(context) != InteractionResult.SUCCESS)
+                        throw new GameTestAssertException("sneak wrench did not act on a linked bullwheel");
+                    RopeLinkBehaviour link = RopeLinkBehaviour.get(level, aa);
+                    if (link == null || link.getNext() != null || link.getPrev() != null)
+                        throw new GameTestAssertException("cable survived the sneak wrench");
+                    int cables = player.getInventory().countItem(RopewaysItems.CABLE.get());
+                    if (cables != 5) throw new GameTestAssertException("got " + cables + " cables back, expected 5");
+                    if (RopeConnectionHandler.sneakWrench(context) != InteractionResult.PASS)
+                        throw new GameTestAssertException("sneak wrench on a bare bullwheel should fall back to dismantling");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sheaveCurveGirdersCostAndDrop(GameTestHelper helper) {
+        BlockPos s1 = new BlockPos(3, 4, 3), s2 = new BlockPos(11, 4, 10);
+        sheave(helper, s1, SheaveFacing.NORTH);
+        sheave(helper, s2, SheaveFacing.EAST);
+        int[] cost = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var level = helper.getLevel();
+                    BlockPos s1a = helper.absolutePos(s1), s2a = helper.absolutePos(s2);
+                    Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+                    ItemStack stack = new ItemStack(RopewaysBlocks.SHEAVE.get(), 64);
+                    stack.set(RopewaysDataComponentTypes.SHEAVE_CURVE_FROM, s1a);
+                    ItemStack girders = AllBlocks.METAL_GIRDER.asStack(64);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                    player.setItemInHand(InteractionHand.OFF_HAND, girders);
+                    SheaveCurveHandler.Attempt attempt = SheaveCurveHandler.attempt(level, s1a, s2a, level.getBlockState(s2a));
+                    cost[0] = attempt.girderCost();
+                    if (cost[0] < 1) throw new GameTestAssertException("girders are free");
+                    if (!attempt.girdersAffordable(player, girders)) throw new GameTestAssertException("64 girders are not enough");
+                    if (attempt.girdersAffordable(player, girders.copyWithCount(cost[0] - 1)))
+                        throw new GameTestAssertException("too few girders accepted");
+                    SheaveCurveHandler.connect(level, s2a, stack, player);
+                    if (girders.getCount() != 64 - cost[0])
+                        throw new GameTestAssertException("curve took " + (64 - girders.getCount()) + " girders, expected " + cost[0]);
+                    if (!SheaveCurveBehaviour.get(level, s1a).supported(s2a)) throw new GameTestAssertException("curve has no girder");
+                    RopeLinkBehaviour l1 = RopeLinkBehaviour.get(level, s1a);
+                    if (s2a.equals(l1.getNext())) l1.unlinkNext(s1a);
+                    else l1.unlinkPrev(s1a);
+                })
+                .thenExecuteAfter(1, () -> {
+                    var level = helper.getLevel();
+                    int dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(s1)).inflate(2)).stream()
+                            .filter(e -> AllBlocks.METAL_GIRDER.isIn(e.getItem()))
+                            .mapToInt(e -> e.getItem().getCount()).sum();
+                    if (dropped != cost[0]) throw new GameTestAssertException("dropped " + dropped + " girders, expected " + cost[0]);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
     public static void sheaveCurveCableRidesOverVirtualSheaves(GameTestHelper helper) {
         BlockPos a = new BlockPos(3, 4, 3), s1 = new BlockPos(8, 4, 3), s2 = new BlockPos(16, 8, 10), b = new BlockPos(16, 8, 19);
         bullwheel(helper, a, Direction.Axis.Y);
@@ -753,5 +910,216 @@ public class RopewaysGameTests {
                     }
                 })
                 .thenSucceed();
+    }
+    @GameTest(template = "empty")
+    public static void snowGroomingKeepsLayersBelowBlade(GameTestHelper helper) {
+        BlockPos layers = new BlockPos(2, 1, 2), block = new BlockPos(4, 1, 2), marker = new BlockPos(6, 1, 2), thin = new BlockPos(8, 1, 2);
+        helper.setBlock(layers.below(), Blocks.SNOW_BLOCK.defaultBlockState());
+        helper.setBlock(layers, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 5));
+        helper.setBlock(block.below(), Blocks.STONE.defaultBlockState());
+        helper.setBlock(block, Blocks.SNOW_BLOCK.defaultBlockState());
+        helper.setBlock(marker.below(), Blocks.STONE.defaultBlockState());
+        helper.setBlock(marker, RopewaysBlocks.PISTE_MARKERS.get(DyeColor.RED).get().defaultBlockState().setValue(PisteMarkerBlock.SNOW, 6));
+        helper.setBlock(thin.below(), Blocks.STONE.defaultBlockState());
+        helper.setBlock(thin, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 2));
+
+        SnowGrooming.groom(helper.getLevel(), helper.absolutePos(layers), 2);
+        SnowGrooming.groom(helper.getLevel(), helper.absolutePos(block), 0);
+        SnowGrooming.groom(helper.getLevel(), helper.absolutePos(marker), 1);
+        boolean changed = SnowGrooming.groom(helper.getLevel(), helper.absolutePos(thin), 3);
+
+        if (!helper.getBlockState(layers).is(Blocks.SNOW) || helper.getBlockState(layers).getValue(SnowLayerBlock.LAYERS) != 2)
+            throw new GameTestAssertException("snow layers were not trimmed to the blade: " + helper.getBlockState(layers));
+        if (!helper.getBlockState(layers.below()).is(Blocks.SNOW_BLOCK))
+            throw new GameTestAssertException("snow below the blade was touched");
+        if (!helper.getBlockState(block).isAir())
+            throw new GameTestAssertException("snow block above the blade should be cleared");
+        BlockState groomedMarker = helper.getBlockState(marker);
+        if (!(groomedMarker.getBlock() instanceof PisteMarkerBlock) || groomedMarker.getValue(PisteMarkerBlock.SNOW) != 1)
+            throw new GameTestAssertException("piste marker snow was not trimmed: " + groomedMarker);
+        if (changed || helper.getBlockState(thin).getValue(SnowLayerBlock.LAYERS) != 2)
+            throw new GameTestAssertException("snow under the blade should stay");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void snowGroomerOnPistonTrimsSnow(GameTestHelper helper) {
+        int y = 2, z = 6;
+        BlockPos piston = new BlockPos(4, y, z), motor = piston.north(), casing = piston.east(), groomer = casing.east();
+        for (int x = 1; x <= 3; x++)
+            helper.setBlock(new BlockPos(x, y, z), AllBlocks.PISTON_EXTENSION_POLE.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.EAST));
+        helper.setBlock(piston, AllBlocks.MECHANICAL_PISTON.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.EAST).setValue(DirectionalAxisKineticBlock.AXIS_ALONG_FIRST_COORDINATE, false));
+        helper.setBlock(casing, AllBlocks.ANDESITE_CASING.getDefaultState());
+        helper.setBlock(groomer, RopewaysBlocks.SNOW_GROOMER.get().defaultBlockState().setValue(SnowGroomerBlock.FACING, Direction.EAST));
+        if (helper.getBlockEntity(groomer) instanceof SnowGroomerBlockEntity be) be.setBladeHeight(2);
+        else throw new GameTestAssertException("snow groomer has no block entity");
+        for (int x = 7; x <= 9; x++) {
+            helper.setBlock(new BlockPos(x, y - 1, z), Blocks.SNOW_BLOCK.defaultBlockState());
+            helper.setBlock(new BlockPos(x, y, z), Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 6));
+        }
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.SOUTH));
+        ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(-64);
+
+        helper.succeedWhen(() -> {
+            for (int x = 7; x <= 9; x++) {
+                BlockState snow = helper.getBlockState(new BlockPos(x, y, z));
+                if (!snow.is(Blocks.SNOW) || snow.getValue(SnowLayerBlock.LAYERS) != 2)
+                    throw new GameTestAssertException("snow at x=" + x + " not groomed: " + snow);
+                if (!helper.getBlockState(new BlockPos(x, y - 1, z)).is(Blocks.SNOW_BLOCK))
+                    throw new GameTestAssertException("snow below the blade at x=" + x + " was removed");
+            }
+        });
+    }
+
+    private static void floor(GameTestHelper helper, int x0, int x1, int z0, int z1) {
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+    }
+
+    private static int snowLayers(GameTestHelper helper, int x0, int x1, int z0, int z1) {
+        int total = 0;
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                for (int y = 2; y <= 4; y++)
+                    total += SnowGrooming.layers(helper.getBlockState(new BlockPos(x, y, z)));
+        return total;
+    }
+
+    @GameTest(template = "empty")
+    public static void snowDepositStacksAndSettles(GameTestHelper helper) {
+        floor(helper, 1, 12, 1, 5);
+        var level = helper.getLevel();
+
+        BlockPos top = new BlockPos(2, 1, 2);
+        SnowDeposit.deposit(level, new BlockHitResult(Vec3.atCenterOf(helper.absolutePos(top)).add(0, .5, 0), Direction.UP, helper.absolutePos(top), false));
+        helper.assertBlockState(top.above(), state -> state.is(Blocks.SNOW) && state.getValue(SnowLayerBlock.LAYERS) == 1, () -> "deposit did not place a snow layer on the floor");
+
+        BlockPos almostFull = new BlockPos(5, 2, 2);
+        helper.setBlock(almostFull, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 7));
+        SnowDeposit.addLayer(level, helper.absolutePos(almostFull));
+        helper.assertBlockPresent(Blocks.SNOW_BLOCK, almostFull);
+
+        BlockPos marker = new BlockPos(8, 2, 2);
+        helper.setBlock(marker, RopewaysBlocks.PISTE_MARKERS.get(DyeColor.RED).get().defaultBlockState().setValue(PisteMarkerBlock.SNOW, 2));
+        SnowDeposit.addLayer(level, helper.absolutePos(marker));
+        helper.assertBlockProperty(marker, PisteMarkerBlock.SNOW, 3);
+
+        BlockPos pile = new BlockPos(3, 2, 4);
+        helper.setBlock(pile, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, SnowDeposit.MAX_SLOPE));
+        BlockPos settled = SnowDeposit.settle(level, helper.absolutePos(pile));
+        if (settled.equals(helper.absolutePos(pile)) || settled.distManhattan(helper.absolutePos(pile)) != 1 || settled.getY() != helper.absolutePos(pile).getY())
+            throw new GameTestAssertException("snow on a steep pile should slide to a neighbour, got " + helper.relativePos(settled));
+
+        BlockPos gentle = new BlockPos(10, 2, 4);
+        helper.setBlock(gentle, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, SnowDeposit.MAX_SLOPE - 1));
+        if (!SnowDeposit.settle(level, helper.absolutePos(gentle)).equals(helper.absolutePos(gentle)))
+            throw new GameTestAssertException("snow on a gentle slope should stay where it lands");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void snowCannonBallisticsHitTarget(GameTestHelper helper) {
+        floor(helper, 1, 22, 10, 14);
+        BlockPos cannon = helper.absolutePos(new BlockPos(2, 2, 12));
+        for (int distance : new int[]{4, 10, 18}) {
+            BlockPos target = helper.absolutePos(new BlockPos(2 + distance, 1, 12));
+            Vec3 muzzle = SnowCannonTurretBlockEntity.muzzle(cannon, target);
+            Vec3 landing = SnowCannonTurretBlockEntity.landing(target);
+            Vec3 velocity = SnowCannonTurretBlockEntity.solve(muzzle, landing);
+            if (velocity == null) throw new GameTestAssertException("no solution for distance " + distance);
+            SnowCannonBlockEntity.Flight flight = SnowCannonBlockEntity.trace(helper.getLevel(), muzzle, velocity);
+            if (flight == null) throw new GameTestAssertException("shot at distance " + distance + " never landed");
+            if (flight.hit().getLocation().distanceTo(landing) > .5)
+                throw new GameTestAssertException("shot at distance " + distance + " landed at " + flight.hit().getLocation() + " instead of " + landing);
+            if (SnowCannonBlockEntity.positionAt(muzzle, velocity, flight.ticks()).distanceTo(flight.hit().getLocation()) > 1)
+                throw new GameTestAssertException("the arc preview does not follow the simulated shot at distance " + distance);
+            if (!SnowCannonTurretBlockEntity.inRange(cannon, target)) throw new GameTestAssertException("distance " + distance + " should be in range");
+        }
+        if (SnowCannonTurretBlockEntity.inRange(cannon, cannon.offset(60, 0, 0))) throw new GameTestAssertException("60 blocks should be out of range");
+        if (SnowCannonTurretBlockEntity.inRange(cannon, cannon.offset(3, 10, 0))) throw new GameTestAssertException("a target high above the arc should be out of range");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void snowCannonTurretShootsAtTarget(GameTestHelper helper) {
+        floor(helper, 1, 22, 4, 20);
+        BlockPos cannon = new BlockPos(3, 3, 12), motor = cannon.below(), target = new BlockPos(14, 1, 12);
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        helper.setBlock(cannon, RopewaysBlocks.SNOW_CANNON_TURRET.get().defaultBlockState());
+        if (!(helper.getBlockEntity(cannon) instanceof SnowCannonTurretBlockEntity be)) throw new GameTestAssertException("snow cannon turret has no block entity");
+        be.setTarget(helper.absolutePos(target));
+        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, SnowCannonBlockEntity.TANK_CAPACITY), IFluidHandler.FluidAction.EXECUTE);
+        ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(256);
+
+        helper.succeedWhen(() -> {
+            if (snowLayers(helper, target.getX() - 4, target.getX() + 4, target.getZ() - 4, target.getZ() + 4) < 5)
+                throw new GameTestAssertException("not enough snow around the target");
+            if (snowLayers(helper, 1, target.getX() - 5, 4, 20) > 0)
+                throw new GameTestAssertException("snow landed far from the target");
+            if (be.getFluidHandler().getFluidInTank(0).getAmount() >= SnowCannonBlockEntity.TANK_CAPACITY)
+                throw new GameTestAssertException("no water was used");
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void snowCannonSpreadsAhead(GameTestHelper helper) {
+        floor(helper, 1, 22, 2, 22);
+        BlockPos cannon = new BlockPos(3, 3, 12), motor = cannon.west();
+        helper.setBlock(cannon.below(), Blocks.STONE.defaultBlockState());
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.EAST));
+        helper.setBlock(cannon, RopewaysBlocks.SNOW_CANNON.get().defaultBlockState().setValue(SnowCannonBlock.FACING, Direction.EAST));
+        if (!(helper.getBlockEntity(cannon) instanceof SnowCannonBlockEntity be)) throw new GameTestAssertException("snow cannon has no block entity");
+        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, SnowCannonBlockEntity.TANK_CAPACITY), IFluidHandler.FluidAction.EXECUTE);
+        ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(32);
+
+        helper.succeedWhen(() -> {
+            if (snowLayers(helper, 1, cannon.getX() - 1, 2, 22) > 0)
+                throw new GameTestAssertException("snow landed behind the cannon");
+            if (snowLayers(helper, cannon.getX() + 1, 22, 2, 22) < 8)
+                throw new GameTestAssertException("not enough snow in front of the cannon");
+            if (snowLayers(helper, cannon.getX() + 1, 22, cannon.getZ() - 1, cannon.getZ() - 1) == 0 || snowLayers(helper, cannon.getX() + 1, 22, cannon.getZ() + 1, cannon.getZ() + 1) == 0)
+                throw new GameTestAssertException("the shot did not spread sideways");
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void snowMeltsOnlyInHotBiomes(GameTestHelper helper) {
+        var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        for (var hot : List.of(Biomes.DESERT, Biomes.SAVANNA, Biomes.BADLANDS, Biomes.NETHER_WASTES))
+            if (!SnowDeposit.meltsIn(biomes.getOrThrow(hot))) throw new GameTestAssertException("snow should melt in " + hot.location());
+        for (var mild : List.of(Biomes.PLAINS, Biomes.FOREST, Biomes.JUNGLE, Biomes.SWAMP, Biomes.SNOWY_PLAINS))
+            if (SnowDeposit.meltsIn(biomes.getOrThrow(mild))) throw new GameTestAssertException("snow should stay in " + mild.location());
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void snowGroomingFollowsBladePath(GameTestHelper helper) {
+        int z = 2;
+        for (int x = 2; x <= 10; x++) {
+            helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+            helper.setBlock(new BlockPos(x, 2, z), Blocks.SNOW_BLOCK.defaultBlockState());
+            helper.setBlock(new BlockPos(x, 3, z), Blocks.SNOW_BLOCK.defaultBlockState());
+            helper.setBlock(new BlockPos(x, 4, z), Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 6));
+        }
+        Vec3 from = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, z))).add(-.5, .5, 0);
+        Vec3 to = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(10, 3, z))).add(.49, .25, 0);
+        SnowGrooming.groomPath(helper.getLevel(), from, to, .75);
+
+        helper.assertBlockState(new BlockPos(2, 2, z), state -> state.is(Blocks.SNOW) && state.getValue(SnowLayerBlock.LAYERS) == 4, () -> "the start of the path should keep 4 layers");
+        helper.assertBlockPresent(Blocks.AIR, new BlockPos(2, 3, z));
+        helper.assertBlockPresent(Blocks.SNOW_BLOCK, new BlockPos(10, 2, z));
+        helper.assertBlockState(new BlockPos(10, 3, z), state -> state.is(Blocks.SNOW) && state.getValue(SnowLayerBlock.LAYERS) == 1, () -> "the end of the path should keep the layer below the lowest blade point in that block");
+        int previous = 0;
+        for (int x = 2; x <= 10; x++) {
+            int height = 0;
+            for (int y = 2; y <= 4; y++) height += SnowGrooming.layers(helper.getBlockState(new BlockPos(x, y, z)));
+            if (helper.getBlockState(new BlockPos(x, 4, z)).is(Blocks.SNOW) && x > 2)
+                throw new GameTestAssertException("snow above the blade at x=" + x + " was not cleared");
+            if (height < previous) throw new GameTestAssertException("the groomed slope goes down at x=" + x);
+            if (height - previous > 4 && x > 2) throw new GameTestAssertException("the groomed slope is not smooth at x=" + x);
+            previous = height;
+        }
+        helper.succeed();
     }
 }

@@ -170,6 +170,12 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
     }
 
     @Override
+    public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
+        InteractionResult result = RopeConnectionHandler.sneakWrench(context);
+        return result != InteractionResult.PASS ? result : super.onSneakWrenched(state, context);
+    }
+
+    @Override
     public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
         return face.getAxis() == state.getValue(AXIS);
     }

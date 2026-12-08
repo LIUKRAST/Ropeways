@@ -1,0 +1,63 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "ropeways:white_piste_marker"
+      },
+      {
+        "item": "ropeways:orange_piste_marker"
+      },
+      {
+        "item": "ropeways:magenta_piste_marker"
+      },
+      {
+        "item": "ropeways:light_blue_piste_marker"
+      },
+      {
+        "item": "ropeways:yellow_piste_marker"
+      },
+      {
+        "item": "ropeways:lime_piste_marker"
+      },
+      {
+        "item": "ropeways:pink_piste_marker"
+      },
+      {
+        "item": "ropeways:gray_piste_marker"
+      },
+      {
+        "item": "ropeways:light_gray_piste_marker"
+      },
+      {
+        "item": "ropeways:cyan_piste_marker"
+      },
+      {
+        "item": "ropeways:purple_piste_marker"
+      },
+      {
+        "item": "ropeways:blue_piste_marker"
+      },
+      {
+        "item": "ropeways:brown_piste_marker"
+      },
+      {
+        "item": "ropeways:green_piste_marker"
+      },
+      {
+        "item": "ropeways:red_piste_marker"
+      },
+      {
+        "item": "ropeways:black_piste_marker"
+      }
+    ],
+    {
+      "item": "minecraft:orange_dye"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:orange_piste_marker"
+  }
+}

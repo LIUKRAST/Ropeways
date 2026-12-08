@@ -41,6 +41,7 @@ public class SheaveBlockEntity extends SmartBlockEntity {
     private SheaveSize lastAcceptedSize = SheaveSize.SMALL;
     private float wobble;
     private float prevWobble;
+    private final List<Vec3> passingClamps = new ArrayList<>();
     private final Map<BlockPos, float[][]> virtualWobble = new HashMap<>();
 
     public SheaveBlockEntity(BlockPos pos, BlockState state) {
@@ -97,6 +98,8 @@ public class SheaveBlockEntity extends SmartBlockEntity {
         for (RopewayContraptionEntity carrier : level.getEntitiesOfClass(RopewayContraptionEntity.class, area.inflate(WOBBLE_RANGE)))
             for (RopewayContraptionEntity.Attachment attachment : carrier.getRopeAttachments())
                 clamps.add(carrier.getClampPosition(attachment));
+        clamps.addAll(passingClamps);
+        passingClamps.clear();
 
         prevWobble = wobble;
         wobble = nextWobble(wobble, center, clamps);
@@ -120,6 +123,10 @@ public class SheaveBlockEntity extends SmartBlockEntity {
         for (Vec3 clamp : clamps) target = Math.max(target, (float) (1 - clamp.distanceTo(center) / WOBBLE_RANGE));
         float next = Math.max(current * WOBBLE_DECAY, target);
         return next < 1e-3 ? 0 : next;
+    }
+
+    public void clampPassing(Vec3 clamp) {
+        passingClamps.add(clamp);
     }
 
     public float getWobble(float partialTicks) {

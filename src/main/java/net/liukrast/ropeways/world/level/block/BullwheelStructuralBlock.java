@@ -72,6 +72,22 @@ public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenc
     }
 
     @Override
+    public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
+        InteractionResult result = RopeConnectionHandler.sneakWrench(context);
+        if (result != InteractionResult.PASS) return result;
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        if (context.getPlayer() != null && stillValid(level, pos, state, false)) {
+            BlockPos master = getMaster(level, pos, state);
+            BlockState masterState = level.getBlockState(master);
+            if (masterState.getBlock() instanceof IWrenchable wrenchable)
+                return wrenchable.onSneakWrenched(masterState, new UseOnContext(context.getPlayer(), context.getHand(),
+                        new BlockHitResult(context.getClickLocation(), context.getClickedFace(), master, context.isInside())));
+        }
+        return IWrenchable.super.onSneakWrenched(state, context);
+    }
+
+    @Override
     public @NotNull ItemStack getCloneItemStack(@NotNull BlockState state, @NotNull HitResult target, @NotNull LevelReader level, @NotNull BlockPos pos, @NotNull Player player) {
         BlockPos master = getMaster(level, pos, state);
         return level.getBlockState(master).getCloneItemStack(target, level, pos, player);

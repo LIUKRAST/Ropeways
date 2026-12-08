@@ -2,7 +2,9 @@ package net.liukrast.ropeways.client;
 
 import com.simibubi.create.content.equipment.blueprint.BlueprintOverlayRenderer;
 import net.createmod.catnip.outliner.Outliner;
+import net.createmod.catnip.data.Pair;
 import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.mixin.BlueprintOverlayRendererAccessor;
 import net.liukrast.ropeways.world.item.SheaveItem;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurveHandler;
@@ -73,7 +75,9 @@ public final class SheaveCurvePreview {
 
         SheaveCurveHandler.Attempt attempt = SheaveCurveHandler.attempt(level, from, targetPos, state);
         boolean enough = attempt.affordable(player, stack);
-        boolean valid = attempt.valid() && enough;
+        ItemStack girders = SheaveCurveHandler.girders(player, stack);
+        boolean enoughGirders = attempt.girdersAffordable(player, girders);
+        boolean valid = attempt.valid() && enough && enoughGirders;
         int color = valid ? VALID : INVALID;
         List<Vec3> path = attempt.path();
         for (int i = 1; i < path.size(); i++)
@@ -81,12 +85,13 @@ public final class SheaveCurvePreview {
         for (int i = 1; i < path.size() - 1; i++)
             Outliner.getInstance().showAABB(new Wheel(i), new AABB(path.get(i), path.get(i)).inflate(0.2)).colored(color).lineWidth(1 / 16f);
         Outliner.getInstance().showAABB(TARGET, new AABB(targetPos)).colored(color).lineWidth(1 / 16f);
-        if (attempt.valid() && !player.isCreative())
+        if (attempt.valid() && !player.isCreative()) {
             BlueprintOverlayRenderer.displayChainRequirements(stack.getItem(), attempt.cost() + (attempt.placing() ? 1 : 0), enough);
-        if (attempt.message() != null)
-            status(player, Ropeways.CONSTANTS.translatable(attempt.message()).withStyle(ChatFormatting.RED));
-        else if (!enough)
-            status(player, Ropeways.CONSTANTS.translatable("sheave_curve.not_enough").withStyle(ChatFormatting.RED));
+            if (!girders.isEmpty()) requireGirders(girders, attempt.girderCost(), enoughGirders);
+        }
+        String problem = attempt.problem(player, stack);
+        if (problem != null)
+            status(player, Ropeways.CONSTANTS.translatable(problem).withStyle(ChatFormatting.RED));
         else
             status(player, Ropeways.CONSTANTS.translatable("sheave_curve.valid_connection").withStyle(ChatFormatting.GREEN));
     }
@@ -107,6 +112,14 @@ public final class SheaveCurvePreview {
         if (player.level().getBlockState(hit.getBlockPos()).getBlock() instanceof SheaveBlock) return null;
         BlockPlaceContext context = new BlockPlaceContext(player, hand, stack, hit);
         return context.canPlace() ? context : null;
+    }
+
+    private static void requireGirders(ItemStack girders, int count, boolean fulfilled) {
+        List<Pair<ItemStack, Boolean>> ingredients = BlueprintOverlayRendererAccessor.ropeways$ingredients();
+        while (count > 0) {
+            ingredients.add(Pair.of(girders.copyWithCount(Math.min(64, count)), fulfilled));
+            count -= 64;
+        }
     }
 
     private static void status(LocalPlayer player, Component text) {

@@ -60,8 +60,7 @@ public class SheaveItem extends BlockItem {
             BlockState state = getPlacementState(context);
             if (state == null) return InteractionResult.FAIL;
             SheaveCurveHandler.Attempt attempt = SheaveCurveHandler.attempt(level, from, context.getClickedPos(), state);
-            String problem = attempt.message();
-            if (problem == null && player != null && !attempt.affordable(player, stack)) problem = "sheave_curve.not_enough";
+            String problem = player == null ? attempt.message() : attempt.problem(player, stack);
             if (problem != null) {
                 if (player != null) {
                     if (!level.isClientSide) SheaveCurveHandler.message(player, problem, ChatFormatting.RED);

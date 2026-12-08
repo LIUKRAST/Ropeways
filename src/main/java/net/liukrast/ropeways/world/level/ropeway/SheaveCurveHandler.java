@@ -5,6 +5,7 @@ import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllSoundEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -12,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -38,6 +40,32 @@ public final class SheaveCurveHandler {
         public boolean affordable(Player player, ItemStack stack) {
             return player.isCreative() || stack.getCount() >= cost() + (placing ? 1 : 0);
         }
+
+        public int girderCost() {
+            double length = 0;
+            for (int i = 1; i < path.size(); i++) length += path.get(i).distanceTo(path.get(i - 1));
+            return Math.max(2, ((int) (length * 2) + 1) / 2 * 2);
+        }
+
+        public boolean girdersAffordable(Player player, ItemStack girders) {
+            return girders.isEmpty() || player.isCreative() || girders.getCount() >= girderCost();
+        }
+
+        @Nullable
+        public String problem(Player player, ItemStack stack) {
+            if (message != null) return message;
+            if (!affordable(player, stack)) return "sheave_curve.not_enough";
+            if (!girdersAffordable(player, girders(player, stack))) return "sheave_curve.not_enough_girders";
+            return null;
+        }
+    }
+
+    public static ItemStack girders(Player player, ItemStack sheaves) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack held = player.getItemInHand(hand);
+            if (held != sheaves && AllBlocks.METAL_GIRDER.isIn(held)) return held;
+        }
+        return ItemStack.EMPTY;
     }
 
     private SheaveCurveHandler() {}
@@ -145,8 +173,11 @@ public final class SheaveCurveHandler {
         if (!attempt.valid() || source == null || target == null || sourceLink == null || targetLink == null) return;
         boolean free = placer instanceof Player player && player.isCreative();
         int cost = free ? 0 : Math.min(attempt.cost(), Math.max(0, stack.getCount() - 1));
-        source.connect(target, attempt.shape(), cost);
+        ItemStack girders = placer instanceof Player player ? girders(player, stack) : ItemStack.EMPTY;
+        int girderCost = free || girders.isEmpty() ? 0 : Math.min(attempt.girderCost(), girders.getCount());
+        source.connect(target, attempt.shape(), cost, !girders.isEmpty(), girderCost);
         stack.shrink(cost);
+        girders.shrink(girderCost);
         RopeConnectionHandler.linkDirectly(level, sourceLink, targetLink);
         if (placer instanceof Player player) player.displayClientMessage(Component.empty(), true);
     }
@@ -155,8 +186,7 @@ public final class SheaveCurveHandler {
         BlockPos from = selection(stack);
         if (from == null) return;
         Attempt attempt = attempt(level, from, to, level.getBlockState(to));
-        String problem = attempt.message();
-        if (problem == null && !attempt.affordable(player, stack)) problem = "sheave_curve.not_enough";
+        String problem = attempt.problem(player, stack);
         if (problem != null) {
             if (!level.isClientSide) message(player, problem, ChatFormatting.RED);
             AllSoundEvents.DENY.playFrom(player, 1, 1);
@@ -169,13 +199,16 @@ public final class SheaveCurveHandler {
         RopeLinkBehaviour targetLink = RopeLinkBehaviour.get(level, to);
         if (source == null || target == null || sourceLink == null || targetLink == null || attempt.shape() == null) return;
         int cost = player.isCreative() ? 0 : attempt.cost();
-        source.connect(target, attempt.shape(), cost);
+        ItemStack girders = girders(player, stack);
+        int girderCost = player.isCreative() || girders.isEmpty() ? 0 : attempt.girderCost();
+        source.connect(target, attempt.shape(), cost, !girders.isEmpty(), girderCost);
         if (!RopeConnectionHandler.linkDirectly(server, sourceLink, targetLink)) {
             SheaveCurveBehaviour.disconnect(level, from, to, to);
             message(player, "sheave_curve.no_connection", ChatFormatting.RED);
             return;
         }
         stack.shrink(cost);
+        girders.shrink(girderCost);
         stack.remove(RopewaysDataComponentTypes.SHEAVE_CURVE_FROM);
         SoundType sound = level.getBlockState(to).getSoundType(level, to, player);
         level.playSound(null, to, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8f);

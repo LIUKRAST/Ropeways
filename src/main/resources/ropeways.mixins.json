@@ -5,11 +5,18 @@
   },
   "package": "net.liukrast.ropeways.mixin",
   "compatibilityLevel": "JAVA_21",
+  "plugin": "net.liukrast.compat.DefaultMixinPlugin",
   "mixins": [
     "SlidingDoorMovementBehaviourMixin",
-    "StructureTemplateMixin"
+    "SnowyDirtBlockMixin",
+    "StructureTemplateMixin",
+    "compat.sable.SnowCannonBlockEntityMixin",
+    "compat.sable.SnowGroomerBlockEntityMixin"
   ],
   "client": [
+    "BlueprintOverlayRendererAccessor",
+    "GameRendererMixin",
+    "MultiPlayerGameModeAccessor"
   ],
   "injectors": {
 	"defaultRequire": 1

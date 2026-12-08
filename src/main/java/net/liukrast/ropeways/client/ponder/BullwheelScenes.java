@@ -46,7 +46,6 @@ public final class BullwheelScenes {
         BlockState wheel = RopewaysBlocks.BULLWHEELS.get(DyeColor.YELLOW).get().defaultBlockState()
                 .setValue(BullwheelBlock.AXIS, Direction.Axis.Y)
                 .setValue(BullwheelBlock.SIZE, BullwheelSize.SMALL);
-        double radius = BullwheelSize.SMALL.radius;
         ItemStack cable = new ItemStack(RopewaysItems.CABLE.get());
 
         scene.world().showSection(firstWheel, Direction.DOWN);
@@ -63,34 +62,34 @@ public final class BullwheelScenes {
         scene.overlay().showText(80)
                 .text("Bullwheels can transfer rotation through cables")
                 .placeNearTarget()
-                .pointAt(rim(first, radius));
+                .pointAt(top(first));
         scene.idle(90);
 
         AABB source = BullwheelBlock.wheelBounds(first, wheel);
         AABB wrong = BullwheelBlock.wheelBounds(tooHigh, wheel);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "source", source, 90);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.RED, "target", wrong, 90);
-        scene.overlay().showLine(PonderPalette.RED, rim(first, radius), rim(tooHigh, radius), 90);
+        scene.overlay().showLine(PonderPalette.RED, top(first), top(tooHigh), 90);
         scene.overlay().showText(80)
                 .text("Bullwheels must be at the same height")
                 .colored(PonderPalette.RED)
                 .attachKeyFrame()
                 .placeNearTarget()
-                .pointAt(rim(tooHigh, radius));
+                .pointAt(top(tooHigh));
         scene.idle(100);
 
         AABB right = BullwheelBlock.wheelBounds(second, wheel);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "source", source, 50);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "target", right, 50);
-        scene.overlay().showLine(PonderPalette.GREEN, rim(first, radius), rim(second, radius), 50);
+        scene.overlay().showLine(PonderPalette.GREEN, top(first), top(second), 50);
         scene.idle(30);
         scene.world().showSection(secondWheel, Direction.DOWN);
         scene.idle(40);
 
-        connect(scene, first, second, wheel, radius, cable);
-        scene.idle(20);
+        connect(scene, first, second, wheel, cable);
+        scene.idle(40);
 
-        connect(scene, second, first, wheel, radius, cable);
+        connect(scene, second, first, wheel, cable);
         scene.idle(10);
 
         scene.world().setKineticSpeed(util.select().position(second), 32);
@@ -98,7 +97,7 @@ public final class BullwheelScenes {
         scene.overlay().showText(80)
                 .text("Rotation will be transmitted to the other Bullwheel")
                 .placeNearTarget()
-                .pointAt(rim(second, radius));
+                .pointAt(top(second));
         scene.idle(100);
 
         scene.addKeyframe();
@@ -109,15 +108,15 @@ public final class BullwheelScenes {
         scene.world().showSection(diagonalWheel, Direction.DOWN);
         scene.idle(20);
 
-        connect(scene, first, diagonal, wheel, radius, cable);
-        scene.idle(10);
-        connect(scene, diagonal, first, wheel, radius, cable);
+        link(scene, first, diagonal);
+        scene.idle(8);
+        link(scene, diagonal, first);
         scene.world().setKineticSpeed(util.select().position(diagonal), 32);
         scene.idle(10);
         scene.overlay().showText(80)
                 .text("Connections can also be diagonal")
                 .placeNearTarget()
-                .pointAt(rim(diagonal, radius));
+                .pointAt(top(diagonal));
         scene.idle(100);
 
         disconnect(scene, util, first, diagonal);
@@ -130,32 +129,32 @@ public final class BullwheelScenes {
                 .text("A single circuit can connect more than two Bullwheels")
                 .attachKeyFrame()
                 .placeNearTarget()
-                .pointAt(rim(second, radius));
+                .pointAt(top(second));
         scene.idle(90);
 
-        connect(scene, first, second, wheel, radius, cable);
-        scene.idle(10);
-        connect(scene, second, diagonal, wheel, radius, cable);
-        scene.idle(10);
-        connect(scene, diagonal, first, wheel, radius, cable);
+        link(scene, first, second);
+        scene.idle(8);
+        link(scene, second, diagonal);
+        scene.idle(8);
+        link(scene, diagonal, first);
         scene.world().setKineticSpeed(util.select().position(second).add(util.select().position(diagonal)), 32);
         scene.idle(10);
 
         scene.overlay().showText(80)
                 .text("Every Bullwheel in the circuit receives the rotation...")
                 .placeNearTarget()
-                .pointAt(rim(diagonal, radius));
+                .pointAt(top(diagonal));
         scene.idle(90);
         scene.overlay().showText(80)
                 .text("...and the stress capacity of the source is shared between them")
                 .placeNearTarget()
-                .pointAt(rim(first, radius));
+                .pointAt(top(first));
         scene.idle(100);
 
         ItemStack wrench = AllItems.WRENCH.asStack();
         scene.addKeyframe();
         for (int size : new int[]{4, 5}) {
-            scene.overlay().showControls(rim(second, radius), Pointing.DOWN, 20).rightClick().withItem(wrench);
+            scene.overlay().showControls(top(second), Pointing.DOWN, 20).rightClick().withItem(wrench);
             scene.idle(10);
             for (BlockPos pos : new BlockPos[]{first, second, diagonal})
                 scene.world().modifyBlockEntity(pos, BullwheelBlockEntity.class, be -> be.link.setRopeSize(size));
@@ -164,25 +163,24 @@ public final class BullwheelScenes {
         scene.overlay().showText(90)
                 .text("Using a Wrench on a Bullwheel changes the thickness of the whole cable")
                 .placeNearTarget()
-                .pointAt(rim(second, radius));
+                .pointAt(top(second));
         scene.idle(100);
 
-        scene.overlay().showControls(rim(first, radius), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(cable);
+        scene.overlay().showControls(top(first), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(wrench);
         scene.idle(10);
         unlink(scene, util, first, second);
         scene.world().setKineticSpeed(util.select().position(second).add(util.select().position(diagonal)), 0);
-        scene.world().createItemEntity(rim(first, radius).add(0, 0.5, 0), new Vec3(0, 0.2, 0), cable.copyWithCount(3));
         scene.idle(10);
         scene.overlay().showText(90)
-                .text("Sneak-click a Bullwheel while holding Cable to remove one of its cables")
+                .text("Sneak-click a Bullwheel with a Wrench to remove one of its cables")
                 .attachKeyFrame()
                 .placeNearTarget()
-                .pointAt(rim(first, radius));
+                .pointAt(top(first));
         scene.idle(100);
         scene.overlay().showText(80)
                 .text("Once the circuit is open, rotation is no longer transmitted")
                 .placeNearTarget()
-                .pointAt(rim(second, radius));
+                .pointAt(top(second));
         scene.idle(90);
     }
 
@@ -203,20 +201,24 @@ public final class BullwheelScenes {
         scene.world().modifyBlockEntityNBT(util.select().position(to), BullwheelBlockEntity.class, nbt -> nbt.remove("RopePrev"));
     }
 
-    private static void connect(CreateSceneBuilder scene, BlockPos from, BlockPos to, BlockState wheel, double radius, ItemStack cable) {
-        scene.overlay().showControls(rim(from, radius), Pointing.DOWN, 30).rightClick().withItem(cable);
+    private static void connect(CreateSceneBuilder scene, BlockPos from, BlockPos to, BlockState wheel, ItemStack cable) {
+        scene.overlay().showControls(top(from), Pointing.DOWN, 30).rightClick().withItem(cable);
         scene.idle(10);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "source", BullwheelBlock.wheelBounds(from, wheel), 40);
         scene.idle(30);
-        scene.overlay().showControls(rim(to, radius), Pointing.DOWN, 30).rightClick().withItem(cable);
+        scene.overlay().showControls(top(to), Pointing.DOWN, 30).rightClick().withItem(cable);
         scene.idle(10);
+        link(scene, from, to);
+    }
+
+    private static void link(CreateSceneBuilder scene, BlockPos from, BlockPos to) {
         scene.world().modifyBlockEntity(from, BullwheelBlockEntity.class, be -> {
             RopeLinkBehaviour target = RopeLinkBehaviour.get(be.getLevel(), to);
             if (target != null) be.link.linkTo(target, 0);
         });
     }
 
-    private static Vec3 rim(BlockPos pos, double radius) {
-        return Vec3.atCenterOf(pos).add(-radius, 0, 0);
+    private static Vec3 top(BlockPos pos) {
+        return Vec3.atCenterOf(pos).add(0, 5 / 16d, 0);
     }
 }

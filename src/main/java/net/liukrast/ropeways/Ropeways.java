@@ -12,13 +12,18 @@ import net.liukrast.ropeways.datagen.RopewaysLanguageProvider;
 import net.liukrast.ropeways.datagen.RopewaysRecipeProvider;
 import net.liukrast.ropeways.datagen.loot.RopewaysBlockLootProvider;
 import net.liukrast.ropeways.datagen.tags.RopewaysBlockTagsProvider;
+import net.liukrast.ropeways.client.SnowCannonTargetHandler;
 import net.liukrast.ropeways.network.protocol.IronSeatSitPayload;
+import net.liukrast.ropeways.network.protocol.SnowCannonPlacedPayload;
+import net.liukrast.ropeways.network.protocol.SnowCannonTargetPayload;
+import net.liukrast.ropeways.network.protocol.VirtualSheaveActionPayload;
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.liukrast.ropeways.registry.*;
 import net.liukrast.ropeways.world.entity.IronSeatInteractionBehaviour;
 import net.liukrast.ropeways.world.entity.CableCarControlsMovingInteraction;
 import net.liukrast.ropeways.world.level.ropeway.ContraptionLinkPulses;
 import net.liukrast.ropeways.world.entity.CableGripMovementBehaviour;
+import net.liukrast.ropeways.world.entity.SnowGroomerMovementBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.minecraft.core.BlockPos;
@@ -32,6 +37,8 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
@@ -54,6 +61,8 @@ public class Ropeways {
         RopewaysEntityTypes.register(bus);
         RopewaysContraptionTypes.register(bus);
         RopewaysCreativeModeTabs.register(bus);
+        RopewaysParticleTypes.register(bus);
+        RopewaysSoundEvents.register(bus);
         bus.register(this);
         NeoForge.EVENT_BUS.addListener(this::levelTick);
         NeoForge.EVENT_BUS.addListener(this::rightClickBlock);
@@ -64,7 +73,17 @@ public class Ropeways {
         event.registrar(Ropeways.CONSTANTS.getModId())
                 .playToClient(RopeCircuitSyncPayload.TYPE, RopeCircuitSyncPayload.STREAM_CODEC,
                         (payload, context) -> ClientRopeways.handle(payload))
-                .playToServer(IronSeatSitPayload.TYPE, IronSeatSitPayload.STREAM_CODEC, IronSeatSitPayload::handle);
+                .playToServer(IronSeatSitPayload.TYPE, IronSeatSitPayload.STREAM_CODEC, IronSeatSitPayload::handle)
+                .playToServer(VirtualSheaveActionPayload.TYPE, VirtualSheaveActionPayload.STREAM_CODEC, VirtualSheaveActionPayload::handle)
+                .playToServer(SnowCannonTargetPayload.TYPE, SnowCannonTargetPayload.STREAM_CODEC, SnowCannonTargetPayload::handle)
+                .playToClient(SnowCannonPlacedPayload.TYPE, SnowCannonPlacedPayload.STREAM_CODEC,
+                        (payload, context) -> SnowCannonTargetHandler.flush(payload.pos()));
+    }
+
+    @SubscribeEvent
+    private void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, RopewaysBlockEntityTypes.SNOW_CANNON_TURRET.get(), (be, side) -> be.getFluidHandler());
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, RopewaysBlockEntityTypes.SNOW_CANNON.get(), (be, side) -> be.getFluidHandler());
     }
 
     @SubscribeEvent
@@ -73,6 +92,9 @@ public class Ropeways {
         RopewaysBlocks.CABLE_GRIPS.forEach((k, v) -> MovementBehaviour.REGISTRY.register(v.get(), new CableGripMovementBehaviour()));
         RopewaysBlocks.IRON_SEATS.forEach((k, v) -> MovingInteractionBehaviour.REGISTRY.register(v.get(), new IronSeatInteractionBehaviour()));
         MovingInteractionBehaviour.REGISTRY.register(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), new CableCarControlsMovingInteraction());
+        MovementBehaviour.REGISTRY.register(RopewaysBlocks.SNOW_GROOMER.get(), new SnowGroomerMovementBehaviour());
+        BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON_TURRET.get(), () -> 4.0);
+        BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON.get(), () -> 4.0);
     }
 
     @SubscribeEvent

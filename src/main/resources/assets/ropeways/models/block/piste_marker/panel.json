@@ -1,0 +1,44 @@
+{
+	"credit": "Made by LiukRast",
+	"parent": "block/block",
+	"render_type": "cutout",
+	"textures": {
+		"particle": "#0"
+	},
+	"elements": [
+		{
+			"from": [3, 7, 9],
+			"to": [13, 14, 10],
+			"faces": {
+				"north": {"uv": [14, 0, 4, 7], "texture": "#0"},
+				"east": {"uv": [13, 0, 14, 7], "texture": "#0"},
+				"south": {"uv": [4, 0, 14, 7], "texture": "#0"},
+				"west": {"uv": [4, 0, 5, 7], "texture": "#0"},
+				"up": {"uv": [4, 0, 14, 1], "texture": "#0"}
+			}
+		},
+		{
+			"from": [3, 5, 9],
+			"to": [13, 7, 10],
+			"shade": false,
+			"neoforge_data": {"block_light": 15, "sky_light": 15, "ambient_occlusion": false},
+			"faces": {
+				"north": {"uv": [14, 7, 4, 9], "texture": "#0"},
+				"east": {"uv": [13, 7, 14, 9], "texture": "#0"},
+				"south": {"uv": [4, 7, 14, 9], "texture": "#0"},
+				"west": {"uv": [4, 7, 5, 9], "texture": "#0"}
+			}
+		},
+		{
+			"from": [3, 4, 9],
+			"to": [13, 5, 10],
+			"faces": {
+				"north": {"uv": [14, 9, 4, 10], "texture": "#0"},
+				"east": {"uv": [13, 9, 14, 10], "texture": "#0"},
+				"south": {"uv": [4, 9, 14, 10], "texture": "#0"},
+				"west": {"uv": [4, 9, 5, 10], "texture": "#0"},
+				"down": {"uv": [4, 9, 14, 10], "texture": "#0"}
+			}
+		}
+	]
+}

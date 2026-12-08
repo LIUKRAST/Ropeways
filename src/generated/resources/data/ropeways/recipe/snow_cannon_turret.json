@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ropeways:snow_cannon"
+    },
+    {
+      "item": "create:turntable"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:snow_cannon_turret"
+  }
+}

@@ -31,18 +31,51 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("bullwheel.size.small", "Small");
         addPrefixed("bullwheel.size.medium", "Medium");
         addPrefixed("bullwheel.size.large", "Large");
+        addPrefixed("piste_marker.number", "Marker number");
+        addPrefixed("snow_groomer.blade_height", "Blade height (snow layers)");
+        addPrefixed("snow_cannon.target_set", "Target selected");
+        addPrefixed("snow_cannon.no_target", "No target selected: sneak and right click a block while holding the Snow Cannon Turret");
+        addPrefixed("snow_cannon.out_of_range", "Target is out of range");
+        addPrefixed("snow_cannon.targeting", "Snow Cannon Turret aimed at [%s, %s, %s]");
         addPrefixed("sheave.size", "Sheave size");
         addPrefixed("sheave.size.small", "Small");
         addPrefixed("sheave.size.medium", "Medium");
         addPrefixed("sheave.size.large", "Large");
 
+        add("block.ropeways.iron_seat.tooltip.summary", "A sturdy _Seat_ for _chairlifts_. When a moving _contraption_ carrying it runs into a player, the player _boards automatically_. Comes in a variety of colours.");
+        add("block.ropeways.iron_seat.tooltip.condition1", "Right click on Seat");
+        add("block.ropeways.iron_seat.tooltip.behaviour1", "Sits the player on the _Seat_. Press L-shift to leave the _Seat_.");
+        add("block.ropeways.iron_seat.tooltip.condition2", "When a moving Seat reaches a player");
+        add("block.ropeways.iron_seat.tooltip.behaviour2", "The player _boards_ without clicking. _Sneak_ to let it pass by.");
+
+        add("block.ropeways.cable_car_controls.tooltip.summary", "A button for _cable cars_ that sends a _Redstone Link_ pulse, even while riding a moving _contraption_.");
+        add("block.ropeways.cable_car_controls.tooltip.condition1", "Right click");
+        add("block.ropeways.cable_car_controls.tooltip.behaviour1", "Sends a short _pulse_ on the frequency, both when placed and on a moving _contraption_.");
+
+        add("block.ropeways.snow_groomer.tooltip.summary", "Smooths _snow_ when mounted on a moving _contraption_ or on an _Aeronautics_ vehicle. Unlike a _Mechanical Plough_ it only cuts the snow _above its blade_, leaving the layers below untouched.");
+        add("block.ropeways.snow_groomer.tooltip.condition1", "When moved");
+        add("block.ropeways.snow_groomer.tooltip.behaviour1", "Trims _snow layers_, _snow blocks_ and the snow around _Piste Markers_ down to the _blade height_.");
+
+        add("subtitles.ropeways.block.snow_cannon.shoot", "Snow Cannon shoots");
+
+        add("ropeways.ponder.snow_cannon.header", "Making snow with Snow Cannons");
+        add("ropeways.ponder.snow_cannon.text_1", "Snow Cannons can produce snow...");
+        add("ropeways.ponder.snow_cannon.text_2", "...as long as they are given rotation and water...");
+        add("ropeways.ponder.snow_cannon.text_3", "...then they start shooting snow in front of them");
+        add("ropeways.ponder.snow_cannon.text_4", "Snow that piles up too steeply settles on its own");
+        add("ropeways.ponder.snow_cannon.text_5", "A Snow Cannon Turret aims at a target instead. Sneak and right click a block to select it");
+        add("ropeways.ponder.snow_cannon.text_6", "Then place the turret: the arc shows where the snow will fly");
+        add("ropeways.ponder.snow_cannon.text_7", "It turns towards the target and spreads snow around it, as long as its rotation is fast enough to reach it");
+        add("ropeways.ponder.snow_cannon.text_8", "Right click an existing turret while holding a turret with a new target to aim it again");
+
         add("ropeways.ponder.sheave_guiding.header", "Guiding cables with Sheaves");
         add("ropeways.ponder.sheave_guiding.text_1", "The first Sheave after a Bullwheel must be at the same height");
-        add("ropeways.ponder.sheave_guiding.text_2", "From there, the cable can climb freely");
+        add("ropeways.ponder.sheave_guiding.text_2", "From here, the cable can climb freely");
         add("ropeways.ponder.sheave_guiding.text_3", "Sheaves can also bend the cable sideways");
         add("ropeways.ponder.sheave_guiding.text_4", "Right-click a Sheave while holding another Sheave...");
         add("ropeways.ponder.sheave_guiding.text_5", "...then right-click the Sheave where the curve should end");
         add("ropeways.ponder.sheave_guiding.text_6", "The Sheaves in between are added automatically, forming a smooth curve");
+        add("ropeways.ponder.sheave_guiding.text_7", "Metal Girders in the other hand build a girder support along the curve");
         add("ropeways.ponder.cable_grip.header", "Carrying structures with Cable Grips");
         add("ropeways.ponder.cable_grip.text_1", "Cable Grips hang structures from a cable");
         add("ropeways.ponder.cable_grip.text_2", "Use Super Glue to attach blocks to the Grip");
@@ -59,7 +92,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("ropeways.ponder.bullwheel_rotation.text_6", "Every Bullwheel in the circuit receives the rotation...");
         add("ropeways.ponder.bullwheel_rotation.text_7", "...and the stress capacity of the source is shared between them");
         add("ropeways.ponder.bullwheel_rotation.text_8", "Using a Wrench on a Bullwheel changes the thickness of the whole cable");
-        add("ropeways.ponder.bullwheel_rotation.text_9", "Sneak-click a Bullwheel while holding Cable to remove one of its cables");
+        add("ropeways.ponder.bullwheel_rotation.text_9", "Sneak-click a Bullwheel with a Wrench to remove one of its cables");
         add("ropeways.ponder.bullwheel_rotation.text_10", "Once the circuit is open, rotation is no longer transmitted");
         addPrefixed("cable.second_point", "Select a second wheel to connect");
         addPrefixed("cable.selection_cleared", "Selection Cleared");
@@ -90,6 +123,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("sheave_curve.too_steep", "Slope too steep");
         addPrefixed("sheave_curve.too_sharp", "Turn too sharp");
         addPrefixed("sheave_curve.not_enough", "Not holding enough sheaves");
+        addPrefixed("sheave_curve.not_enough_girders", "Not holding enough metal girders");
         addPrefixed("sheave_curve.already_connected", "Sheaves are already connected");
         addPrefixed("sheave_curve.target_full", "Cannot add more connections to that Sheave");
         addPrefixed("sheave_curve.no_connection", "Cannot connect, the cable would branch off");

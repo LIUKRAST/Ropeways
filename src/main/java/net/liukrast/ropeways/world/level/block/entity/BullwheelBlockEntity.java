@@ -1,6 +1,10 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import com.google.common.collect.ImmutableList;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour.ValueSettings;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBoard;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsFormatter;
 import com.simibubi.create.infrastructure.config.AllConfigs;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.minecraft.ChatFormatting;
@@ -29,12 +33,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.Mth;
 
 import java.util.List;
 
 public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
     public static final int SIDES = 8;
     public static final int DEFAULT_STATION_SPEED = 30;
+    public static final int MIN_STATION_SPEED = 10;
+    public static final int MAX_STATION_SPEED = 100;
     private static final float MIN_GENERATED_SPEED = 0.05f;
 
     public RopeLinkBehaviour link;
@@ -61,6 +70,25 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
             }
 
             @Override
+            public ValueSettingsBoard createBoard(Player player, BlockHitResult hitResult) {
+                return new ValueSettingsBoard(label, MAX_STATION_SPEED - MIN_STATION_SPEED, 10, ImmutableList.of(Component.literal("Value")),
+                        new ValueSettingsFormatter(v -> Component.literal((v.value() + MIN_STATION_SPEED) + "%")));
+            }
+
+            @Override
+            public ValueSettings getValueSettings() {
+                return new ValueSettings(0, value - MIN_STATION_SPEED);
+            }
+
+            @Override
+            public void setValueSettings(Player player, ValueSettings valueSetting, boolean ctrlDown) {
+                int next = Mth.clamp(valueSetting.value() + MIN_STATION_SPEED, MIN_STATION_SPEED, MAX_STATION_SPEED);
+                if (next == value) return;
+                setValue(next);
+                playFeedbackSound(this);
+            }
+
+            @Override
             public void write(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
                 super.write(nbt, registries, clientPacket);
                 nbt.putInt("StationSpeed", value);
@@ -72,7 +100,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
                 value = nbt.contains("StationSpeed") ? nbt.getInt("StationSpeed") : DEFAULT_STATION_SPEED;
             }
         };
-        stationSpeed.between(10, 100);
+        stationSpeed.between(MIN_STATION_SPEED, MAX_STATION_SPEED);
         stationSpeed.value = DEFAULT_STATION_SPEED;
         stationSpeed.withFormatter(v -> v + "%");
         stationSpeed.withCallback(this::onStationSpeedChanged);

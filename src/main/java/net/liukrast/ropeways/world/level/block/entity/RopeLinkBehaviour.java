@@ -23,6 +23,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -82,6 +83,11 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
 
     public void unlinkNext(BlockPos dropPos) {
         Level level = getWorld();
+        if (level != null) unlinkNext(stack -> Block.popResource(level, dropPos, stack));
+    }
+
+    public void unlinkNext(Consumer<ItemStack> sink) {
+        Level level = getWorld();
         if (next == null || level == null) return;
         RopeLinkBehaviour target = get(level, next);
         if (target != null && getPos().equals(target.prev)) {
@@ -90,8 +96,8 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         }
         dissolve();
         if (target != null) target.dissolve();
-        SheaveCurveBehaviour.disconnect(level, getPos(), next, dropPos);
-        dropRope(level, dropPos, nextCost);
+        SheaveCurveBehaviour.disconnect(level, getPos(), next, sink);
+        if (!level.isClientSide && nextCost > 0) sink.accept(new ItemStack(RopewaysItems.CABLE.get(), nextCost));
         BlockPos former = next;
         next = null;
         nextCost = 0;
@@ -101,10 +107,15 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
 
     public void unlinkPrev(BlockPos dropPos) {
         Level level = getWorld();
+        if (level != null) unlinkPrev(stack -> Block.popResource(level, dropPos, stack));
+    }
+
+    public void unlinkPrev(Consumer<ItemStack> sink) {
+        Level level = getWorld();
         if (prev == null || level == null) return;
         RopeLinkBehaviour source = get(level, prev);
         prev = null;
-        if (source != null) source.unlinkNext(dropPos);
+        if (source != null) source.unlinkNext(sink);
         else dissolve();
         RopeSync.update(blockEntity);
     }
@@ -137,11 +148,6 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
 
     private void dissolve() {
         if (getWorld() instanceof ServerLevel level) RopewaySavedData.get(level).dissolveAt(getPos());
-    }
-
-    private static void dropRope(Level level, BlockPos pos, int count) {
-        if (level.isClientSide || count <= 0) return;
-        Block.popResource(level, pos, new ItemStack(RopewaysItems.CABLE.get(), count));
     }
 
     @Override

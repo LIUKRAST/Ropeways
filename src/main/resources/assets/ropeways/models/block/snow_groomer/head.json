@@ -1,0 +1,64 @@
+{
+	"format_version": "26.3",
+	"credit": "Made with Blockbench",
+	"parent": "block/block",
+	"textures": {
+		"1": "ropeways:block/snow_groomer",
+		"particle": "create:block/andesite_casing_short",
+		"andesite_casing_short": "create:block/andesite_casing_short"
+	},
+	"elements": [
+		{
+			"name": "Attachment",
+			"from": [14, 4, 1],
+			"to": [15.9, 7, 10],
+			"rotation": {"angle": -22.5, "axis": "x", "origin": [16, 10, 13]},
+			"faces": {
+				"north": {"uv": [0.1, 8, 2, 11], "texture": "#andesite_casing_short"},
+				"east": {"uv": [0, 0, 9, 3], "texture": "#andesite_casing_short"},
+				"south": {"uv": [0, 0, 1.9, 3], "texture": "#andesite_casing_short"},
+				"west": {"uv": [0, 0, 9, 3], "texture": "#andesite_casing_short"},
+				"up": {"uv": [0, 4, 1.9, 13], "rotation": 180, "texture": "#andesite_casing_short"},
+				"down": {"uv": [0, 4, 1.9, 13], "rotation": 180, "texture": "#andesite_casing_short"}
+			}
+		},
+		{
+			"name": "Attachment",
+			"from": [2, 5, -1],
+			"to": [13.9, 6, 11],
+			"rotation": {"angle": -22.5, "axis": "x", "origin": [16, 10, 13]},
+			"faces": {
+				"north": {"uv": [14, 3, 2, 4], "texture": "#1"},
+				"east": {"uv": [2, 3, 3, 15], "rotation": 90, "texture": "#1"},
+				"south": {"uv": [2, 14, 13.9, 15], "texture": "#1"},
+				"west": {"uv": [13, 3, 14, 15], "rotation": 270, "texture": "#1"},
+				"up": {"uv": [2, 3, 14, 15], "texture": "#1"},
+				"down": {"uv": [2, 3, 13.9, 15], "rotation": 180, "texture": "#1"}
+			}
+		},
+		{
+			"name": "Attachment",
+			"from": [2, 5, -4],
+			"to": [13.9, 5, -1],
+			"rotation": {"angle": -22.5, "axis": "x", "origin": [16, 10, 13]},
+			"faces": {
+				"up": {"uv": [2, 0, 14, 3], "texture": "#1"},
+				"down": {"uv": [2, 0, 13.9, 3], "rotation": 180, "texture": "#1"}
+			}
+		},
+		{
+			"name": "Attachment",
+			"from": [0.1, 4, 1],
+			"to": [2, 7, 10],
+			"rotation": {"angle": -22.5, "axis": "x", "origin": [16, 10, 13]},
+			"faces": {
+				"north": {"uv": [14, 8, 15.9, 11], "texture": "#andesite_casing_short"},
+				"east": {"uv": [0, 0, 9, 3], "texture": "#andesite_casing_short"},
+				"south": {"uv": [0, 0, 1.9, 3], "texture": "#andesite_casing_short"},
+				"west": {"uv": [0, 0, 9, 3], "texture": "#andesite_casing_short"},
+				"up": {"uv": [14, 4, 15.9, 13], "rotation": 180, "texture": "#andesite_casing_short"},
+				"down": {"uv": [14, 4, 15.9, 13], "rotation": 180, "texture": "#andesite_casing_short"}
+			}
+		}
+	]
+}

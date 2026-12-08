@@ -19,12 +19,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public final class RopeConnectionHandler {
     public static final double MAX_SPAN = 64;
@@ -82,11 +84,33 @@ public final class RopeConnectionHandler {
         RopeLinkBehaviour link = wheel == null ? null : RopeLinkBehaviour.get(level, wheel);
         if (link == null || (link.getPrev() == null && link.getNext() == null)) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
+        cycleSize(level, link, context.getPlayer());
+        return InteractionResult.SUCCESS;
+    }
+
+    public static void cycleSize(Level level, RopeLinkBehaviour link, @Nullable Player player) {
         int size = RopeChains.nextRopeSize(link.getRopeSize());
         RopeChains.setRopeSize(level, link, size);
-        Player player = context.getPlayer();
         if (player != null)
             player.displayClientMessage(Ropeways.CONSTANTS.translatable("cable.size", size).withStyle(ChatFormatting.GOLD), true);
+    }
+
+    public static InteractionResult sneakWrench(UseOnContext context) {
+        Level level = context.getLevel();
+        BlockPos wheel = wheelAt(level, context.getClickedPos());
+        RopeLinkBehaviour link = wheel == null ? null : RopeLinkBehaviour.get(level, wheel);
+        if (link == null) return InteractionResult.PASS;
+        List<RopeLinkBehaviour> group = RopeChains.train(level, link);
+        if (group.getFirst().getPrev() == null && group.getLast().getNext() == null) return InteractionResult.PASS;
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        Player player = context.getPlayer();
+        Consumer<ItemStack> sink = player == null
+                ? stack -> Block.popResource(level, wheel, stack)
+                : stack -> player.getInventory().placeItemBackInInventory(stack);
+        if (removeRope(group, wheel, sink)) {
+            level.playSound(null, wheel, SoundEvents.CHAIN_BREAK, SoundSource.BLOCKS, 1, 0.8f);
+            if (player != null) message(player, "cable.removed", ChatFormatting.WHITE);
+        }
         return InteractionResult.SUCCESS;
     }
 
@@ -119,12 +143,7 @@ public final class RopeConnectionHandler {
         List<RopeLinkBehaviour> group = RopeChains.train(level, link);
 
         if (player.isShiftKeyDown()) {
-            boolean selected = stack.has(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
-            stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
-            if (removeRope(group, wheel, player.blockPosition()))
-                message(player, "cable.removed", ChatFormatting.WHITE);
-            else if (selected)
-                message(player, "cable.selection_cleared", ChatFormatting.WHITE);
+            if (stack.has(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM)) clearSelection(level, player, stack);
             return;
         }
 
@@ -225,16 +244,16 @@ public final class RopeConnectionHandler {
         return best;
     }
 
-    private static boolean removeRope(List<RopeLinkBehaviour> group, BlockPos clicked, BlockPos dropPos) {
+    private static boolean removeRope(List<RopeLinkBehaviour> group, BlockPos clicked, Consumer<ItemStack> sink) {
         RopeLinkBehaviour first = group.getFirst(), last = group.getLast();
         boolean canNext = last.getNext() != null;
         boolean canPrev = first.getPrev() != null;
         if (canNext && (!canPrev || last.getPos().distSqr(clicked) <= first.getPos().distSqr(clicked))) {
-            last.unlinkNext(dropPos);
+            last.unlinkNext(sink);
             return true;
         }
         if (canPrev) {
-            first.unlinkPrev(dropPos);
+            first.unlinkPrev(sink);
             return true;
         }
         return false;

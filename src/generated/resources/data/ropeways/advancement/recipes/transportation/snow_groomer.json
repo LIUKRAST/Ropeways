@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_mechanical_plough": {
+      "conditions": {
+        "items": [
+          {
+            "items": "create:mechanical_plough"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "ropeways:snow_groomer"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_mechanical_plough"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ropeways:snow_groomer"
+    ]
+  }
+}

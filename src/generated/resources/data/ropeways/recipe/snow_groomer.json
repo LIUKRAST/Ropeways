@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "P": {
+      "item": "create:mechanical_plough"
+    },
+    "S": {
+      "item": "minecraft:iron_shovel"
+    }
+  },
+  "pattern": [
+    "P",
+    "I",
+    "S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:snow_groomer"
+  }
+}

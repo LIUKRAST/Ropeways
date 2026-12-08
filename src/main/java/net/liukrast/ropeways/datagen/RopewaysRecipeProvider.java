@@ -80,15 +80,53 @@ public class RopewaysRecipeProvider extends RecipeProvider {
                     .save(output);
         }
 
+        for (DyeColor color : DyeColor.values()) {
+            ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, RopewaysBlocks.PISTE_MARKERS.get(color).get(), 4)
+                    .pattern("D")
+                    .pattern("S")
+                    .pattern("S")
+                    .define('D', DyeItem.byColor(color))
+                    .define('S', Items.STICK)
+                    .unlockedBy("has_dye", has(DyeItem.byColor(color)))
+                    .save(output);
+        }
+
         ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, RopewaysBlocks.CABLE_CAR_CONTROLS.get())
                 .requires(AllBlocks.REDSTONE_LINK.get())
                 .requires(ItemTags.BUTTONS)
                 .unlockedBy("has_redstone_link", has(AllBlocks.REDSTONE_LINK.get()))
                 .save(output);
 
+        ShapedRecipeBuilder.shaped(RecipeCategory.TRANSPORTATION, RopewaysBlocks.SNOW_GROOMER.get())
+                .pattern("P")
+                .pattern("I")
+                .pattern("S")
+                .define('P', AllBlocks.MECHANICAL_PLOUGH.get())
+                .define('I', AllItems.IRON_SHEET.get())
+                .define('S', Items.IRON_SHOVEL)
+                .unlockedBy("has_mechanical_plough", has(AllBlocks.MECHANICAL_PLOUGH.get()))
+                .save(output);
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, RopewaysBlocks.SNOW_CANNON.get())
+                .pattern("P")
+                .pattern("F")
+                .pattern("C")
+                .define('P', AllItems.PROPELLER.get())
+                .define('F', AllBlocks.FLUID_PIPE.get())
+                .define('C', AllBlocks.ANDESITE_CASING.get())
+                .unlockedBy("has_propeller", has(AllItems.PROPELLER.get()))
+                .save(output);
+
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, RopewaysBlocks.SNOW_CANNON_TURRET.get())
+                .requires(RopewaysBlocks.SNOW_CANNON.get())
+                .requires(AllBlocks.TURNTABLE.get())
+                .unlockedBy("has_snow_cannon", has(RopewaysBlocks.SNOW_CANNON.get()))
+                .save(output);
+
         dyeing(output, RopewaysBlocks.BULLWHEELS, "bullwheel");
         dyeing(output, RopewaysBlocks.CABLE_GRIPS, "cable_grip");
         dyeing(output, RopewaysBlocks.IRON_SEATS, "iron_seat");
+        dyeing(output, RopewaysBlocks.PISTE_MARKERS, "piste_marker");
     }
 
     private static void dyeing(RecipeOutput output, Map<DyeColor, ? extends DeferredBlock<?>> blocks, String name) {

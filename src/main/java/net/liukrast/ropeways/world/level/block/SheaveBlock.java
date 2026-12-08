@@ -85,6 +85,10 @@ public class SheaveBlock extends Block implements IBE<SheaveBlockEntity>, IWrenc
         return state.setValue(FACING, state.getValue(FACING).mirror(mirror));
     }
 
+    public static VoxelShape shape(SheaveSize size, SheaveFacing facing) {
+        return SHAPES.get(size).get(facing);
+    }
+
     @Override
     protected @NotNull VoxelShape getShape(BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
         return SHAPES.get(state.getValue(SIZE)).get(state.getValue(FACING));
@@ -139,6 +143,12 @@ public class SheaveBlock extends Block implements IBE<SheaveBlockEntity>, IWrenc
     @Override
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
         return RopeConnectionHandler.wrench(context);
+    }
+
+    @Override
+    public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
+        InteractionResult result = RopeConnectionHandler.sneakWrench(context);
+        return result != InteractionResult.PASS ? result : IWrenchable.super.onSneakWrenched(state, context);
     }
 
     @Override

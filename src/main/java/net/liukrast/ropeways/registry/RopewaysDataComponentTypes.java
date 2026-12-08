@@ -1,9 +1,11 @@
 package net.liukrast.ropeways.registry;
 
 import net.liukrast.ropeways.Ropeways;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -19,6 +21,11 @@ public class RopewaysDataComponentTypes {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SHEAVE_CURVE_FROM = REGISTER.register("sheave_curve_from", () -> DataComponentType.<BlockPos>builder()
             .persistent(BlockPos.CODEC)
             .networkSynchronized(BlockPos.STREAM_CODEC)
+            .build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> PISTE_MARKER_NUMBER = REGISTER.register("piste_marker_number", () -> DataComponentType.<Integer>builder()
+            .persistent(Codec.intRange(0, 99))
+            .networkSynchronized(ByteBufCodecs.VAR_INT)
             .build());
 
     private RopewaysDataComponentTypes() {}

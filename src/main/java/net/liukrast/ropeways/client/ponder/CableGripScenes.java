@@ -13,6 +13,7 @@ import net.createmod.ponder.foundation.PonderScene;
 import net.createmod.ponder.foundation.instruction.TickingInstruction;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
+import net.liukrast.ropeways.world.level.block.entity.SheaveBlockEntity;
 import net.liukrast.ropeways.world.level.ropeway.RopeChains;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
@@ -23,6 +24,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class CableGripScenes {
@@ -132,6 +134,7 @@ public final class CableGripScenes {
         private double speed;
         private double initialHeading;
         private double yaw;
+        private final List<BlockPos> sheaves = new ArrayList<>();
 
         Ride(ElementLink<WorldSectionElement> grip, ElementLink<WorldSectionElement> load, BlockPos driver, Vec3 clamp) {
             super(false, Integer.MAX_VALUE);
@@ -147,6 +150,11 @@ public final class CableGripScenes {
             RopeChains.invalidate();
             List<RopeNode> nodes = RopewaySavedData.collectLoop(scene.getWorld(), driver);
             path = nodes == null ? null : RopePath.build(nodes);
+            sheaves.clear();
+            if (nodes != null)
+                for (RopeNode node : nodes)
+                    if (!sheaves.contains(node.pos()) && scene.getWorld().getBlockEntity(node.pos()) instanceof SheaveBlockEntity)
+                        sheaves.add(node.pos());
             if (path == null || !path.isValid()) return;
             start = s = Math.max(path.closest(clamp, 2), 0);
             speed = ropeSpeed(nodes);
@@ -165,6 +173,9 @@ public final class CableGripScenes {
             Vec3 offset = path.point(s).subtract(path.point(start)).add(0, ASSEMBLY_LIFT, 0);
             scene.resolveOptional(grip).ifPresent(e -> place(e, offset, yaw + 180));
             scene.resolveOptional(load).ifPresent(e -> place(e, offset, yaw));
+            Vec3 current = clamp.add(path.point(s).subtract(path.point(start)));
+            for (BlockPos pos : sheaves)
+                if (scene.getWorld().getBlockEntity(pos) instanceof SheaveBlockEntity sheave) sheave.clampPassing(current);
         }
 
         private static void place(WorldSectionElement element, Vec3 offset, double yaw) {

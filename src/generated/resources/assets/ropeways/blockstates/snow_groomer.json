@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=east,waterlogged=false": {
+      "model": "ropeways:block/snow_groomer/block",
+      "y": 90
+    },
+    "facing=east,waterlogged=true": {
+      "model": "ropeways:block/snow_groomer/block",
+      "y": 90
+    },
+    "facing=north,waterlogged=false": {
+      "model": "ropeways:block/snow_groomer/block"
+    },
+    "facing=north,waterlogged=true": {
+      "model": "ropeways:block/snow_groomer/block"
+    },
+    "facing=south,waterlogged=false": {
+      "model": "ropeways:block/snow_groomer/block",
+      "y": 180
+    },
+    "facing=south,waterlogged=true": {
+      "model": "ropeways:block/snow_groomer/block",
+      "y": 180
+    },
+    "facing=west,waterlogged=false": {
+      "model": "ropeways:block/snow_groomer/block",
+      "y": 270
+    },
+    "facing=west,waterlogged=true": {
+      "model": "ropeways:block/snow_groomer/block",
+      "y": 270
+    }
+  }
+}

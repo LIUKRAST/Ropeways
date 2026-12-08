@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "children": {
+    "base": {
+      "parent": "ropeways:block/snow_cannon_turret/block"
+    },
+    "head": {
+      "parent": "ropeways:block/snow_cannon_turret/head"
+    },
+    "swivel": {
+      "parent": "ropeways:block/snow_cannon_turret/swivel"
+    }
+  },
+  "item_render_order": [
+    "base",
+    "swivel",
+    "head"
+  ],
+  "loader": "neoforge:composite",
+  "textures": {
+    "particle": "create:block/andesite_casing"
+  }
+}

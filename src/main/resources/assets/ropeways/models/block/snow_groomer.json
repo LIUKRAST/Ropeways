@@ -1,0 +1,79 @@
+{
+	"format_version": "26.3",
+	"credit": "Made by LiukRast",
+	"parent": "block/block",
+	"textures": {
+		"particle": "create:block/andesite_casing_short",
+		"casing": "create:block/andesite_casing_short",
+		"blade": "ropeways:block/snow_groomer"
+	},
+	"elements": [
+		{
+			"name": "Plate",
+			"from": [0, 2, 13],
+			"to": [16, 14, 16],
+			"rotation": {"angle": 0, "axis": "y", "origin": [0, 0, -0.1]},
+			"faces": {
+				"north": {"uv": [0, 4, 16, 16], "texture": "#casing"},
+				"east": {"uv": [2, 0, 14, 3], "rotation": 90, "texture": "#casing"},
+				"south": {"uv": [0, 4, 16, 16], "texture": "#casing"},
+				"west": {"uv": [2, 0, 14, 3], "rotation": 270, "texture": "#casing"},
+				"up": {"uv": [0, 0, 16, 2.9], "texture": "#casing"},
+				"down": {"uv": [0, 0, 16, 2.9], "rotation": 180, "texture": "#casing"}
+			}
+		},
+		{
+			"name": "ArmLeft",
+			"from": [0, 2, 4],
+			"to": [2, 6, 13.1],
+			"faces": {
+				"north": {"uv": [0, 0, 2, 4], "texture": "#casing"},
+				"east": {"uv": [0, 0, 9, 4], "texture": "#casing"},
+				"west": {"uv": [0, 0, 9, 4], "texture": "#casing"},
+				"up": {"uv": [0, 4, 2, 13], "texture": "#casing"},
+				"down": {"uv": [0, 4, 2, 13], "texture": "#casing"}
+			}
+		},
+		{
+			"name": "ArmRight",
+			"from": [14, 2, 4],
+			"to": [16, 6, 13.1],
+			"faces": {
+				"north": {"uv": [14, 0, 16, 4], "texture": "#casing"},
+				"east": {"uv": [0, 0, 9, 4], "texture": "#casing"},
+				"west": {"uv": [0, 0, 9, 4], "texture": "#casing"},
+				"up": {"uv": [14, 4, 16, 13], "texture": "#casing"},
+				"down": {"uv": [14, 4, 16, 13], "texture": "#casing"}
+			}
+		},
+		{
+			"name": "Blade",
+			"from": [0, 0, 2],
+			"to": [16, 2, 16],
+			"faces": {
+				"north": {"uv": [0, 8, 8, 9], "texture": "#blade"},
+				"east": {"uv": [0, 9, 7, 10], "texture": "#blade"},
+				"south": {"uv": [0, 8, 8, 9], "texture": "#blade"},
+				"west": {"uv": [0, 9, 7, 10], "texture": "#blade"},
+				"up": {"uv": [0, 0, 7, 8], "rotation": 270, "texture": "#blade"},
+				"down": {"uv": [9, 0, 16, 8], "rotation": 90, "texture": "#blade", "cullface": "down"}
+			}
+		},
+		{
+			"name": "Comb",
+			"from": [1, 1, -1],
+			"to": [15, 1, 2],
+			"rotation": {"angle": 0, "axis": "y", "origin": [0, 0, 1]},
+			"faces": {
+				"up": {"uv": [7, 0, 8.5, 7], "rotation": 90, "texture": "#blade"},
+				"down": {"uv": [7, 0, 8.5, 7], "rotation": 270, "texture": "#blade"}
+			}
+		}
+	],
+	"display": {
+		"fixed": {
+			"translation": [0, 0.5, -4],
+			"scale": [0.5, 0.5, 0.5]
+		}
+	}
+}
