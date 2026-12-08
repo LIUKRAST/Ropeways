@@ -8,6 +8,8 @@ import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurveHandler;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurve;
+import net.liukrast.ropeways.world.level.structure.PositionMapper;
+import net.liukrast.ropeways.world.level.structure.StructurePositions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -25,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-public class SheaveCurveBehaviour extends BlockEntityBehaviour {
+public class SheaveCurveBehaviour extends BlockEntityBehaviour implements StructurePositions {
     public static final BehaviourType<SheaveCurveBehaviour> TYPE = new BehaviourType<>("sheave_curve");
     public static final int MAX_CURVES = 2;
 
@@ -63,8 +65,8 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour {
         owned.put(target.getPos(), shape);
         costs.put(target.getPos(), cost);
         target.incoming.add(getPos());
-        blockEntity.notifyUpdate();
-        target.blockEntity.notifyUpdate();
+        RopeSync.update(blockEntity);
+        RopeSync.update(target.blockEntity);
     }
 
     @Nullable
@@ -100,12 +102,12 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour {
         SheaveCurve.Shape old = owned.get(partner);
         BlockState from = level.getBlockState(getPos()), to = level.getBlockState(partner);
         if (old == null || !(from.getBlock() instanceof SheaveBlock) || !(to.getBlock() instanceof SheaveBlock)) return;
-        SheaveCurve.Result result = SheaveCurve.compute(Vec3.atCenterOf(getPos()), from.getValue(SheaveBlock.FACING).vector(),
-                Vec3.atCenterOf(partner), to.getValue(SheaveBlock.FACING).vector(),
+        SheaveCurve.Result result = SheaveCurve.compute(Vec3.atCenterOf(getPos()), from.getValue(SheaveBlock.FACING).vector(), from.getValue(SheaveBlock.SIZE).ropeRadius(),
+                Vec3.atCenterOf(partner), to.getValue(SheaveBlock.FACING).vector(), to.getValue(SheaveBlock.SIZE).ropeRadius(),
                 SheaveCurveHandler.neighbour(level, getPos(), partner), SheaveCurveHandler.neighbour(level, partner, getPos()));
         if (result.shape() == null || result.shape().centers().size() != old.centers().size() || result.shape().equals(old)) return;
         owned.put(partner, result.shape());
-        blockEntity.notifyUpdate();
+        RopeSync.update(blockEntity);
     }
 
     public static void disconnect(Level level, BlockPos a, BlockPos b, BlockPos dropPos) {
@@ -120,7 +122,7 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour {
     private int forget(BlockPos partner) {
         boolean changed = owned.remove(partner) != null | incoming.remove(partner);
         Integer cost = costs.remove(partner);
-        if (changed) blockEntity.notifyUpdate();
+        if (changed) RopeSync.update(blockEntity);
         return cost == null ? 0 : cost;
     }
 
@@ -187,5 +189,20 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour {
         }
         for (Tag t : nbt.getList("SheaveCurveSources", Tag.TAG_LONG))
             incoming.add(BlockPos.of(((LongTag) t).getAsLong()));
+    }
+
+    @Override
+    public void mapPositions(CompoundTag tag, PositionMapper mapper) {
+        for (Tag t : tag.getList("SheaveCurves", Tag.TAG_COMPOUND)) {
+            CompoundTag curve = (CompoundTag) t;
+            mapper.pos(curve, "Partner");
+            for (Tag p : curve.getList("Points", Tag.TAG_COMPOUND)) {
+                mapper.point((CompoundTag) p, "CX", "CY", "CZ");
+                mapper.direction((CompoundTag) p, "AX", "AY", "AZ");
+            }
+        }
+        ListTag sources = tag.getList("SheaveCurveSources", Tag.TAG_LONG);
+        for (int i = 0; i < sources.size(); i++)
+            sources.set(i, LongTag.valueOf(mapper.pos(((LongTag) sources.get(i)).getAsLong())));
     }
 }

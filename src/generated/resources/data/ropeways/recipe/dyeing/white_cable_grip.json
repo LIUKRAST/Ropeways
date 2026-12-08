@@ -1,0 +1,63 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "item": "ropeways:white_cable_grip"
+      },
+      {
+        "item": "ropeways:orange_cable_grip"
+      },
+      {
+        "item": "ropeways:magenta_cable_grip"
+      },
+      {
+        "item": "ropeways:light_blue_cable_grip"
+      },
+      {
+        "item": "ropeways:yellow_cable_grip"
+      },
+      {
+        "item": "ropeways:lime_cable_grip"
+      },
+      {
+        "item": "ropeways:pink_cable_grip"
+      },
+      {
+        "item": "ropeways:gray_cable_grip"
+      },
+      {
+        "item": "ropeways:light_gray_cable_grip"
+      },
+      {
+        "item": "ropeways:cyan_cable_grip"
+      },
+      {
+        "item": "ropeways:purple_cable_grip"
+      },
+      {
+        "item": "ropeways:blue_cable_grip"
+      },
+      {
+        "item": "ropeways:brown_cable_grip"
+      },
+      {
+        "item": "ropeways:green_cable_grip"
+      },
+      {
+        "item": "ropeways:red_cable_grip"
+      },
+      {
+        "item": "ropeways:black_cable_grip"
+      }
+    ],
+    {
+      "item": "minecraft:white_dye"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:white_cable_grip"
+  }
+}

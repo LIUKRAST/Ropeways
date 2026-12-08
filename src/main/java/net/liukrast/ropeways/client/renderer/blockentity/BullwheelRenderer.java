@@ -56,7 +56,7 @@ public class BullwheelRenderer extends SafeBlockEntityRenderer<BullwheelBlockEnt
     private static float wheelAngle(BullwheelBlockEntity be, Direction.Axis axis, float partialTicks) {
         float kinetic = KineticBlockEntityRenderer.getAngleForBe(be, be.getBlockPos(), axis);
         if (be.getSpeed() != 0) return kinetic;
-        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(be.getBlockPos());
+        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(be.getLevel(), be.getBlockPos());
         if (circuit == null) return kinetic;
         RopeGeometry.Wrap wrap = RopeChains.wrap(be.getLevel(), be.link);
         if (wrap == null) return kinetic;

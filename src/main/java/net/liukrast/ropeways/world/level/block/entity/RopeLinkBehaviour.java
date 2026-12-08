@@ -7,6 +7,8 @@ import net.liukrast.ropeways.registry.RopewaysItems;
 import net.liukrast.ropeways.world.level.ropeway.RopeChains;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
+import net.liukrast.ropeways.world.level.structure.PositionMapper;
+import net.liukrast.ropeways.world.level.structure.StructurePositions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -24,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
-public class RopeLinkBehaviour extends BlockEntityBehaviour {
+public class RopeLinkBehaviour extends BlockEntityBehaviour implements StructurePositions {
     public static final BehaviourType<RopeLinkBehaviour> TYPE = new BehaviourType<>("rope_link");
 
     private final Supplier<RopeNode> nodeFactory;
@@ -59,15 +61,16 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
     public void setRopeSize(int ropeSize) {
         if (this.ropeSize == ropeSize) return;
         this.ropeSize = ropeSize;
-        blockEntity.notifyUpdate();
+        RopeSync.update(blockEntity);
     }
 
     public void linkTo(RopeLinkBehaviour target, int cost) {
         next = target.getPos();
         nextCost = cost;
         target.prev = getPos();
-        blockEntity.notifyUpdate();
-        target.blockEntity.notifyUpdate();
+        if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
+        RopeSync.update(blockEntity);
+        RopeSync.update(target.blockEntity);
         refreshCurves(getPos(), target.getPos());
     }
 
@@ -83,7 +86,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
         RopeLinkBehaviour target = get(level, next);
         if (target != null && getPos().equals(target.prev)) {
             target.prev = null;
-            target.blockEntity.notifyUpdate();
+            RopeSync.update(target.blockEntity);
         }
         dissolve();
         if (target != null) target.dissolve();
@@ -92,7 +95,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
         BlockPos former = next;
         next = null;
         nextCost = 0;
-        blockEntity.notifyUpdate();
+        RopeSync.update(blockEntity);
         refreshCurves(getPos(), former);
     }
 
@@ -103,7 +106,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
         prev = null;
         if (source != null) source.unlinkNext(dropPos);
         else dissolve();
-        blockEntity.notifyUpdate();
+        RopeSync.update(blockEntity);
     }
 
     public boolean reverseChain() {
@@ -127,7 +130,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
             link.prev = link.next;
             link.next = oldPrev;
             link.nextCost = i > 0 ? costs[i - 1] : 0;
-            link.blockEntity.notifyUpdate();
+            RopeSync.update(link.blockEntity);
         }
         return true;
     }
@@ -138,7 +141,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
 
     private static void dropRope(Level level, BlockPos pos, int count) {
         if (level.isClientSide || count <= 0) return;
-        Block.popResource(level, pos, new ItemStack(RopewaysItems.ROPE.get(), count));
+        Block.popResource(level, pos, new ItemStack(RopewaysItems.CABLE.get(), count));
     }
 
     @Override
@@ -163,7 +166,14 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour {
         super.read(nbt, registries, clientPacket);
         next = NbtUtils.readBlockPos(nbt, "RopeNext").orElse(null);
         prev = NbtUtils.readBlockPos(nbt, "RopePrev").orElse(null);
+        if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
         nextCost = nbt.getInt("RopeCost");
         ropeSize = nbt.contains("RopeSize") ? nbt.getInt("RopeSize") : RopeChains.DEFAULT_ROPE_SIZE;
+    }
+
+    @Override
+    public void mapPositions(CompoundTag tag, PositionMapper mapper) {
+        mapper.pos(tag, "RopeNext");
+        mapper.pos(tag, "RopePrev");
     }
 }

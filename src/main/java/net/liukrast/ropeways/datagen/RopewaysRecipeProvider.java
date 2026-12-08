@@ -55,19 +55,19 @@ public class RopewaysRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_shaft", has(AllBlocks.SHAFT.get()))
                 .save(output);
 
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.TRANSPORTATION, RopewaysItems.ROPE.get(), 4)
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.TRANSPORTATION, RopewaysItems.CABLE.get(), 4)
                 .requires(Items.STRING, 3)
                 .requires(Items.IRON_NUGGET)
                 .unlockedBy("has_string", has(Items.STRING))
                 .save(output);
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.TRANSPORTATION, RopewaysBlocks.ROPE_GRIPS.get(DyeColor.WHITE).get())
+        ShapedRecipeBuilder.shaped(RecipeCategory.TRANSPORTATION, RopewaysBlocks.CABLE_GRIPS.get(DyeColor.WHITE).get())
                 .pattern("I I")
                 .pattern(" A ")
                 .define('I', AllItems.IRON_SHEET.get())
                 .define('A', AllItems.ANDESITE_ALLOY.get())
-                .unlockedBy("has_rope", has(RopewaysItems.ROPE.get()))
-                .save(output, Ropeways.CONSTANTS.id("rope_grip"));
+                .unlockedBy("has_cable", has(RopewaysItems.CABLE.get()))
+                .save(output, Ropeways.CONSTANTS.id("cable_grip"));
 
         for (DyeColor color : DyeColor.values()) {
             Item wool = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(color.getSerializedName() + "_wool"));
@@ -87,7 +87,7 @@ public class RopewaysRecipeProvider extends RecipeProvider {
                 .save(output);
 
         dyeing(output, RopewaysBlocks.BULLWHEELS, "bullwheel");
-        dyeing(output, RopewaysBlocks.ROPE_GRIPS, "rope_grip");
+        dyeing(output, RopewaysBlocks.CABLE_GRIPS, "cable_grip");
         dyeing(output, RopewaysBlocks.IRON_SEATS, "iron_seat");
     }
 

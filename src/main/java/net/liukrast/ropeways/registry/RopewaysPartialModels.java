@@ -25,8 +25,8 @@ public class RopewaysPartialModels {
             BULLWHEEL_ROTATING.put(size, new Dyed("bullwheel/" + size.getSerializedName() + "_rotating_%s"));
     }
 
-    public static final Dyed ROPE_GRIP_ARM = new Dyed("rope_grip/%s_arm");
-    public static final Dyed ROPE_GRIP_JAW = new Dyed("rope_grip/%s_jaw");
+    public static final Dyed CABLE_GRIP_ARM = new Dyed("cable_grip/%s_arm");
+    public static final Dyed CABLE_GRIP_JAW = new Dyed("cable_grip/%s_jaw");
 
     private RopewaysPartialModels() {}
 

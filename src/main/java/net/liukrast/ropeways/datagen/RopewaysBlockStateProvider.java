@@ -25,9 +25,9 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
                     .build());
         }
 
-        for (var b : RopewaysBlocks.ROPE_GRIPS.entrySet()) {
-            ModelFile model = models().getBuilder("block/rope_grip/" + b.getKey().getSerializedName())
-                    .texture("particle", modLoc("block/rope_grip/" + b.getKey().getSerializedName()));
+        for (var b : RopewaysBlocks.CABLE_GRIPS.entrySet()) {
+            ModelFile model = models().getBuilder("block/cable_grip/" + b.getKey().getSerializedName())
+                    .texture("particle", modLoc("block/cable_grip/" + b.getKey().getSerializedName()));
             getVariantBuilder(b.getValue().get()).forAllStates(state -> ConfiguredModel.builder().modelFile(model).build());
         }
 

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "ropeways:block/cable_grip/orange"
+    },
+    "powered=true": {
+      "model": "ropeways:block/cable_grip/orange"
+    }
+  }
+}

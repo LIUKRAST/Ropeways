@@ -19,10 +19,10 @@ public class RopewaysCreativeModeTabs {
                 .displayItems((pars, out) -> {
                     dyed(out, RopewaysBlocks.BULLWHEELS, DyeColor.WHITE);
                     out.accept(RopewaysBlocks.SHEAVE.get());
-                    dyed(out, RopewaysBlocks.ROPE_GRIPS, DyeColor.WHITE);
+                    dyed(out, RopewaysBlocks.CABLE_GRIPS, DyeColor.WHITE);
                     dyed(out, RopewaysBlocks.IRON_SEATS, DyeColor.RED);
                     out.accept(RopewaysBlocks.CABLE_CAR_CONTROLS.get());
-                    out.accept(RopewaysItems.ROPE.get());
+                    out.accept(RopewaysItems.CABLE.get());
                 })
                 .build());
     }

@@ -3,11 +3,13 @@ package net.liukrast.ropeways;
 import com.simibubi.create.content.contraptions.render.ContraptionEntityRenderer;
 import com.simibubi.create.content.contraptions.render.ContraptionVisual;
 import dev.engine_room.flywheel.lib.visualization.SimpleEntityVisualizer;
+import net.createmod.ponder.foundation.PonderIndex;
 import net.liukrast.ropeways.client.BullwheelStructureClientExtensions;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.client.IronSeatClient;
 import net.liukrast.ropeways.client.RopePlacementPreview;
 import net.liukrast.ropeways.client.SheaveCurvePreview;
+import net.liukrast.ropeways.client.ponder.RopewaysPonderPlugin;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.registry.RopewaysEntityTypes;
@@ -30,6 +32,7 @@ public class RopewaysClient {
         bus.addListener(RopewaysBlockEntityTypes::registerRenderers);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::clientTick);
         RopewaysPartialModels.init();
+        PonderIndex.addPlugin(new RopewaysPonderPlugin());
     }
 
     private void clientTick(ClientTickEvent.Post event) {

@@ -13,9 +13,10 @@ public final class SheaveCurve {
     public static final double MIN_LENGTH = 2;
     public static final double MAX_SPACING = 2;
     public static final double MIN_SPACING = 1;
-    public static final double MAX_DEFLECTION = Math.toRadians(15);
+    public static final double MAX_DEFLECTION = Math.toRadians(45);
     public static final double MAX_GRADE = 1;
     private static final double HANDLE = 0.4;
+    private static final double VALLEY_EPSILON = 1e-4;
     private static final int SAMPLES = 128;
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
@@ -54,10 +55,24 @@ public final class SheaveCurve {
     public record Neighbour(Vec3 center, boolean curved) {}
 
     public static Result compute(Vec3 a, Vec3 axisA, Vec3 b, Vec3 axisB) {
-        return compute(a, axisA, b, axisB, null, null);
+        return compute(a, axisA, 0, b, axisB, 0, null, null);
     }
 
-    public static Result compute(Vec3 a, Vec3 axisA, Vec3 b, Vec3 axisB, @Nullable Neighbour before, @Nullable Neighbour after) {
+    public static boolean valley(Vec3 outside, Vec3 end, Vec3 other) {
+        return slope(end, other) > slope(outside, end) + VALLEY_EPSILON;
+    }
+
+    private static double slope(Vec3 from, Vec3 to) {
+        double run = Math.hypot(to.x - from.x, to.z - from.z);
+        return run < 1e-9 ? 0 : (to.y - from.y) / run;
+    }
+
+    private static double cableSide(@Nullable Neighbour neighbour, Vec3 end, Vec3 other) {
+        if (neighbour == null || neighbour.curved()) return 1;
+        return valley(neighbour.center(), end, other) ? -1 : 1;
+    }
+
+    public static Result compute(Vec3 a, Vec3 axisA, double radiusA, Vec3 b, Vec3 axisB, double radiusB, @Nullable Neighbour before, @Nullable Neighbour after) {
         Vec3 delta = b.subtract(a);
         Vec3 flat = new Vec3(delta.x, 0, delta.z);
         double chord = flat.length();
@@ -99,6 +114,9 @@ public final class SheaveCurve {
         double slopeA = endSlope(before, a, b, true, chordSlope);
         double slopeB = endSlope(after, b, a, false, chordSlope);
 
+        double cableA = a.y + cableSide(before, a, b) * radiusA;
+        double cableB = b.y + cableSide(after, b, a) * radiusB;
+
         int segments = Math.max(1, Math.max(Mth.ceil(length / MAX_SPACING), Mth.ceil(maxCurvature * flatLength / MAX_DEFLECTION)));
         if (length / segments < MIN_SPACING - 1e-6) return new Result(null, Problem.TOO_SHARP);
 
@@ -116,7 +134,7 @@ public final class SheaveCurve {
             Vec3 axis = tangent.cross(UP).normalize();
             if (axis.dot(previousAxis) < 0) axis = axis.reverse();
             previousAxis = axis;
-            centers.add(new Vec3(point.x, height((double) j / segments, a.y, b.y, slopeA * flatLength, slopeB * flatLength), point.z));
+            centers.add(new Vec3(point.x, height((double) j / segments, cableA, cableB, slopeA * flatLength, slopeB * flatLength) - radiusA, point.z));
             axes.add(axis);
         }
         return new Result(new Shape(List.copyOf(centers), List.copyOf(axes)), null);

@@ -100,7 +100,7 @@ public class RopewaySavedData extends SavedData {
     }
 
     @Nullable
-    private static List<RopeNode> collectLoop(Level level, BlockPos start) {
+    public static List<RopeNode> collectLoop(Level level, BlockPos start) {
         List<RopeNode> nodes = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
         BlockPos current = start;

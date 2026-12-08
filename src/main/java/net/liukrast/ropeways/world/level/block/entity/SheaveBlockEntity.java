@@ -54,7 +54,7 @@ public class SheaveBlockEntity extends SmartBlockEntity {
         size = new ScrollOptionBehaviour<>(SheaveSize.class, Ropeways.CONSTANTS.translatable("sheave.size"), this, new HeadValueBox()) {
             @Override
             public boolean bypassesInput(ItemStack mainhandItem) {
-                return super.bypassesInput(mainhandItem) || RopeConnectionHandler.isRopeItem(mainhandItem) || mainhandItem.getItem() instanceof SheaveItem;
+                return super.bypassesInput(mainhandItem) || RopeConnectionHandler.isCableItem(mainhandItem) || mainhandItem.getItem() instanceof SheaveItem;
             }
         };
         size.value = getBlockState().getValue(SheaveBlock.SIZE).ordinal();

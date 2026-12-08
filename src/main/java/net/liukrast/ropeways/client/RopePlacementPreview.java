@@ -40,7 +40,7 @@ public final class RopePlacementPreview {
         BlockPos from = stack == null ? null : stack.get(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
         if (from == null) return;
         if (RopeLinkBehaviour.get(level, from) == null) {
-            status(player, Ropeways.CONSTANTS.translatable("rope.original_missing").withStyle(ChatFormatting.RED));
+            status(player, Ropeways.CONSTANTS.translatable("cable.original_missing").withStyle(ChatFormatting.RED));
             return;
         }
 
@@ -54,7 +54,7 @@ public final class RopePlacementPreview {
             Vec3 end = hit == null || hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
             boolean tooLong = end != null && start.distanceTo(end) > RopeConnectionHandler.MAX_SPAN;
             if (end != null) line(start, end, tooLong ? INVALID : VALID);
-            if (tooLong) status(player, Ropeways.CONSTANTS.translatable("rope.too_far").withStyle(ChatFormatting.RED));
+            if (tooLong) status(player, Ropeways.CONSTANTS.translatable("cable.too_far").withStyle(ChatFormatting.RED));
             else secondPoint(player);
             return;
         }
@@ -76,14 +76,14 @@ public final class RopePlacementPreview {
         line(ends[0], ends[1], valid ? VALID : INVALID);
 
         if (!player.isCreative() && (attempt.message() == null || !enough))
-            BlueprintOverlayRenderer.displayChainRequirements(RopewaysItems.ROPE.get(), cost, enough);
+            BlueprintOverlayRenderer.displayChainRequirements(RopewaysItems.CABLE.get(), cost, enough);
 
         if (attempt.message() != null)
             status(player, Ropeways.CONSTANTS.translatable(attempt.message()).withStyle(ChatFormatting.RED));
         else if (!enough)
-            status(player, Ropeways.CONSTANTS.translatable("rope.not_enough").withStyle(ChatFormatting.RED));
+            status(player, Ropeways.CONSTANTS.translatable("cable.not_enough").withStyle(ChatFormatting.RED));
         else
-            status(player, Ropeways.CONSTANTS.translatable("rope.valid_connection").withStyle(ChatFormatting.GREEN));
+            status(player, Ropeways.CONSTANTS.translatable("cable.valid_connection").withStyle(ChatFormatting.GREEN));
     }
 
     private static AABB bounds(ClientLevel level, BlockPos pos) {
@@ -96,7 +96,7 @@ public final class RopePlacementPreview {
     private static ItemStack heldRope(LocalPlayer player) {
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack stack = player.getItemInHand(hand);
-            if (RopeConnectionHandler.isRopeItem(stack)) return stack;
+            if (RopeConnectionHandler.isCableItem(stack)) return stack;
         }
         return null;
     }
@@ -106,7 +106,7 @@ public final class RopePlacementPreview {
     }
 
     private static void secondPoint(LocalPlayer player) {
-        status(player, Ropeways.CONSTANTS.translatable("rope.second_point").withStyle(ChatFormatting.WHITE));
+        status(player, Ropeways.CONSTANTS.translatable("cable.second_point").withStyle(ChatFormatting.WHITE));
     }
 
     private static void status(LocalPlayer player, Component text) {

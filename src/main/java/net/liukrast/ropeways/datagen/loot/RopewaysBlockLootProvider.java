@@ -28,7 +28,7 @@ public class RopewaysBlockLootProvider extends BlockLootSubProvider {
         blocks.add(RopewaysBlocks.SHEAVE.get());
         blocks.add(RopewaysBlocks.CABLE_CAR_CONTROLS.get());
         RopewaysBlocks.BULLWHEELS.values().stream().map(DeferredBlock::get).forEach(blocks::add);
-        RopewaysBlocks.ROPE_GRIPS.values().stream().map(DeferredBlock::get).forEach(blocks::add);
+        RopewaysBlocks.CABLE_GRIPS.values().stream().map(DeferredBlock::get).forEach(blocks::add);
         RopewaysBlocks.IRON_SEATS.values().stream().map(DeferredBlock::get).forEach(blocks::add);
         return blocks;
     }

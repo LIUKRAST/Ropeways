@@ -57,7 +57,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
         stationSpeed = new ScrollValueBehaviour(Ropeways.CONSTANTS.translatable("bullwheel.station_speed"), this, new FaceValueBox(3)) {
             @Override
             public boolean bypassesInput(ItemStack stack) {
-                return super.bypassesInput(stack) || RopeConnectionHandler.isRopeItem(stack);
+                return super.bypassesInput(stack) || RopeConnectionHandler.isCableItem(stack);
             }
 
             @Override
@@ -211,7 +211,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         boolean added = super.addToGoggleTooltip(tooltip, isPlayerSneaking);
         if (level == null || !level.isClientSide) return added;
-        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(worldPosition);
+        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(level, worldPosition);
         if (circuit == null || !circuit.jammed()) return added;
         tooltip.add(Component.literal("    ").append(Ropeways.CONSTANTS.translatable("bullwheel.jammed").withStyle(ChatFormatting.RED)));
         return true;
@@ -261,7 +261,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
 
         @Override
         public boolean bypassesInput(ItemStack mainhandItem) {
-            return super.bypassesInput(mainhandItem) || RopeConnectionHandler.isRopeItem(mainhandItem);
+            return super.bypassesInput(mainhandItem) || RopeConnectionHandler.isCableItem(mainhandItem);
         }
     }
 

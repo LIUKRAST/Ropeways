@@ -23,14 +23,14 @@ public class RopewaysBlockModelProvider extends BlockModelProvider {
                     .texture("particle", ResourceLocation.fromNamespaceAndPath("create", "block/seat/top_" + b.getKey().getSerializedName()));
         }
 
-        for(var b : RopewaysBlocks.ROPE_GRIPS.entrySet()) {
-            withExistingParent("block/rope_grip/" + b.getKey().getSerializedName() + "_arm", modLoc("block/rope_grip/arm"))
-                    .texture("0", modLoc("block/rope_grip/" + b.getKey().getSerializedName()))
-                    .texture("particle", modLoc("block/rope_grip/" + b.getKey().getSerializedName()));
+        for(var b : RopewaysBlocks.CABLE_GRIPS.entrySet()) {
+            withExistingParent("block/cable_grip/" + b.getKey().getSerializedName() + "_arm", modLoc("block/cable_grip/arm"))
+                    .texture("0", modLoc("block/cable_grip/" + b.getKey().getSerializedName()))
+                    .texture("particle", modLoc("block/cable_grip/" + b.getKey().getSerializedName()));
 
-            withExistingParent("block/rope_grip/" + b.getKey().getSerializedName() + "_jaw", modLoc("block/rope_grip/jaw"))
-                    .texture("0", modLoc("block/rope_grip/" + b.getKey().getSerializedName()))
-                    .texture("particle", modLoc("block/rope_grip/" + b.getKey().getSerializedName()));
+            withExistingParent("block/cable_grip/" + b.getKey().getSerializedName() + "_jaw", modLoc("block/cable_grip/jaw"))
+                    .texture("0", modLoc("block/cable_grip/" + b.getKey().getSerializedName()))
+                    .texture("particle", modLoc("block/cable_grip/" + b.getKey().getSerializedName()));
         }
 
         for(var b : RopewaysBlocks.BULLWHEELS.entrySet()) {

@@ -11,9 +11,9 @@ import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
-import net.liukrast.ropeways.world.level.block.RopeGripBlock;
+import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
-import net.liukrast.ropeways.world.level.block.entity.RopeGripBlockEntity;
+import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
 import net.liukrast.ropeways.world.level.block.state.properties.BullwheelSize;
@@ -22,7 +22,7 @@ import net.liukrast.ropeways.world.level.ropeway.RopeChains;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
-import net.liukrast.ropeways.world.level.ropeway.RopeGripPose;
+import net.liukrast.ropeways.world.level.ropeway.CableGripPose;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
@@ -36,11 +36,18 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -96,10 +103,10 @@ public class RopewaysGameTests {
         return q.transform(new Vector3f(x, y, z));
     }
 
-    private static Sweep sweep(RopePath path, BiFunction<Vec3, Vec3, RopeGripPose> poser) {
+    private static Sweep sweep(RopePath path, BiFunction<Vec3, Vec3, CableGripPose> poser) {
         double armStep = 0, jawStep = 0, alignment = 1, upright = 1, headingDeviation = 0;
         Vec3 firstHeading = null;
-        RopeGripPose prev = null;
+        CableGripPose prev = null;
         for (int k = 0; k <= SAMPLES; k++) {
             double s = path.cycle() * k / SAMPLES;
             Vec3 heading = path.heading(s);
@@ -107,7 +114,7 @@ public class RopewaysGameTests {
             if (firstHeading == null) firstHeading = heading;
             headingDeviation = Math.max(headingDeviation, Math.toDegrees(Math.acos(Mth.clamp(heading.dot(firstHeading), -1, 1))));
             Vec3 rope = path.direction(s);
-            RopeGripPose pose = poser.apply(rope, heading);
+            CableGripPose pose = poser.apply(rope, heading);
             Vector3f forward = apply(pose.jaw(), 0, 0, 1);
             alignment = Math.min(alignment, Math.abs(forward.x * rope.x + forward.y * rope.y + forward.z * rope.z));
             if (Math.abs(rope.y) < 0.05) upright = Math.min(upright, apply(pose.jaw(), 0, 1, 0).y);
@@ -120,7 +127,7 @@ public class RopewaysGameTests {
         return new Sweep(armStep, jawStep, alignment, upright, headingDeviation);
     }
 
-    private static RopeGripPose legacyPose(Vec3 rope, Vec3 heading) {
+    private static CableGripPose legacyPose(Vec3 rope, Vec3 heading) {
         Quaternionf headingYaw = Axis.YP.rotation((float) Math.atan2(heading.x, heading.z));
         Quaternionf jaw = new Quaternionf().rotationTo(
                 (float) heading.x, (float) heading.y, (float) heading.z,
@@ -129,11 +136,11 @@ public class RopewaysGameTests {
         double weight = Math.min(flat.length() / 0.2, 1);
         Vec3 armDir = weight < 1e-3 ? heading : heading.lerp(flat.normalize(), weight);
         Quaternionf arm = Axis.YP.rotation((float) Math.atan2(armDir.x, armDir.z));
-        return new RopeGripPose(arm, jaw);
+        return new CableGripPose(arm, jaw);
     }
 
     private static void checkContinuous(String name, RopePath path, boolean upright) {
-        Sweep now = sweep(path, RopeGripPose::of);
+        Sweep now = sweep(path, CableGripPose::of);
         Sweep legacy = sweep(path, RopewaysGameTests::legacyPose);
         LOGGER.info("[ropeways-test] {} new: {}", name, now);
         LOGGER.info("[ropeways-test] {} legacy: {}", name, legacy);
@@ -151,7 +158,7 @@ public class RopewaysGameTests {
             for (Vec3 axis : new Vec3[]{new Vec3(0, 0, 1), new Vec3(1, 0, 0)}) {
                 Vec3 along = axis.x != 0 ? new Vec3(0, 0, 14) : new Vec3(14, 0, 0);
                 RopePath path = RopePath.build(loop(new Vec3(0.5, 10.5, 0.5), new Vec3(0.5, 10.5, 0.5).add(along), axis, factor));
-                Sweep sweep = sweep(path, RopeGripPose::of);
+                Sweep sweep = sweep(path, CableGripPose::of);
                 if (sweep.headingDeviation() > 0.5)
                     throw new GameTestAssertException("vertical loop heading changes: " + sweep);
                 checkContinuous("vertical axis=" + axis + " factor=" + factor, path, true);
@@ -173,7 +180,7 @@ public class RopewaysGameTests {
                 double s = path.cycle() * k / SAMPLES;
                 Vec3 heading = path.heading(s);
                 Vec3 rope = path.direction(s);
-                RopeGripPose now = RopeGripPose.of(rope, heading), legacy = legacyPose(rope, heading);
+                CableGripPose now = CableGripPose.of(rope, heading), legacy = legacyPose(rope, heading);
                 worst = Math.max(worst, Math.max(angle(now.arm(), legacy.arm()), angle(now.jaw(), legacy.jaw())));
             }
             LOGGER.info("[ropeways-test] horizontal #{} max difference from legacy pose: {} deg", index, String.format("%.2f", worst));
@@ -234,7 +241,7 @@ public class RopewaysGameTests {
 
     private static void carrier(GameTestHelper helper, BlockPos grip) {
         helper.setBlock(grip.below(), Blocks.OAK_PLANKS);
-        helper.setBlock(grip, RopewaysBlocks.ROPE_GRIPS.get(DyeColor.RED).get().defaultBlockState());
+        helper.setBlock(grip, RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get().defaultBlockState());
     }
 
     private static List<RopewayContraptionEntity> carriers(GameTestHelper helper) {
@@ -244,7 +251,7 @@ public class RopewaysGameTests {
     private static int gripBlocks(GameTestHelper helper) {
         int[] count = {0};
         helper.forEveryBlockInStructure(pos -> {
-            if (helper.getBlockState(pos).getBlock() instanceof RopeGripBlock) count[0]++;
+            if (helper.getBlockState(pos).getBlock() instanceof CableGripBlock) count[0]++;
         });
         return count[0];
     }
@@ -259,7 +266,7 @@ public class RopewaysGameTests {
         helper.startSequence()
                 .thenExecuteAfter(3, () -> {
                     circuit[0] = link(helper, a, b);
-                    RopeGripBlockEntity be = (RopeGripBlockEntity) helper.getBlockEntity(grip);
+                    CableGripBlockEntity be = (CableGripBlockEntity) helper.getBlockEntity(grip);
                     be.queueAssembly(null);
                 })
                 .thenWaitUntil(() -> {
@@ -307,7 +314,7 @@ public class RopewaysGameTests {
                 .thenExecuteAfter(3, () -> {
                     ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(128);
                     circuit[0] = link(helper, a, b);
-                    ((RopeGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
                 })
                 .thenWaitUntil(() -> {
                     if (carriers(helper).size() != 1) throw new GameTestAssertException("carrier not assembled");
@@ -380,14 +387,122 @@ public class RopewaysGameTests {
         bullwheel(helper, x1, Direction.Axis.X);
         bullwheel(helper, x2, Direction.Axis.X);
         bullwheel(helper, x3, Direction.Axis.X);
+        BlockPos sheaveHigh = new BlockPos(10, 6, 4), sheaveFlat = new BlockPos(10, 4, 12);
+        BlockPos sheaveOff = new BlockPos(6, 9, 12), sheaveInLine = new BlockPos(4, 9, 12);
+        sheave(helper, sheaveHigh, SheaveFacing.NORTH);
+        sheave(helper, sheaveFlat, SheaveFacing.NORTH);
+        sheave(helper, sheaveOff, SheaveFacing.EAST);
+        sheave(helper, sheaveInLine, SheaveFacing.EAST);
         helper.startSequence()
                 .thenExecuteAfter(3, () -> {
-                    expectAttempt(helper, a, high, "rope.bullwheel_height");
+                    expectAttempt(helper, a, high, "cable.bullwheel_height");
                     expectAttempt(helper, a, flat, null);
-                    expectAttempt(helper, x1, x3, "rope.bullwheel_aligned");
+                    expectAttempt(helper, x1, x3, "cable.bullwheel_aligned");
                     expectAttempt(helper, x1, x2, null);
+                    expectAttempt(helper, a, sheaveHigh, "cable.sheave_height");
+                    expectAttempt(helper, sheaveHigh, a, "cable.sheave_height");
+                    expectAttempt(helper, a, sheaveFlat, null);
+                    expectAttempt(helper, x1, sheaveOff, "cable.sheave_aligned");
+                    expectAttempt(helper, x1, sheaveInLine, null);
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void structuresStoreLocalRopeLinks(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 4, 4), b = new BlockPos(12, 4, 4);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var level = helper.getLevel();
+                    link(helper, a, b);
+                    BlockPos origin = helper.absolutePos(new BlockPos(2, 3, 2));
+                    StructureTemplate template = new StructureTemplate();
+                    template.fillFromWorld(level, origin, new Vec3i(13, 3, 5), false, null);
+
+                    RopeLinkBehaviour inWorld = RopeLinkBehaviour.get(level, helper.absolutePos(a));
+                    if (inWorld == null || !helper.absolutePos(b).equals(inWorld.getNext()))
+                        throw new GameTestAssertException("world link changed after saving the structure");
+
+                    BlockPos dest = helper.absolutePos(new BlockPos(16, 8, 4));
+                    template.placeInWorld(level, dest, dest, new StructurePlaceSettings().setRotation(Rotation.CLOCKWISE_90), level.random, Block.UPDATE_CLIENTS);
+                    BlockPos placedA = dest.offset(StructureTemplate.transform(a.subtract(new BlockPos(2, 3, 2)), Mirror.NONE, Rotation.CLOCKWISE_90, BlockPos.ZERO));
+                    BlockPos placedB = dest.offset(StructureTemplate.transform(b.subtract(new BlockPos(2, 3, 2)), Mirror.NONE, Rotation.CLOCKWISE_90, BlockPos.ZERO));
+                    RopeLinkBehaviour la = RopeLinkBehaviour.get(level, placedA);
+                    RopeLinkBehaviour lb = RopeLinkBehaviour.get(level, placedB);
+                    if (la == null || lb == null) throw new GameTestAssertException("placed bullwheels missing");
+                    if (!placedB.equals(la.getNext()) || !placedB.equals(la.getPrev()))
+                        throw new GameTestAssertException("placed link points to " + la.getNext() + ", expected " + placedB);
+                    if (!placedA.equals(lb.getNext()) || !placedA.equals(lb.getPrev()))
+                        throw new GameTestAssertException("placed link points to " + lb.getNext() + ", expected " + placedA);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void openChainLeavesBullwheelTowardsSheave(GameTestHelper helper) {
+        BlockPos wheel = new BlockPos(5, 4, 2), sheave = new BlockPos(7, 4, 5);
+        bullwheel(helper, wheel, Direction.Axis.Y);
+        sheave(helper, sheave, SheaveFacing.EAST);
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var level = helper.getLevel();
+                    RopeLinkBehaviour from = RopeLinkBehaviour.get(level, helper.absolutePos(wheel));
+                    RopeLinkBehaviour to = RopeLinkBehaviour.get(level, helper.absolutePos(sheave));
+                    from.linkTo(to, 0);
+                    Vec3 out = RopeChains.wrap(level, from).out();
+                    double plane = helper.absolutePos(sheave).getX() + 0.5;
+                    if (Math.abs(out.x - plane) > 1e-3)
+                        throw new GameTestAssertException("open cable leaves the bullwheel at x=" + out.x + ", expected the sheave plane x=" + plane);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void curveSheavesNeverWrapAround(GameTestHelper helper) {
+        BlockPos up = new BlockPos(5, 3, 12), down = new BlockPos(12, 1, 2);
+        BlockPos e1 = new BlockPos(10, 3, 10), e2 = new BlockPos(14, 1, 5), w1 = new BlockPos(10, 1, 5), w2 = new BlockPos(8, 3, 8);
+        bullwheel(helper, up, Direction.Axis.Y);
+        bullwheel(helper, down, Direction.Axis.Y);
+        sheave(helper, e1, SheaveFacing.SOUTH_EAST);
+        sheave(helper, e2, SheaveFacing.EAST);
+        sheave(helper, w1, SheaveFacing.WEST);
+        sheave(helper, w2, SheaveFacing.NORTH_WEST);
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var level = helper.getLevel();
+                    curve(helper, w2, w1);
+                    linkOneWay(helper, up, w2);
+                    linkOneWay(helper, w1, down);
+                    linkOneWay(helper, down, e2);
+                    curve(helper, e2, e1);
+                    linkOneWay(helper, e1, up);
+                    RopeCircuit circuit = RopewaySavedData.get(level).tryForm(level, helper.absolutePos(up));
+                    if (circuit == null) throw new GameTestAssertException("circuit did not form");
+                    for (BlockPos sheave : List.of(w2, w1, e2, e1)) {
+                        RopeLinkBehaviour link = RopeLinkBehaviour.get(level, helper.absolutePos(sheave));
+                        List<RopeGeometry.Wrap> wraps = new ArrayList<>(RopeChains.innerWraps(level, link));
+                        wraps.add(RopeChains.wrap(level, link));
+                        for (RopeGeometry.Wrap wrap : wraps)
+                            if (wrap.angle() > Math.PI)
+                                throw new GameTestAssertException("cable wraps " + Math.round(Math.toDegrees(wrap.angle())) + " deg around the curve at " + sheave);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void linkOneWay(GameTestHelper helper, BlockPos from, BlockPos to) {
+        RopeLinkBehaviour.get(helper.getLevel(), helper.absolutePos(from)).linkTo(RopeLinkBehaviour.get(helper.getLevel(), helper.absolutePos(to)), 0);
+    }
+
+    private static void curve(GameTestHelper helper, BlockPos from, BlockPos to) {
+        var level = helper.getLevel();
+        BlockPos a = helper.absolutePos(from), b = helper.absolutePos(to);
+        SheaveCurveHandler.Attempt attempt = SheaveCurveHandler.attempt(level, a, b, level.getBlockState(b));
+        if (!attempt.valid()) throw new GameTestAssertException("curve " + from + " -> " + to + " rejected: " + attempt.message());
+        SheaveCurveBehaviour.get(level, a).connect(SheaveCurveBehaviour.get(level, b), attempt.shape(), 0);
+        linkOneWay(helper, from, to);
     }
 
     private static void expectAttempt(GameTestHelper helper, BlockPos from, BlockPos to, String message) {
@@ -486,7 +601,7 @@ public class RopewaysGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
-    public static void sheaveCurveIsSmoothAndOneSided(GameTestHelper helper) {
+    public static void sheaveCurveCableRidesOverVirtualSheaves(GameTestHelper helper) {
         BlockPos a = new BlockPos(3, 4, 3), s1 = new BlockPos(8, 4, 3), s2 = new BlockPos(16, 8, 10), b = new BlockPos(16, 8, 19);
         bullwheel(helper, a, Direction.Axis.Y);
         bullwheel(helper, b, Direction.Axis.Y);
@@ -507,21 +622,18 @@ public class RopewaysGameTests {
 
                     SheaveCurve.Shape shape = SheaveCurveBehaviour.get(level, s1a).owned().get(s2a);
                     int virtual = shape.centers().size();
-                    double start = Vec3.atCenterOf(s1a).y, rise = Vec3.atCenterOf(s2a).y - start;
-                    double first = shape.centers().getFirst().y - start, last = Vec3.atCenterOf(s2a).y - shape.centers().getLast().y;
-                    double linear = rise / (virtual + 1);
-                    if (first > linear * 0.6 || last > linear * 0.6)
-                        throw new GameTestAssertException("curve heights are not eased: first " + first + ", last " + last + ", linear " + linear);
-
-                    int side = 0;
-                    for (int i = 1; i <= virtual + 2; i++) {
-                        RopeGeometry.Wrap wrap = circuit.path().wraps().get(i);
-                        double y = wrap.arcPoint(0.5).y - circuit.nodes().get(i).center().y;
-                        if (Math.abs(y) < 1e-3) continue;
-                        int sign = y > 0 ? 1 : -1;
-                        if (side != 0 && sign != side) throw new GameTestAssertException("rope changes side inside the curve at node " + i);
-                        side = sign;
-                    }
+                    double[] cable = new double[virtual + 2];
+                    for (int i = 0; i < virtual + 2; i++) cable[i] = circuit.path().wraps().get(i + 1).arcPoint(0.5).y;
+                    double linear = (cable[virtual + 1] - cable[0]) / (virtual + 1);
+                    double first = cable[1] - cable[0], last = cable[virtual + 1] - cable[virtual];
+                    if (Math.abs(first) > Math.abs(linear) * 0.6 || Math.abs(last) > Math.abs(linear) * 0.6)
+                        throw new GameTestAssertException("cable heights are not eased: first " + first + ", last " + last + ", linear " + linear);
+                    for (int i = 1; i < cable.length; i++)
+                        if (Math.abs(cable[i] - cable[i - 1]) > Math.abs(linear) * 1.8)
+                            throw new GameTestAssertException("cable jumps " + (cable[i] - cable[i - 1]) + " between curve nodes " + i + " and " + (i + 1));
+                    for (int i = 2; i <= virtual + 1; i++)
+                        if (circuit.path().wraps().get(i).arcPoint(0.5).y < circuit.nodes().get(i).center().y - 1e-3)
+                            throw new GameTestAssertException("cable passes under virtual sheave " + (i - 2));
                     RopeGeometry.Wrap s1Render = RopeChains.wrap(level, links.get(1));
                     RopeGeometry.Wrap s2Render = RopeChains.wrap(level, links.get(2));
                     if (s1Render == null || s1Render.out().distanceTo(circuit.path().wraps().get(1).out()) > 1e-6
@@ -595,7 +707,7 @@ public class RopewaysGameTests {
     public static void dyedBlocksDropAndCloneTheirColor(GameTestHelper helper) {
         var level = helper.getLevel();
         List<Block> blocks = List.of(
-                RopewaysBlocks.ROPE_GRIPS.get(DyeColor.BLUE).get(),
+                RopewaysBlocks.CABLE_GRIPS.get(DyeColor.BLUE).get(),
                 RopewaysBlocks.BULLWHEELS.get(DyeColor.LIME).get(),
                 RopewaysBlocks.IRON_SEATS.get(DyeColor.PINK).get(),
                 RopewaysBlocks.SHEAVE.get());
@@ -609,5 +721,37 @@ public class RopewaysGameTests {
             if (!clone.is(block.asItem())) throw new GameTestAssertException(block + " picks " + clone);
         }
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void wrenchResizesWholeOpenChain(GameTestHelper helper) {
+        BlockPos a = new BlockPos(2, 4, 2), s = new BlockPos(11, 4, 2), b = new BlockPos(21, 4, 2), c = new BlockPos(21, 4, 21);
+        bullwheel(helper, a, Direction.Axis.Y);
+        sheave(helper, s, SheaveFacing.NORTH);
+        bullwheel(helper, b, Direction.Axis.Y);
+        bullwheel(helper, c, Direction.Axis.Y);
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var level = helper.getLevel();
+                    List<BlockPos> chain = List.of(a, s, b, c);
+                    for (int i = 0; i + 1 < chain.size(); i++)
+                        if (!RopeConnectionHandler.linkDirectly(level, RopeLinkBehaviour.get(level, helper.absolutePos(chain.get(i))),
+                                RopeLinkBehaviour.get(level, helper.absolutePos(chain.get(i + 1)))))
+                            throw new GameTestAssertException("could not link " + chain.get(i) + " -> " + chain.get(i + 1));
+                    for (BlockPos clicked : List.of(s, c, a)) {
+                        BlockPos pos = helper.absolutePos(clicked);
+                        int before = RopeLinkBehaviour.get(level, pos).getRopeSize();
+                        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+                        RopeConnectionHandler.wrench(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false)));
+                        int expected = RopeChains.nextRopeSize(before);
+                        for (BlockPos member : chain) {
+                            int size = RopeLinkBehaviour.get(level, helper.absolutePos(member)).getRopeSize();
+                            if (size != expected)
+                                throw new GameTestAssertException("wrench on " + clicked + ": " + member + " has size " + size + ", expected " + expected);
+                        }
+                    }
+                })
+                .thenSucceed();
     }
 }

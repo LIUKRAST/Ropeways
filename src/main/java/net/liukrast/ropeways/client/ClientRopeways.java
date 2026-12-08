@@ -5,6 +5,7 @@ import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -138,7 +139,8 @@ public final class ClientRopeways {
     }
 
     @Nullable
-    public static ClientCircuit circuitAt(BlockPos pos) {
+    public static ClientCircuit circuitAt(@Nullable Level level, BlockPos pos) {
+        if (level == null || level != Minecraft.getInstance().level) return null;
         UUID id = BY_NODE.get(pos);
         return id == null ? null : circuit(id);
     }

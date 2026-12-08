@@ -11,7 +11,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public class RopewaysDataComponentTypes {
     private static final DeferredRegister<DataComponentType<?>> REGISTER = DeferredRegister.create(BuiltInRegistries.DATA_COMPONENT_TYPE, Ropeways.CONSTANTS.getModId());
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> ROPE_CONNECTING_FROM = REGISTER.register("rope_connecting_from", () -> DataComponentType.<BlockPos>builder()
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> ROPE_CONNECTING_FROM = REGISTER.register("cable_connecting_from", () -> DataComponentType.<BlockPos>builder()
             .persistent(BlockPos.CODEC)
             .networkSynchronized(BlockPos.STREAM_CODEC)
             .build());

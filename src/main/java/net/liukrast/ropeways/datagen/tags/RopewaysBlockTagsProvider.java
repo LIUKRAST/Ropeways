@@ -23,7 +23,7 @@ public class RopewaysBlockTagsProvider extends BlockTagsProvider {
     protected void addTags(HolderLookup.Provider provider) {
         tag(BlockTags.MINEABLE_WITH_AXE).add(RopewaysBlocks.BULLWHEEL_STRUCTURE.get());
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.BULLWHEELS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.ROPE_GRIPS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.CABLE_GRIPS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.IRON_SEATS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.SHEAVE.get());
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.CABLE_CAR_CONTROLS.get());

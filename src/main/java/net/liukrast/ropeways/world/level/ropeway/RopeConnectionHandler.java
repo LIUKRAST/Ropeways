@@ -66,14 +66,14 @@ public final class RopeConnectionHandler {
 
     public record Attempt(@Nullable Plan plan, @Nullable String message) {
         public boolean cancels() {
-            return "rope.selection_cleared".equals(message);
+            return "cable.selection_cleared".equals(message);
         }
     }
 
     private RopeConnectionHandler() {}
 
-    public static boolean isRopeItem(ItemStack stack) {
-        return stack.is(RopewaysItems.ROPE.get());
+    public static boolean isCableItem(ItemStack stack) {
+        return stack.is(RopewaysItems.CABLE.get());
     }
 
     public static InteractionResult wrench(UseOnContext context) {
@@ -86,7 +86,7 @@ public final class RopeConnectionHandler {
         RopeChains.setRopeSize(level, link, size);
         Player player = context.getPlayer();
         if (player != null)
-            player.displayClientMessage(Ropeways.CONSTANTS.translatable("rope.size", size).withStyle(ChatFormatting.GOLD), true);
+            player.displayClientMessage(Ropeways.CONSTANTS.translatable("cable.size", size).withStyle(ChatFormatting.GOLD), true);
         return InteractionResult.SUCCESS;
     }
 
@@ -101,15 +101,15 @@ public final class RopeConnectionHandler {
     public static Attempt attempt(Level level, BlockPos from, BlockPos wheel) {
         RopeLinkBehaviour source = RopeLinkBehaviour.get(level, from);
         RopeLinkBehaviour link = RopeLinkBehaviour.get(level, wheel);
-        if (source == null || link == null) return new Attempt(null, "rope.no_connection");
+        if (source == null || link == null) return new Attempt(null, "cable.no_connection");
         List<RopeLinkBehaviour> sourceGroup = RopeChains.train(level, source);
-        if (sourceGroup.contains(link)) return new Attempt(null, "rope.selection_cleared");
-        if (!sameDriverAxis(level, source, link)) return new Attempt(null, "rope.bullwheel_axis");
+        if (sourceGroup.contains(link)) return new Attempt(null, "cable.selection_cleared");
+        if (!sameDriverAxis(level, source, link)) return new Attempt(null, "cable.bullwheel_axis");
         Plan plan = plan(level, sourceGroup, RopeChains.train(level, link), true);
-        if (plan == null) return new Attempt(null, "rope.no_connection");
+        if (plan == null) return new Attempt(null, "cable.no_connection");
         String misaligned = misaligned(plan);
         if (misaligned != null) return new Attempt(plan, misaligned);
-        if (plan.tooLong()) return new Attempt(plan, "rope.too_far");
+        if (plan.tooLong()) return new Attempt(plan, "cable.too_far");
         return new Attempt(plan, null);
     }
 
@@ -122,16 +122,16 @@ public final class RopeConnectionHandler {
             boolean selected = stack.has(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
             stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
             if (removeRope(group, wheel, player.blockPosition()))
-                message(player, "rope.removed", ChatFormatting.WHITE);
+                message(player, "cable.removed", ChatFormatting.WHITE);
             else if (selected)
-                message(player, "rope.selection_cleared", ChatFormatting.WHITE);
+                message(player, "cable.selection_cleared", ChatFormatting.WHITE);
             return;
         }
 
         BlockPos from = stack.get(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
         if (from == null) {
             if (group.stream().noneMatch(RopeConnectionHandler::hasFreeEnd)) {
-                deny(player, "rope.cannot_add_more_connections");
+                deny(player, "cable.cannot_add_more_connections");
                 return;
             }
             stack.set(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM, wheel);
@@ -139,7 +139,7 @@ public final class RopeConnectionHandler {
             return;
         }
         if (RopeLinkBehaviour.get(level, from) == null) {
-            deny(player, "rope.original_missing");
+            deny(player, "cable.original_missing");
             return;
         }
 
@@ -150,16 +150,16 @@ public final class RopeConnectionHandler {
         }
         Plan plan = attempt.plan();
         if (attempt.message() != null || plan == null) {
-            deny(player, attempt.message() == null ? "rope.no_connection" : attempt.message());
+            deny(player, attempt.message() == null ? "cable.no_connection" : attempt.message());
             return;
         }
         int cost = plan.cost();
         if (!player.isCreative() && stack.getCount() < cost) {
-            deny(player, "rope.not_enough");
+            deny(player, "cable.not_enough");
             return;
         }
         if (!plan.apply(player.isCreative() ? 0 : cost)) {
-            deny(player, "rope.no_connection");
+            deny(player, "cable.no_connection");
             return;
         }
         stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
@@ -168,7 +168,7 @@ public final class RopeConnectionHandler {
 
         RopeCircuit circuit = RopewaySavedData.get(level).tryForm(level, plan.target().getPos());
         if (circuit != null)
-            player.displayClientMessage(Ropeways.CONSTANTS.translatable("rope.circuit_closed",
+            player.displayClientMessage(Ropeways.CONSTANTS.translatable("cable.circuit_closed",
                     circuit.nodes().size(), Mth.floor(circuit.path().length())).withStyle(ChatFormatting.GOLD), true);
         else
             player.displayClientMessage(Component.empty(), true);
@@ -178,7 +178,7 @@ public final class RopeConnectionHandler {
         if (level.isClientSide) return;
         stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
         level.playSound(null, player.blockPosition(), SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 0.75f, 1);
-        message(player, "rope.selection_cleared", ChatFormatting.WHITE);
+        message(player, "cable.selection_cleared", ChatFormatting.WHITE);
     }
 
     public static boolean canLinkDirectly(BlockGetter level, RopeLinkBehaviour source, RopeLinkBehaviour target) {
@@ -243,10 +243,11 @@ public final class RopeConnectionHandler {
     @Nullable
     private static String misaligned(Plan plan) {
         RopeNode a = plan.source().toNode(), b = plan.target().toNode();
-        if (!a.driver() || !b.driver()) return null;
-        Vec3 axis = a.axis();
+        if (!a.driver() && !b.driver()) return null;
+        Vec3 axis = a.driver() ? a.axis() : b.axis();
         if (Math.abs(axis.dot(b.center().subtract(a.center()))) < 1e-3) return null;
-        return Math.abs(axis.y) > 0.5 ? "rope.bullwheel_height" : "rope.bullwheel_aligned";
+        String kind = a.driver() && b.driver() ? "bullwheel" : "sheave";
+        return Math.abs(axis.y) > 0.5 ? "cable." + kind + "_height" : "cable." + kind + "_aligned";
     }
 
     private static boolean sameDriverAxis(BlockGetter level, RopeLinkBehaviour a, RopeLinkBehaviour b) {

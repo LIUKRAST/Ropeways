@@ -2,6 +2,7 @@ package net.liukrast.ropeways.datagen;
 
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
+import net.liukrast.ropeways.registry.RopewaysItems;
 import net.minecraft.client.renderer.block.model.BlockModel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
@@ -29,15 +30,17 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
                     .end().guiLight(BlockModel.GuiLight.SIDE);
         }
 
-        for(var b : RopewaysBlocks.ROPE_GRIPS.entrySet()) {
+        for(var b : RopewaysBlocks.CABLE_GRIPS.entrySet()) {
             String color = b.getKey().getSerializedName();
-            withExistingParent(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath(), modLoc("item/rope_grip"))
-                    .texture("particle", modLoc("block/rope_grip/" + color))
+            withExistingParent(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath(), modLoc("item/cable_grip"))
+                    .texture("particle", modLoc("block/cable_grip/" + color))
                     .customLoader(CompositeModelBuilder::begin)
-                    .child("arm", nested().parent(unchecked("block/rope_grip/" + color + "_arm")))
-                    .child("jaw", nested().parent(unchecked("block/rope_grip/" + color + "_jaw")))
+                    .child("arm", nested().parent(unchecked("block/cable_grip/" + color + "_arm")))
+                    .child("jaw", nested().parent(unchecked("block/cable_grip/" + color + "_jaw")))
                     .end();
         }
+
+        basicItem(RopewaysItems.CABLE.get());
 
         getBuilder("cable_car_controls").parent(unchecked("block/cable_car_controls/block"));
 

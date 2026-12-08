@@ -2,12 +2,15 @@ package net.liukrast.ropeways.client.renderer.blockentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import net.createmod.catnip.animation.AnimationTickHolder;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeChains;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -26,7 +29,7 @@ import java.util.List;
 
 @OnlyIn(Dist.CLIENT)
 public final class RopeRenderer {
-    private static final ResourceLocation TEXTURE = Ropeways.CONSTANTS.id("textures/block/rope.png");
+    private static final ResourceLocation TEXTURE = Ropeways.CONSTANTS.id("textures/block/cable.png");
     private static final float TEXTURE_WIDTH = 32;
 
     private RopeRenderer() {}
@@ -72,13 +75,27 @@ public final class RopeRenderer {
         Vec3 before = entryDirection(level, link, wrap);
         Vec3 after = nextWrap == null ? null : exitDirection(level, nextLink, nextWrap);
 
-        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(origin);
-        double travel = circuit == null ? 0 : circuit.travelAt(ClientRopeways.renderTime(partialTicks));
+        ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(level, origin);
+        double travel = circuit != null ? circuit.travelAt(ClientRopeways.renderTime(partialTicks)) : kineticTravel(level, link);
         float scroll = (float) -(travel - Math.floor(travel));
 
         VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         Strip strip = Strip.of(link.getRopeSize());
         tube(level, vc, ms, strip, Vec3.atLowerCornerOf(origin), points, refs, before, after, scroll);
+    }
+
+    private static double kineticTravel(Level level, RopeLinkBehaviour link) {
+        if (level == Minecraft.getInstance().level || RopeChains.chainStart(level, link) != null) return 0;
+        for (RopeLinkBehaviour member : RopeChains.chain(level, link)) {
+            if (!(level.getBlockEntity(member.getPos()) instanceof KineticBlockEntity kinetic) || kinetic.getSpeed() == 0) continue;
+            RopeGeometry.Wrap wrap = RopeChains.wrap(level, member);
+            if (wrap == null) continue;
+            RopeNode node = member.toNode();
+            double winding = node.axis().dot(wrap.radial().cross(wrap.side()));
+            double angle = Math.toRadians(AnimationTickHolder.getRenderTime(level) * kinetic.getSpeed() * 3 / 10.0);
+            return angle * node.radius() * (winding < 0 ? -1 : 1);
+        }
+        return 0;
     }
 
     @Nullable

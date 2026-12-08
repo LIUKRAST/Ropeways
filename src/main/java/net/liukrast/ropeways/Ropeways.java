@@ -18,7 +18,7 @@ import net.liukrast.ropeways.registry.*;
 import net.liukrast.ropeways.world.entity.IronSeatInteractionBehaviour;
 import net.liukrast.ropeways.world.entity.CableCarControlsMovingInteraction;
 import net.liukrast.ropeways.world.level.ropeway.ContraptionLinkPulses;
-import net.liukrast.ropeways.world.entity.RopeGripMovementBehaviour;
+import net.liukrast.ropeways.world.entity.CableGripMovementBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.minecraft.core.BlockPos;
@@ -70,7 +70,7 @@ public class Ropeways {
     @SubscribeEvent
     private void fmlCommonSetup(FMLCommonSetupEvent event) {
         RopewaysBlocks.BULLWHEELS.forEach((k, v) -> BlockStressValues.IMPACTS.register(v.get(), () -> 8.0));
-        RopewaysBlocks.ROPE_GRIPS.forEach((k, v) -> MovementBehaviour.REGISTRY.register(v.get(), new RopeGripMovementBehaviour()));
+        RopewaysBlocks.CABLE_GRIPS.forEach((k, v) -> MovementBehaviour.REGISTRY.register(v.get(), new CableGripMovementBehaviour()));
         RopewaysBlocks.IRON_SEATS.forEach((k, v) -> MovingInteractionBehaviour.REGISTRY.register(v.get(), new IronSeatInteractionBehaviour()));
         MovingInteractionBehaviour.REGISTRY.register(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), new CableCarControlsMovingInteraction());
     }
@@ -98,7 +98,7 @@ public class Ropeways {
     }
 
     private void rightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!RopeConnectionHandler.isRopeItem(event.getItemStack())) return;
+        if (!RopeConnectionHandler.isCableItem(event.getItemStack())) return;
         BlockPos wheel = RopeConnectionHandler.wheelAt(event.getLevel(), event.getPos());
         if (wheel == null) return;
         if (event.getLevel() instanceof ServerLevel level)

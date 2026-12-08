@@ -49,6 +49,10 @@ public final class RopeChains {
     private static long cachedTime = Long.MIN_VALUE;
     private static final Map<BlockPos, Window> CACHE = new HashMap<>();
 
+    public static void invalidate() {
+        cachedLevel = null;
+    }
+
     @Nullable
     public static RopeGeometry.Wrap wrap(BlockGetter level, @Nullable RopeLinkBehaviour link) {
         if (link == null || (link.getPrev() == null && link.getNext() == null)) return null;

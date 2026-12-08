@@ -9,8 +9,8 @@ import dev.engine_room.flywheel.lib.transform.TransformStack;
 import net.createmod.catnip.math.VecHelper;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.registry.RopewaysEntityTypes;
-import net.liukrast.ropeways.world.level.block.RopeGripBlock;
-import net.liukrast.ropeways.world.level.block.entity.RopeGripBlockEntity;
+import net.liukrast.ropeways.world.level.block.CableGripBlock;
+import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
@@ -278,7 +278,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     @Override
     public boolean handlePlayerInteraction(Player player, BlockPos localPos, Direction side, InteractionHand hand) {
         StructureBlockInfo info = contraption == null ? null : contraption.getBlocks().get(localPos);
-        if (info != null && info.state().getBlock() instanceof RopeGripBlock && AllItems.WRENCH.isIn(player.getItemInHand(hand))) {
+        if (info != null && info.state().getBlock() instanceof CableGripBlock && AllItems.WRENCH.isIn(player.getItemInHand(hand))) {
             if (!level().isClientSide) disassemble();
             return true;
         }
@@ -324,7 +324,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         for (Tag t : tag.getList("Attachments", Tag.TAG_COMPOUND)) {
             CompoundTag at = (CompoundTag) t;
             if (!at.contains("CX")) at.putDouble("CX", 0.5);
-            if (!at.contains("CY")) at.putDouble("CY", RopeGripBlockEntity.CLAMP_OFFSET.y);
+            if (!at.contains("CY")) at.putDouble("CY", CableGripBlockEntity.CLAMP_OFFSET.y);
             if (!at.contains("CZ")) at.putDouble("CZ", 0.5);
             attachments.add(Attachment.read(at));
         }

@@ -6,7 +6,7 @@ import net.liukrast.ropeways.world.level.block.BullwheelBlock;
 import net.liukrast.ropeways.world.level.block.BullwheelStructuralBlock;
 import net.liukrast.ropeways.world.level.block.IronSeatBlock;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
-import net.liukrast.ropeways.world.level.block.RopeGripBlock;
+import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
@@ -34,14 +34,14 @@ public class RopewaysBlocks {
     public static final DeferredBlock<CableCarControlsBlock> CABLE_CAR_CONTROLS = REGISTER.register("cable_car_controls", () -> new CableCarControlsBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion().strength(1.5f)));
 
     public static final Map<DyeColor, DeferredBlock<BullwheelBlock>> BULLWHEELS = dyed(col -> REGISTER.register(col.getSerializedName() + "_bullwheel", () -> new BullwheelBlock(col, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion())));
-    public static final Map<DyeColor, DeferredBlock<RopeGripBlock>> ROPE_GRIPS = dyed(col -> REGISTER.register(col.getSerializedName() + "_rope_grip", () -> new RopeGripBlock(col, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion())));
+    public static final Map<DyeColor, DeferredBlock<CableGripBlock>> CABLE_GRIPS = dyed(col -> REGISTER.register(col.getSerializedName() + "_cable_grip", () -> new CableGripBlock(col, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion())));
     public static final Map<DyeColor, DeferredBlock<IronSeatBlock>> IRON_SEATS = dyed(col -> REGISTER.register(col.getSerializedName() + "_iron_seat", () -> new IronSeatBlock(col, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK))));
 
     static {
         ITEMS.register("sheave", () -> new SheaveItem(SHEAVE.get(), new Item.Properties()));
         ITEMS.register("cable_car_controls", () -> new BlockItem(CABLE_CAR_CONTROLS.get(), new Item.Properties()));
         dyed(col -> ITEMS.register(col.getSerializedName() + "_bullwheel", () -> new BlockItem(BULLWHEELS.get(col).get(), new Item.Properties())));
-        dyed(col -> ITEMS.register(col.getSerializedName() + "_rope_grip", () -> new BlockItem(ROPE_GRIPS.get(col).get(), new Item.Properties())));
+        dyed(col -> ITEMS.register(col.getSerializedName() + "_cable_grip", () -> new BlockItem(CABLE_GRIPS.get(col).get(), new Item.Properties())));
         dyed(col -> ITEMS.register(col.getSerializedName() + "_iron_seat", () -> new BlockItem(IRON_SEATS.get(col).get(), new Item.Properties())));
     }
 

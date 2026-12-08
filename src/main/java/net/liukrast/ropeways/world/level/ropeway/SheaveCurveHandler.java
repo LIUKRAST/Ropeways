@@ -67,9 +67,10 @@ public final class SheaveCurveHandler {
         if (problem == null) problem = checkTarget(level, from, to, toState);
         if (problem != null) return new Attempt(null, problem, straight, placing);
 
-        Vec3 axisA = level.getBlockState(from).getValue(SheaveBlock.FACING).vector();
-        Vec3 axisB = toState.getValue(SheaveBlock.FACING).vector();
-        SheaveCurve.Result result = SheaveCurve.compute(a, axisA, b, axisB, neighbour(level, from, to), neighbour(level, to, from));
+        BlockState fromState = level.getBlockState(from);
+        SheaveCurve.Result result = SheaveCurve.compute(a, fromState.getValue(SheaveBlock.FACING).vector(), fromState.getValue(SheaveBlock.SIZE).ropeRadius(),
+                b, toState.getValue(SheaveBlock.FACING).vector(), toState.getValue(SheaveBlock.SIZE).ropeRadius(),
+                neighbour(level, from, to), neighbour(level, to, from));
         if (result.shape() == null) return new Attempt(null, result.problem() == null ? "sheave_curve.too_sharp" : result.problem().key, straight, placing);
         List<Vec3> path = new ArrayList<>();
         path.add(a);

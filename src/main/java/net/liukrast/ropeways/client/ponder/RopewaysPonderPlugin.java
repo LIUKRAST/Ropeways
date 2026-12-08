@@ -1,0 +1,50 @@
+package net.liukrast.ropeways.client.ponder;
+
+import com.simibubi.create.infrastructure.ponder.AllCreatePonderTags;
+import net.createmod.ponder.api.registration.PonderPlugin;
+import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
+import net.createmod.ponder.api.registration.PonderTagRegistrationHelper;
+import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.registry.RopewaysBlocks;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+
+public class RopewaysPonderPlugin implements PonderPlugin {
+    @Override
+    public @NotNull String getModId() {
+        return Ropeways.CONSTANTS.getModId();
+    }
+
+    @Override
+    public void registerScenes(@NotNull PonderSceneRegistrationHelper<ResourceLocation> helper) {
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(bullwheels())
+                .addStoryBoard("bullwheel", BullwheelScenes::rotation, AllCreatePonderTags.KINETIC_RELAYS)
+                .addStoryBoard("sheave", SheaveScenes::guiding, AllCreatePonderTags.KINETIC_RELAYS);
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(RopewaysBlocks.SHEAVE.get().asItem())
+                .addStoryBoard("sheave", SheaveScenes::guiding, AllCreatePonderTags.KINETIC_RELAYS);
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(cableGrips())
+                .addStoryBoard("cable_grip", CableGripScenes::carrying);
+    }
+
+    @Override
+    public void registerTags(@NotNull PonderTagRegistrationHelper<ResourceLocation> helper) {
+        var tags = helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey).addToTag(AllCreatePonderTags.KINETIC_RELAYS);
+        bullwheels().forEach(tags::add);
+        tags.add(RopewaysBlocks.SHEAVE.get().asItem());
+    }
+
+    private static List<Item> cableGrips() {
+        return RopewaysBlocks.CABLE_GRIPS.values().stream().map(block -> block.get().asItem()).toList();
+    }
+
+    private static List<Item> bullwheels() {
+        return RopewaysBlocks.BULLWHEELS.values().stream().map(block -> block.get().asItem()).toList();
+    }
+}

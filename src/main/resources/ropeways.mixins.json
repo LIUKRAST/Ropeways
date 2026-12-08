@@ -6,7 +6,8 @@
   "package": "net.liukrast.ropeways.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "SlidingDoorMovementBehaviourMixin"
+    "SlidingDoorMovementBehaviourMixin",
+    "StructureTemplateMixin"
   ],
   "client": [
   ],
