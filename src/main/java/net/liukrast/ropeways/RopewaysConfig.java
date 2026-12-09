@@ -25,6 +25,8 @@ public final class RopewaysConfig {
     private static final ModConfigSpec.DoubleValue MAX_CURVE_DEFLECTION;
     private static final ModConfigSpec.DoubleValue MAX_CURVE_GRADE;
     private static final ModConfigSpec.IntValue CURVES_PER_SHEAVE;
+    private static final ModConfigSpec.DoubleValue MAX_SUPPORT_LENGTH;
+    private static final ModConfigSpec.IntValue SUPPORTS_PER_SHEAVE;
     private static final ModConfigSpec.IntValue CONTROLS_PULSE;
     private static final ModConfigSpec.DoubleValue SNOW_CANNON_RANGE;
     private static final ModConfigSpec.IntValue SNOW_CANNON_WATER_PER_SHOT;
@@ -127,6 +129,17 @@ public final class RopewaysConfig {
                 .comment("Most curves a single sheave can be part of")
                 .translation(key("curves_per_sheave"))
                 .defineInRange("curvesPerSheave", 2, 1, 2);
+        builder.pop();
+
+        builder.translation(key("supports")).push("supports");
+        MAX_SUPPORT_LENGTH = builder
+                .comment("Longest girder arm from a sheave to its support block, in blocks")
+                .translation(key("max_support_length"))
+                .defineInRange("maxSupportLength", 8.0, 1, 32);
+        SUPPORTS_PER_SHEAVE = builder
+                .comment("Most girder arms a single sheave can have")
+                .translation(key("supports_per_sheave"))
+                .defineInRange("supportsPerSheave", 2, 1, 4);
         builder.pop();
 
         builder.translation(key("controls")).push("controls");
@@ -261,6 +274,14 @@ public final class RopewaysConfig {
 
     public static int curvesPerSheave() {
         return get(CURVES_PER_SHEAVE);
+    }
+
+    public static double maxSupportLength() {
+        return get(MAX_SUPPORT_LENGTH);
+    }
+
+    public static int supportsPerSheave() {
+        return get(SUPPORTS_PER_SHEAVE);
     }
 
     public static int controlsPulse() {

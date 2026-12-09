@@ -45,7 +45,7 @@ public final class SheaveCurveHandler {
         public int girderCost() {
             double length = 0;
             for (int i = 1; i < path.size(); i++) length += path.get(i).distanceTo(path.get(i - 1));
-            return Math.max(2, ((int) (length * 2) + 1) / 2 * 2);
+            return SheaveCurveHandler.girderCost(length);
         }
 
         public boolean girdersAffordable(Player player, ItemStack girders) {
@@ -59,6 +59,10 @@ public final class SheaveCurveHandler {
             if (!girdersAffordable(player, girders(player, stack))) return "sheave_curve.not_enough_girders";
             return null;
         }
+    }
+
+    public static int girderCost(double length) {
+        return Math.max(2, ((int) (length * 2) + 1) / 2 * 2);
     }
 
     public static ItemStack girders(Player player, ItemStack sheaves) {

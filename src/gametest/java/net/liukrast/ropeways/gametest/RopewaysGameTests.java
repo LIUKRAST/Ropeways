@@ -49,6 +49,8 @@ import net.liukrast.ropeways.world.level.ropeway.RopePath;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurve;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurveHandler;
+import net.liukrast.ropeways.world.level.ropeway.SheaveSupportHandler;
+import net.liukrast.ropeways.world.level.block.entity.SheaveSupportBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -1262,6 +1264,110 @@ public class RopewaysGameTests {
                         double gap = (i + 1 < us.size() ? us.get(i + 1) : us.getFirst() + 1) - us.get(i);
                         if (Math.abs(gap - 0.25) > 1e-6) throw new GameTestAssertException("uneven gap " + gap);
                     }
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sheaveSupportCostLimitsAndRefund(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(6, 4, 6), support = new BlockPos(6, 4, 9), far = new BlockPos(6, 4, 20);
+        sheave(helper, pos, SheaveFacing.NORTH);
+        helper.setBlock(support, Blocks.IRON_BLOCK);
+        helper.setBlock(far, Blocks.IRON_BLOCK);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    var level = helper.getLevel();
+                    BlockPos sheave = helper.absolutePos(pos), block = helper.absolutePos(support);
+                    Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+                    ItemStack girders = AllBlocks.METAL_GIRDER.asStack(64);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, girders);
+                    if (!SheaveSupportHandler.use(level, player, InteractionHand.MAIN_HAND, sheave)) throw new GameTestAssertException("sheave not selected");
+                    if (!sheave.equals(SheaveSupportHandler.selection(girders))) throw new GameTestAssertException("selection not stored on the girders");
+                    if (SheaveSupportHandler.attempt(level, sheave, helper.absolutePos(far)).valid()) throw new GameTestAssertException("too long arm accepted");
+                    if (SheaveSupportHandler.attempt(level, sheave, helper.absolutePos(new BlockPos(6, 6, 9))).valid()) throw new GameTestAssertException("air accepted");
+                    if (SheaveSupportHandler.attempt(level, sheave, sheave).valid()) throw new GameTestAssertException("sheave accepted as its own support");
+                    SheaveSupportHandler.Attempt attempt = SheaveSupportHandler.attempt(level, sheave, block);
+                    Vec3 attach = Vec3.atCenterOf(sheave).add(0, 0, 0.5);
+                    if (attempt.from().distanceTo(attach) > 1e-6) throw new GameTestAssertException("arm starts at " + attempt.from() + ", expected " + attach);
+                    if (attempt.to().distanceTo(Vec3.atCenterOf(block).add(0, 0, -0.5)) > 1e-6) throw new GameTestAssertException("arm ends at " + attempt.to());
+                    if (attempt.cost() != 4) throw new GameTestAssertException("arm costs " + attempt.cost() + ", expected 4");
+                    SheaveSupportHandler.use(level, player, InteractionHand.MAIN_HAND, block);
+                    var supports = SheaveSupportBehaviour.get(level, sheave).supports();
+                    if (supports.size() != 1 || !supports.getFirst().pos().equals(block)) throw new GameTestAssertException("support not stored: " + supports);
+                    if (girders.getCount() != 60) throw new GameTestAssertException("arm took " + (64 - girders.getCount()) + " girders");
+                    if (SheaveSupportHandler.selection(girders) != null) throw new GameTestAssertException("selection kept after connecting");
+                    CompoundTag tag = helper.getBlockEntity(pos).saveWithoutMetadata(level.registryAccess());
+                    CompoundTag saved = tag.getList("Supports", 10).getCompound(0);
+                    if (saved.getTagType("Pos") != 11 || saved.getInt("GirderCost") != 4) throw new GameTestAssertException("unexpected NBT " + saved);
+                    helper.setBlock(support, Blocks.AIR);
+                })
+                .thenWaitUntil(() -> {
+                    if (!SheaveSupportBehaviour.get(helper.getLevel(), helper.absolutePos(pos)).supports().isEmpty())
+                        throw new GameTestAssertException("arm kept after its support vanished");
+                })
+                .thenExecute(() -> {
+                    int dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(support)).inflate(2)).stream()
+                            .filter(e -> AllBlocks.METAL_GIRDER.isIn(e.getItem()))
+                            .mapToInt(e -> e.getItem().getCount()).sum();
+                    if (dropped != 4) throw new GameTestAssertException("dropped " + dropped + " girders, expected 4");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sheaveSupportRotatesWithStructure(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(6, 4, 6);
+        sheave(helper, pos, SheaveFacing.NORTH);
+        SheaveBlockEntity be = (SheaveBlockEntity) helper.getBlockEntity(pos);
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag tag = be.saveWithoutMetadata(registries);
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        CompoundTag support = new CompoundTag();
+        support.put("Pos", net.minecraft.nbt.NbtUtils.writeBlockPos(helper.absolutePos(pos).south(2)));
+        support.putInt("GirderCost", 0);
+        list.add(support);
+        tag.put("Supports", list);
+        be.loadWithComponents(tag, registries);
+        BlockPos[] placed = new BlockPos[1];
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    var level = helper.getLevel();
+                    StructureTemplate template = new StructureTemplate();
+                    template.fillFromWorld(level, helper.absolutePos(pos), new Vec3i(1, 1, 1), false, null);
+                    placed[0] = helper.absolutePos(new BlockPos(14, 4, 14));
+                    template.placeInWorld(level, placed[0], placed[0], new StructurePlaceSettings().setRotation(Rotation.CLOCKWISE_90), level.random, Block.UPDATE_CLIENTS);
+                })
+                .thenExecuteAfter(1, () -> {
+                    SheaveSupportBehaviour supports = SheaveSupportBehaviour.get(helper.getLevel(), placed[0]);
+                    if (supports == null || supports.supports().size() != 1) throw new GameTestAssertException("rotated sheave lost its support");
+                    BlockPos expected = placed[0].west(2);
+                    if (!supports.supports().getFirst().pos().equals(expected))
+                        throw new GameTestAssertException("support at " + supports.supports().getFirst().pos() + ", expected " + expected);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void sheaveValueBoxesSetYawAndOffset(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(6, 4, 6);
+        sheave(helper, pos, SheaveFacing.EAST);
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    SheaveBlockEntity be = (SheaveBlockEntity) helper.getBlockEntity(pos);
+                    java.util.Set<Integer> ids = new java.util.HashSet<>();
+                    for (var behaviour : be.getAllBehaviours())
+                        if (behaviour instanceof com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour settings && !ids.add(settings.netId()))
+                            throw new GameTestAssertException("two value boxes share net id " + settings.netId());
+                    float base = SheaveFacing.EAST.yRot();
+                    be.yawAdjust.setValue(12);
+                    if (Math.abs(Mth.wrapDegrees(be.yawDegrees() - base - 12)) > 1e-4) throw new GameTestAssertException("yaw " + be.yawDegrees());
+                    if (!helper.getBlockState(pos).getValue(SheaveBlock.FREE)) throw new GameTestAssertException("rotated sheave not free");
+                    be.offsetAdjust.setValue(-4);
+                    if (Math.abs(be.getOffset().dot(be.axis()) + 0.25) > 1e-6) throw new GameTestAssertException("offset " + be.getOffset());
+                    be.yawAdjust.setValue(0);
+                    if (Math.abs(be.getOffset().dot(be.axis()) + 0.25) > 1e-6) throw new GameTestAssertException("shift lost when turning back " + be.getOffset());
+                    be.offsetAdjust.setValue(0);
+                    if (be.isFree() || helper.getBlockState(pos).getValue(SheaveBlock.FREE)) throw new GameTestAssertException("sheave still free at zero");
                 })
                 .thenSucceed();
     }

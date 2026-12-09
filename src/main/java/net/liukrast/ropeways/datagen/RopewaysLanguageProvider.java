@@ -41,6 +41,8 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("sheave.size.small", "Small");
         addPrefixed("sheave.size.medium", "Medium");
         addPrefixed("sheave.size.large", "Large");
+        addPrefixed("sheave.yaw", "Wheel rotation");
+        addPrefixed("sheave.offset", "Wheel shift");
 
         add("block.ropeways.iron_seat.tooltip.summary", "A sturdy _Seat_ for _chairlifts_. When a moving _contraption_ carrying it runs into a player, the player _boards automatically_. Comes in a variety of colours.");
         add("block.ropeways.iron_seat.tooltip.condition1", "Right click on Seat");
@@ -128,6 +130,17 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("sheave_curve.target_full", "Cannot add more connections to that Sheave");
         addPrefixed("sheave_curve.no_connection", "Cannot connect, the cable would branch off");
 
+        addPrefixed("sheave_support.second_point", "Select the block holding the girder arm");
+        addPrefixed("sheave_support.selection_cleared", "Selection Cleared");
+        addPrefixed("sheave_support.valid_connection", "Can Connect ✔");
+        addPrefixed("sheave_support.original_missing", "Original block removed, Sneak-click to reset");
+        addPrefixed("sheave_support.invalid_target", "Cannot hold a girder arm on this block");
+        addPrefixed("sheave_support.cannot_add_more_connections", "Cannot add more girder arms to this Sheave");
+        addPrefixed("sheave_support.already_connected", "Already connected to this block");
+        addPrefixed("sheave_support.too_far", "Too far away");
+        addPrefixed("sheave_support.not_enough", "Not holding enough metal girders");
+        addPrefixed("sheave_support.removed", "Girder arm removed");
+
         addPrefixed("configuration.carriers", "Carriers");
         addPrefixed("configuration.sub_level_carriers", "Sub-level cable cars (Sable)");
         addPrefixed("configuration.max_swing_angle", "Max swing angle (sub-levels)");
@@ -164,6 +177,9 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("configuration.max_curve_deflection", "Max turn per sheave");
         addPrefixed("configuration.max_curve_grade", "Max curve slope");
         addPrefixed("configuration.curves_per_sheave", "Curves per sheave");
+        addPrefixed("configuration.supports", "Sheave girder arms");
+        addPrefixed("configuration.max_support_length", "Max girder arm length");
+        addPrefixed("configuration.supports_per_sheave", "Girder arms per sheave");
         addPrefixed("configuration.controls", "Cable Car Controls");
         addPrefixed("configuration.controls_pulse", "Button pulse length");
         addPrefixed("configuration.snow", "Snow");

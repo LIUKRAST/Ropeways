@@ -18,6 +18,7 @@ import net.liukrast.ropeways.client.IronSeatClient;
 import net.liukrast.ropeways.client.PisteMarkerOutline;
 import net.liukrast.ropeways.client.RopePlacementPreview;
 import net.liukrast.ropeways.client.SheaveCurvePreview;
+import net.liukrast.ropeways.client.SheaveSupportPreview;
 import net.liukrast.ropeways.client.ponder.RopewaysPonderPlugin;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
@@ -60,6 +61,7 @@ public class RopewaysClient {
         ClientRopeways.tick();
         RopePlacementPreview.tick();
         SheaveCurvePreview.tick();
+        SheaveSupportPreview.tick();
         IronSeatClient.tick();
         VirtualSheaveInteraction.tick();
         SnowCannonTargetHandler.tick();

@@ -9,6 +9,8 @@ import net.liukrast.ropeways.world.level.block.state.properties.SheaveFacing;
 import net.liukrast.ropeways.world.level.block.state.properties.SheaveSize;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurveHandler;
+import net.liukrast.ropeways.world.level.ropeway.SheaveSupportHandler;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class SheaveBlock extends Block implements IBE<SheaveBlockEntity>, IWrenchable {
     public static final MapCodec<SheaveBlock> CODEC = simpleCodec(SheaveBlock::new);
@@ -152,6 +155,12 @@ public class SheaveBlock extends Block implements IBE<SheaveBlockEntity>, IWrenc
 
     @Override
     public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
+        Level level = context.getLevel();
+        Player player = context.getPlayer();
+        Consumer<ItemStack> sink = player == null
+                ? stack -> Block.popResource(level, context.getClickedPos(), stack)
+                : stack -> player.getInventory().placeItemBackInInventory(stack);
+        if (SheaveSupportHandler.removeOne(level, context.getClickedPos(), player, sink)) return InteractionResult.sidedSuccess(level.isClientSide);
         InteractionResult result = RopeConnectionHandler.sneakWrench(context);
         return result != InteractionResult.PASS ? result : IWrenchable.super.onSneakWrenched(state, context);
     }

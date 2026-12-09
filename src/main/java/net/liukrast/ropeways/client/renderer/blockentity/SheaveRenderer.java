@@ -12,6 +12,8 @@ import net.createmod.catnip.render.CachedBuffers;
 import net.liukrast.ropeways.registry.RopewaysPartialModels;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.liukrast.ropeways.world.level.block.entity.SheaveBlockEntity;
+import net.liukrast.ropeways.world.level.block.entity.SheaveSupportBehaviour;
+import net.liukrast.ropeways.world.level.ropeway.SheaveSupportHandler;
 import net.liukrast.ropeways.world.level.block.state.properties.SheaveFacing;
 import net.liukrast.ropeways.world.level.block.state.properties.SheaveSize;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurve;
@@ -92,6 +94,9 @@ public class SheaveRenderer extends SafeBlockEntityRenderer<SheaveBlockEntity> {
                 renderGirder(be, state, entry.getKey(), shape, origin, ms, solid);
         }
 
+        for (SheaveSupportBehaviour.Support support : be.supports.supports())
+            renderArm(be, support.pos(), origin, ms, solid);
+
         RopeRenderer.render(be.getLevel(), be.getBlockPos(), be.link, partialTicks, ms, buffer);
     }
 
@@ -114,7 +119,21 @@ public class SheaveRenderer extends SafeBlockEntityRenderer<SheaveBlockEntity> {
             }
         }
         if (points.size() < 2) return;
-        List<Vec3> line = smooth(points, axes);
+        renderBeam(be, smooth(points, axes), origin, ms, consumer);
+    }
+
+    private static void renderArm(SheaveBlockEntity be, BlockPos support, Vec3 origin, PoseStack ms, VertexConsumer consumer) {
+        Vec3 to = be.center().subtract(be.axis().scale(SheaveSupportHandler.ATTACH_DEPTH));
+        Vec3 from = SheaveSupportHandler.supportPoint(support, to);
+        double length = from.distanceTo(to);
+        if (length < 1e-3) return;
+        int tiles = Math.max(1, (int) Math.round(length / TILE));
+        List<Vec3> line = new ArrayList<>(tiles + 1);
+        for (int i = 0; i <= tiles; i++) line.add(from.lerp(to, (double) i / tiles));
+        renderBeam(be, line, origin, ms, consumer);
+    }
+
+    private static void renderBeam(SheaveBlockEntity be, List<Vec3> line, Vec3 origin, PoseStack ms, VertexConsumer consumer) {
         Frame[] frames = frames(line);
         List<BakedQuad> top = quads(AllPartialModels.GIRDER_SEGMENT_TOP);
         List<BakedQuad> middle = quads(AllPartialModels.GIRDER_SEGMENT_MIDDLE);

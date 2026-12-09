@@ -27,6 +27,8 @@ import net.liukrast.ropeways.world.entity.CableGripMovementBehaviour;
 import net.liukrast.ropeways.world.entity.SnowGroomerMovementBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
+import net.liukrast.ropeways.world.level.ropeway.SheaveSupportHandler;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
@@ -71,6 +73,7 @@ public class Ropeways {
         bus.register(this);
         NeoForge.EVENT_BUS.addListener(this::levelTick);
         NeoForge.EVENT_BUS.addListener(this::rightClickBlock);
+        NeoForge.EVENT_BUS.addListener(this::rightClickItem);
         NeoForge.EVENT_BUS.addListener(RopewaysCommands::register);
     }
 
@@ -125,7 +128,22 @@ public class Ropeways {
         ContraptionLinkPulses.tick(level);
     }
 
+    private void rightClickItem(PlayerInteractEvent.RightClickItem event) {
+        Player player = event.getEntity();
+        if (!player.isShiftKeyDown() || !SheaveSupportHandler.handles(player, event.getHand())) return;
+        if (SheaveSupportHandler.selection(event.getItemStack()) == null) return;
+        SheaveSupportHandler.clearSelection(player, event.getLevel(), event.getItemStack());
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+    }
+
     private void rightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (SheaveSupportHandler.handles(event.getEntity(), event.getHand())) {
+            if (!SheaveSupportHandler.use(event.getLevel(), event.getEntity(), event.getHand(), event.getPos())) return;
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
         if (!RopeConnectionHandler.isCableItem(event.getItemStack())) return;
         BlockPos wheel = RopeConnectionHandler.wheelAt(event.getLevel(), event.getPos());
         if (wheel == null) return;

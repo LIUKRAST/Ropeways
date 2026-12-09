@@ -23,6 +23,11 @@ public class RopewaysDataComponentTypes {
             .networkSynchronized(BlockPos.STREAM_CODEC)
             .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SHEAVE_SUPPORT_FROM = REGISTER.register("sheave_support_from", () -> DataComponentType.<BlockPos>builder()
+            .persistent(BlockPos.CODEC)
+            .networkSynchronized(BlockPos.STREAM_CODEC)
+            .build());
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> PISTE_MARKER_NUMBER = REGISTER.register("piste_marker_number", () -> DataComponentType.<Integer>builder()
             .persistent(Codec.intRange(0, 99))
             .networkSynchronized(ByteBufCodecs.VAR_INT)
