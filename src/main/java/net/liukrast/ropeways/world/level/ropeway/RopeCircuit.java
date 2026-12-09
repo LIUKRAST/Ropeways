@@ -1,6 +1,7 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
 import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.RopewaysConfig;
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -12,9 +13,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 public class RopeCircuit {
-    public static final double MARGIN = 1.0;
-    public static final double MAX_SLIP = 0.25;
-    public static final float SPEED_TOLERANCE = 0.01f;
 
     private final UUID id;
     private List<RopeNode> nodes;
@@ -30,6 +28,7 @@ public class RopeCircuit {
     private final Map<BlockPos, Long> generators = new HashMap<>();
     @Nullable private UUID linkedTo;
     private final Map<UUID, Carrier> carriers = new LinkedHashMap<>();
+    private final Set<UUID> subLevelCarriers = new HashSet<>();
     private double odometer;
     private double glideStart;
     private double glideLength;
@@ -132,7 +131,7 @@ public class RopeCircuit {
         float common = Float.NaN;
         for (Driver driver : drivers.values()) {
             if (Float.isNaN(common)) common = driver.ropeSpeed;
-            else if (Math.abs(driver.ropeSpeed - common) > SPEED_TOLERANCE * Math.max(Math.abs(common), 1e-3f)) jammed = true;
+            else if (Math.abs(driver.ropeSpeed - common) > RopewaysConfig.speedTolerance() * Math.max(Math.abs(common), 1e-3f)) jammed = true;
             if (driver.live(gameTime)) power += driver.power;
         }
         if (jammed) {
@@ -166,6 +165,10 @@ public class RopeCircuit {
         return sOf(uOf(carrier));
     }
 
+    public double sOf(Carrier carrier, double partialTicks) {
+        return frac(phase + lastDelta * partialTicks + uOf(carrier)) * path.cycle();
+    }
+
     public double uOf(Carrier carrier) {
         return frac(carrier.u(glideProgress(odometer - glideStart, glideLength)));
     }
@@ -188,7 +191,7 @@ public class RopeCircuit {
     @Nullable
     public Component checkPlacement(double u, double radius) {
         for (Carrier other : carriers.values()) {
-            if (gap(u, uOf(other)) * path.cycle() * spacingFactor() < radius + other.halfLength() + MARGIN)
+            if (gap(u, uOf(other)) * path.cycle() * spacingFactor() < radius + other.halfLength() + RopewaysConfig.carrierSpacing())
                 return Ropeways.CONSTANTS.translatable("assembly.too_close");
         }
         double largest = radius;
@@ -206,7 +209,7 @@ public class RopeCircuit {
     }
 
     private static boolean fitsEvenly(RopePath path, int count, double largestHalf) {
-        return count < 2 || path.cycle() * spacingFactor(path) / count >= 2 * largestHalf + MARGIN;
+        return count < 2 || path.cycle() * spacingFactor(path) / count >= 2 * largestHalf + RopewaysConfig.carrierSpacing();
     }
 
     private boolean fitsNow(RopePath newPath) {
@@ -215,7 +218,7 @@ public class RopeCircuit {
         for (int i = 0; i < list.size(); i++)
             for (int j = i + 1; j < list.size(); j++) {
                 Carrier a = list.get(i), b = list.get(j);
-                if (gap(uOf(a), uOf(b)) * newPath.cycle() * factor < a.halfLength() + b.halfLength() + MARGIN)
+                if (gap(uOf(a), uOf(b)) * newPath.cycle() * factor < a.halfLength() + b.halfLength() + RopewaysConfig.carrierSpacing())
                     return false;
             }
         return true;
@@ -225,8 +228,21 @@ public class RopeCircuit {
         carriers.put(carrier, new Carrier(u, 0, halfLength));
     }
 
+    public void markSubLevel(UUID carrier) {
+        subLevelCarriers.add(carrier);
+    }
+
     public void removeCarrier(UUID carrier) {
         carriers.remove(carrier);
+        subLevelCarriers.remove(carrier);
+    }
+
+    public boolean removeSubLevelCarriers() {
+        if (subLevelCarriers.isEmpty()) return false;
+        carriers.keySet().removeAll(subLevelCarriers);
+        subLevelCarriers.clear();
+        syncNeeded = true;
+        return true;
     }
 
     public Map<UUID, Double> spreadEvenly() {
@@ -267,7 +283,7 @@ public class RopeCircuit {
             largest = Math.max(largest, Math.abs(d[i]));
             shifts.put(current.get(k).getKey(), d[i]);
         }
-        startGlide(shifts, largest / MAX_SLIP);
+        startGlide(shifts, largest / RopewaysConfig.maxSlip());
         return shifts;
     }
 
@@ -340,6 +356,7 @@ public class RopeCircuit {
             ct.putDouble("U", c.from());
             ct.putDouble("Shift", c.shift());
             ct.putDouble("Half", c.halfLength());
+            if (subLevelCarriers.contains(uuid)) ct.putBoolean("SubLevel", true);
             carrierList.add(ct);
         });
         tag.put("Carriers", carrierList);
@@ -362,6 +379,7 @@ public class RopeCircuit {
         for (Tag t : tag.getList("Carriers", Tag.TAG_COMPOUND)) {
             CompoundTag ct = (CompoundTag) t;
             circuit.carriers.put(ct.getUUID("Id"), new Carrier(ct.getDouble("U"), ct.getDouble("Shift"), ct.getDouble("Half")));
+            if (ct.getBoolean("SubLevel")) circuit.subLevelCarriers.add(ct.getUUID("Id"));
         }
         return circuit;
     }

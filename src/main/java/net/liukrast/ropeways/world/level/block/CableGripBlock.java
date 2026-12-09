@@ -5,7 +5,9 @@ import com.simibubi.create.foundation.block.IBE;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
+import net.liukrast.ropeways.world.level.ropeway.SubLevelCarriers;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -79,6 +81,8 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, 
     @Override
     protected @NotNull InteractionResult useWithoutItem(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull Player player, @NotNull BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
+        SubLevelCarriers.Backend subLevels = SubLevelCarriers.backend();
+        if (subLevels != null && level instanceof ServerLevel server && subLevels.detach(server, pos)) return InteractionResult.SUCCESS;
         withBlockEntityDo(level, pos, be -> be.queueAssembly(player));
         return InteractionResult.SUCCESS;
     }

@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -9,12 +10,9 @@ import java.util.Collections;
 import java.util.List;
 
 public final class SheaveCurve {
-    public static final double MAX_LENGTH = 64;
     public static final double MIN_LENGTH = 2;
     public static final double MAX_SPACING = 2;
     public static final double MIN_SPACING = 1;
-    public static final double MAX_DEFLECTION = Math.toRadians(45);
-    public static final double MAX_GRADE = 1;
     private static final double HANDLE = 0.4;
     private static final double VALLEY_EPSILON = 1e-4;
     private static final int SAMPLES = 128;
@@ -24,7 +22,7 @@ public final class SheaveCurve {
         public List<RopeNode> nodes(RopeNode controller, boolean reversed) {
             List<RopeNode> nodes = new ArrayList<>(centers.size());
             for (int i = 0; i < centers.size(); i++)
-                nodes.add(new RopeNode(controller.pos(), centers.get(i), axes.get(i), controller.radius(), 1, false, 0, 0));
+                nodes.add(new RopeNode(controller.pos(), centers.get(i), axes.get(i), controller.radius(), 1, false, 0, 0, true));
             if (reversed) Collections.reverse(nodes);
             return nodes;
         }
@@ -77,7 +75,7 @@ public final class SheaveCurve {
         Vec3 flat = new Vec3(delta.x, 0, delta.z);
         double chord = flat.length();
         if (chord < MIN_LENGTH) return new Result(null, Problem.TOO_SHORT);
-        if (Math.abs(delta.y) > chord * MAX_GRADE) return new Result(null, Problem.TOO_STEEP);
+        if (Math.abs(delta.y) > chord * RopewaysConfig.maxCurveGrade()) return new Result(null, Problem.TOO_STEEP);
 
         Vec3 tA = ropeDirection(axisA);
         Vec3 tB = ropeDirection(axisB);
@@ -108,7 +106,7 @@ public final class SheaveCurve {
         }
         double flatLength = lengths[SAMPLES];
         double length = Math.hypot(flatLength, delta.y);
-        if (length > MAX_LENGTH) return new Result(null, Problem.TOO_LONG);
+        if (length > RopewaysConfig.maxCurveLength()) return new Result(null, Problem.TOO_LONG);
 
         double chordSlope = delta.y / flatLength;
         double slopeA = endSlope(before, a, b, true, chordSlope);
@@ -117,7 +115,7 @@ public final class SheaveCurve {
         double cableA = a.y + cableSide(before, a, b) * radiusA;
         double cableB = b.y + cableSide(after, b, a) * radiusB;
 
-        int segments = Math.max(1, Math.max(Mth.ceil(length / MAX_SPACING), Mth.ceil(maxCurvature * flatLength / MAX_DEFLECTION)));
+        int segments = Math.max(1, Math.max(Mth.ceil(length / MAX_SPACING), Mth.ceil(maxCurvature * flatLength / RopewaysConfig.maxCurveDeflection())));
         if (length / segments < MIN_SPACING - 1e-6) return new Result(null, Problem.TOO_SHARP);
 
         List<Vec3> centers = new ArrayList<>(segments - 1);
@@ -152,7 +150,7 @@ public final class SheaveCurve {
         } else {
             slope = (start ? end.y - n.y : n.y - end.y) / near;
         }
-        return Mth.clamp(slope, -MAX_GRADE, MAX_GRADE);
+        return Mth.clamp(slope, -RopewaysConfig.maxCurveGrade(), RopewaysConfig.maxCurveGrade());
     }
 
     private static double height(double u, double y0, double y1, double m0, double m1) {

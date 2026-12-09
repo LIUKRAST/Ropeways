@@ -4,6 +4,7 @@ import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
+import net.liukrast.ropeways.world.level.block.entity.SheaveBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllSoundEvents;
@@ -88,7 +89,7 @@ public final class SheaveCurveHandler {
     }
 
     public static Attempt attempt(BlockGetter level, BlockPos from, BlockPos to, BlockState toState) {
-        Vec3 a = Vec3.atCenterOf(from), b = Vec3.atCenterOf(to);
+        Vec3 a = SheaveBlockEntity.centerAt(level, from), b = SheaveBlockEntity.centerAt(level, to);
         List<Vec3> straight = List.of(a, b);
         boolean placing = RopeLinkBehaviour.get(level, to) == null;
         String problem = checkSource(level, from);
@@ -96,8 +97,9 @@ public final class SheaveCurveHandler {
         if (problem != null) return new Attempt(null, problem, straight, placing);
 
         BlockState fromState = level.getBlockState(from);
-        SheaveCurve.Result result = SheaveCurve.compute(a, fromState.getValue(SheaveBlock.FACING).vector(), fromState.getValue(SheaveBlock.SIZE).ropeRadius(),
-                b, toState.getValue(SheaveBlock.FACING).vector(), toState.getValue(SheaveBlock.SIZE).ropeRadius(),
+        Vec3 axisB = level.getBlockEntity(to) instanceof SheaveBlockEntity target ? target.axis() : toState.getValue(SheaveBlock.FACING).vector();
+        SheaveCurve.Result result = SheaveCurve.compute(a, SheaveBlockEntity.axisAt(level, from), fromState.getValue(SheaveBlock.SIZE).ropeRadius(),
+                b, axisB, toState.getValue(SheaveBlock.SIZE).ropeRadius(),
                 neighbour(level, from, to), neighbour(level, to, from));
         if (result.shape() == null) return new Attempt(null, result.problem() == null ? "sheave_curve.too_sharp" : result.problem().key, straight, placing);
         List<Vec3> path = new ArrayList<>();

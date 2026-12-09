@@ -1,5 +1,7 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import net.liukrast.ropeways.RopewaysClientConfig;
+import net.liukrast.ropeways.RopewaysConfig;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.fluid.SmartFluidTankBehaviour;
@@ -32,14 +34,10 @@ import java.util.List;
 
 public class SnowCannonBlockEntity extends KineticBlockEntity {
     public static final double GRAVITY = 0.05;
-    public static final double MAX_RANGE = 48;
     public static final float MAX_SPEED = 256;
-    public static final int WATER_PER_SHOT = 10;
-    public static final int TANK_CAPACITY = 1000;
     private static final double SPREAD = 0.18;
     private static final double SPEED_SPREAD = 0.06;
     private static final int MAX_FLIGHT_TICKS = 200;
-    private static final int PARTICLES_PER_TICK = 3;
     private static final double MUZZLE_DISTANCE = .6;
     private static final int SOUND_INTERVAL = 4;
 
@@ -59,7 +57,7 @@ public class SnowCannonBlockEntity extends KineticBlockEntity {
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
         super.addBehaviours(behaviours);
-        tank = SmartFluidTankBehaviour.single(this, TANK_CAPACITY).forbidExtraction();
+        tank = SmartFluidTankBehaviour.single(this, RopewaysConfig.snowCannonTank()).forbidExtraction();
         tank.getPrimaryHandler().setValidator(stack -> stack.getFluid().is(FluidTags.WATER));
         behaviours.add(tank);
     }
@@ -90,7 +88,7 @@ public class SnowCannonBlockEntity extends KineticBlockEntity {
     }
 
     public static double launchSpeed(float rpm) {
-        return Math.sqrt(GRAVITY * MAX_RANGE * Math.min(Math.abs(rpm), MAX_SPEED) / MAX_SPEED);
+        return Math.sqrt(GRAVITY * RopewaysConfig.snowCannonRange() * Math.min(Math.abs(rpm), MAX_SPEED) / MAX_SPEED);
     }
 
     public double launchSpeed() {
@@ -107,7 +105,7 @@ public class SnowCannonBlockEntity extends KineticBlockEntity {
     }
 
     public boolean hasWater() {
-        return tank.getPrimaryHandler().getFluidAmount() >= WATER_PER_SHOT;
+        return tank.getPrimaryHandler().getFluidAmount() >= Math.max(1, RopewaysConfig.snowCannonWaterPerShot());
     }
 
     public int shotInterval() {
@@ -132,7 +130,7 @@ public class SnowCannonBlockEntity extends KineticBlockEntity {
         if (velocity == null) return;
         Flight flight = trace(level, muzzle(), scatter(velocity, level.random));
         if (flight != null && flight.ticks() <= 1) return;
-        tank.getPrimaryHandler().drain(WATER_PER_SHOT, IFluidHandler.FluidAction.EXECUTE);
+        tank.getPrimaryHandler().drain(RopewaysConfig.snowCannonWaterPerShot(), IFluidHandler.FluidAction.EXECUTE);
         if (flight != null) inFlight.add(new Shot(flight.hit(), flight.ticks()));
         cooldown = shotInterval();
     }
@@ -155,7 +153,7 @@ public class SnowCannonBlockEntity extends KineticBlockEntity {
         if (level.getGameTime() % Math.max(shotInterval(), SOUND_INTERVAL) == 0)
             level.playLocalSound(muzzle.x, muzzle.y, muzzle.z, RopewaysSoundEvents.SNOW_CANNON_SHOOT.get(), SoundSource.BLOCKS,
                     .5f, .8f + random.nextFloat() * .4f, false);
-        for (int i = 0; i < PARTICLES_PER_TICK; i++) {
+        for (int i = 0; i < RopewaysClientConfig.snowParticles(); i++) {
             Vec3 velocity = scatter(clientAim, random);
             level.addParticle(RopewaysParticleTypes.SNOW_SHOT.get(), muzzle.x, muzzle.y, muzzle.z, velocity.x, velocity.y, velocity.z);
         }

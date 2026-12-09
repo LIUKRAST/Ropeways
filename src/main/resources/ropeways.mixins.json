@@ -10,8 +10,13 @@
     "SlidingDoorMovementBehaviourMixin",
     "SnowyDirtBlockMixin",
     "StructureTemplateMixin",
+    "compat.sable.BullwheelBlockMixin",
+    "compat.sable.BullwheelStructuralBlockMixin",
+    "compat.sable.CableGripBlockMixin",
+    "compat.sable.SheaveBlockMixin",
     "compat.sable.SnowCannonBlockEntityMixin",
-    "compat.sable.SnowGroomerBlockEntityMixin"
+    "compat.sable.SnowGroomerBlockEntityMixin",
+    "compat.sable.SnowGroomerBlockMixin"
   ],
   "client": [
     "BlueprintOverlayRendererAccessor",

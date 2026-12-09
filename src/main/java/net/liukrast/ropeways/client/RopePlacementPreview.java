@@ -3,6 +3,7 @@ package net.liukrast.ropeways.client;
 import com.simibubi.create.content.equipment.blueprint.BlueprintOverlayRenderer;
 import net.createmod.catnip.outliner.Outliner;
 import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.RopewaysConfig;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.registry.RopewaysItems;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
@@ -52,7 +53,7 @@ public final class RopePlacementPreview {
         if (wheel == null) {
             Vec3 start = Vec3.atCenterOf(from);
             Vec3 end = hit == null || hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
-            boolean tooLong = end != null && start.distanceTo(end) > RopeConnectionHandler.MAX_SPAN;
+            boolean tooLong = end != null && start.distanceTo(end) > RopewaysConfig.maxCableSpan();
             if (end != null) line(start, end, tooLong ? INVALID : VALID);
             if (tooLong) status(player, Ropeways.CONSTANTS.translatable("cable.too_far").withStyle(ChatFormatting.RED));
             else secondPoint(player);

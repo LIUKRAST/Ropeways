@@ -144,7 +144,12 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
 
     @Override
     public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!placeStructure(level, pos, state, false)) level.destroyBlock(pos, true);
+    }
+
+    public static boolean placeStructure(Level level, BlockPos pos, BlockState state, boolean skipBlocked) {
         Axis axis = state.getValue(AXIS);
+        boolean complete = true;
         for (Direction side : Iterate.directions) {
             if (side.getAxis() == axis) continue;
             for (boolean secondary : Iterate.falseAndTrue) {
@@ -156,12 +161,14 @@ public class BullwheelBlock extends RotatedPillarKineticBlock implements IBE<Bul
                         .setValue(BullwheelStructuralBlock.AXIS, axis);
                 if (occupied == required) continue;
                 if (!occupied.canBeReplaced()) {
-                    level.destroyBlock(pos, true);
-                    return;
+                    if (!skipBlocked) return false;
+                    complete = false;
+                    continue;
                 }
                 level.setBlockAndUpdate(structurePos, required);
             }
         }
+        return complete;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
@@ -31,7 +32,7 @@ public final class ContraptionLinkPulses {
         private final BlockPos localPos;
         private final BlockPos location;
         private final Couple<Frequency> key;
-        private int ticks = CableCarControlsBlock.PULSE_TICKS;
+        private int ticks = RopewaysConfig.controlsPulse();
 
         private Pulse(AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, Couple<Frequency> key) {
             this.entity = entity;
@@ -74,7 +75,7 @@ public final class ContraptionLinkPulses {
         List<Pulse> pulses = PULSES.computeIfAbsent(level, l -> new ArrayList<>());
         for (Pulse pulse : pulses) {
             if (pulse.entity == entity && pulse.localPos.equals(localPos) && pulse.key.equals(key)) {
-                pulse.ticks = CableCarControlsBlock.PULSE_TICKS;
+                pulse.ticks = RopewaysConfig.controlsPulse();
                 return;
             }
         }

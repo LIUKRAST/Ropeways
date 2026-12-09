@@ -1,6 +1,5 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
-import net.liukrast.ropeways.Ropeways;
 import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.contraptions.AssemblyException;
 import com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions;
@@ -10,7 +9,8 @@ import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour
 import net.liukrast.ropeways.world.entity.RopewayContraption;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
-import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
+import net.liukrast.ropeways.world.level.ropeway.CarrierPlan;
+import net.liukrast.ropeways.world.level.ropeway.SubLevelCarriers;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.minecraft.core.BlockPos;
@@ -27,9 +27,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
 public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAssemblyExceptions, IHaveGoggleInformation {
-    public static final double REACH = 1.25;
-    public static final double MAX_DOUBLE_ROPE_MISMATCH = 0.02;
-
     private boolean assembleNextTick;
     @Nullable private Player assembler;
     protected AssemblyException lastException;
@@ -70,69 +67,56 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
 
     private void tryAssemble() throws AssemblyException {
         if (!(level instanceof ServerLevel server)) return;
-        RopewaySavedData data = RopewaySavedData.get(server);
+        SubLevelCarriers.Backend subLevels = SubLevelCarriers.active();
+        if (subLevels != null && subLevels.isInSubLevel(server, worldPosition)) {
+            subLevels.attach(server, worldPosition);
+            return;
+        }
+        Assembly assembly = prepare(server, worldPosition);
+        if (assembly == null) return;
 
+        if (subLevels != null) {
+            List<BlockPos> blocks = new ArrayList<>();
+            for (BlockPos local : assembly.contraption().getBlocks().keySet()) blocks.add(local.offset(worldPosition));
+            assembly.plan().commit(RopewaySavedData.get(server), subLevels.assemble(server, worldPosition, blocks, assembly.plan()), true);
+        } else {
+            spawn(server, worldPosition, assembly);
+        }
+        AllSoundEvents.CONTRAPTION_ASSEMBLE.playOnServer(level, worldPosition);
+    }
+
+    public record Assembly(RopewayContraption contraption, CarrierPlan plan) {}
+
+    @Nullable
+    public static Assembly prepare(ServerLevel level, BlockPos pos) throws AssemblyException {
         RopewayContraption contraption = new RopewayContraption();
-        if (!contraption.assemble(level, worldPosition)) return;
-        if (contraption.getBlocks().isEmpty()) return;
+        if (!contraption.assemble(level, pos)) return null;
+        if (contraption.getBlocks().isEmpty()) return null;
 
         List<BlockPos> grips = new ArrayList<>();
         for (StructureBlockInfo info : contraption.getBlocks().values())
-            if(info.state().getBlock() instanceof CableGripBlock) grips.add(info.pos());
+            if (info.state().getBlock() instanceof CableGripBlock) grips.add(info.pos());
         grips.sort(Comparator.comparing(p -> !p.equals(BlockPos.ZERO)));
-        if (grips.size() > 2) throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.too_many_grips"));
-
-        List<RopewayContraptionEntity.Attachment> attachments = new ArrayList<>();
-        Set<UUID> used = new HashSet<>();
-        Vec3 heading = null;
+        List<Vec3> worldClamps = new ArrayList<>();
+        List<Vec3> localClamps = new ArrayList<>();
         for (BlockPos local : grips) {
-            BlockPos world = local.offset(worldPosition);
-            RopewaySavedData.RopeHit hit = data.findRope(clampPoint(world), REACH, used);
-            if (hit == null) throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.no_rope"));
-            used.add(hit.circuit().id());
-            Vec3 clamp = Vec3.atLowerCornerOf(local).add(CLAMP_OFFSET);
-            attachments.add(new RopewayContraptionEntity.Attachment(hit.circuit().id(), hit.circuit().uAt(hit.s()), clamp));
-            if (heading == null) heading = hit.circuit().path().heading(hit.s());
+            worldClamps.add(clampPoint(local.offset(pos)));
+            localClamps.add(clampPoint(local));
         }
+        return new Assembly(contraption, CarrierPlan.of(RopewaySavedData.get(level), worldClamps, localClamps, contraption.horizontalRadius()));
+    }
 
-        RopeCircuit primary = data.circuit(attachments.getFirst().circuit());
-        RopeCircuit secondary = attachments.size() > 1 ? data.circuit(attachments.get(1).circuit()) : null;
-        if (primary == null) return;
-        if (secondary != null) {
-            double a = primary.path().cycle(), b = secondary.path().cycle();
-            if (Math.abs(a - b) / Math.max(a, b) > MAX_DOUBLE_ROPE_MISMATCH)
-                throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.ropes_not_parallel"));
-            if (secondary.linkedTo() != null && !secondary.linkedTo().equals(primary.id())
-                    || primary.linkedTo() != null)
-                throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.ropes_not_parallel"));
-            for (UUID other : secondary.carriers().keySet())
-                if (primary.carrier(other) == null)
-                    throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.ropes_not_parallel"));
-        } else if (primary.linkedTo() != null) {
-            throw new AssemblyException(Ropeways.CONSTANTS.translatable("assembly.second_rope"));
-        }
-
-        double radius = contraption.horizontalRadius();
-        for (int i = 0; i < attachments.size(); i++) {
-            RopeCircuit circuit = i == 0 ? primary : secondary;
-            Component error = circuit.checkPlacement(attachments.get(i).u(), radius);
-            if (error != null) throw new AssemblyException(error);
-        }
-
+    public static RopewayContraptionEntity spawn(ServerLevel level, BlockPos pos, Assembly assembly) {
+        RopewayContraption contraption = assembly.contraption();
+        CarrierPlan plan = assembly.plan();
         contraption.startMoving(level);
         contraption.removeBlocksFromWorld(level, BlockPos.ZERO);
-        RopewayContraptionEntity entity = RopewayContraptionEntity.create(level, contraption, attachments,
-                heading == null ? 0 : RopewayContraptionEntity.headingDegrees(heading), primary.nodes(), secondary == null ? null : secondary.nodes());
-        entity.setPos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ());
-        for (int i = 0; i < attachments.size(); i++) {
-            RopeCircuit circuit = i == 0 ? primary : secondary;
-            circuit.addCarrier(entity.getUUID(), attachments.get(i).u(), radius);
-        }
-        if (secondary != null) secondary.setLinkedTo(primary.id());
-        data.spreadEvenly(primary);
-
-        AllSoundEvents.CONTRAPTION_ASSEMBLE.playOnServer(level, worldPosition);
+        RopewayContraptionEntity entity = RopewayContraptionEntity.create(level, contraption, plan.attachments(), plan.heading(),
+                plan.primary().nodes(), plan.secondary() == null ? null : plan.secondary().nodes());
+        entity.setPos(pos.getX(), pos.getY(), pos.getZ());
+        plan.commit(RopewaySavedData.get(level), entity.getUUID(), false);
         level.addFreshEntity(entity);
+        return entity;
     }
 
     @Override

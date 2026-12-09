@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
 import net.minecraft.core.BlockPos;
@@ -85,7 +86,7 @@ public final class RopeChains {
         seen.add(link.getPos());
         RopeLinkBehaviour current = link;
         RopeNode currentNode = self;
-        while (nodes.size() < RopewaySavedData.MAX_NODES) {
+        while (nodes.size() < RopewaysConfig.maxWheels()) {
             RopeLinkBehaviour prev = link(level, current.getPrev());
             if (prev == null) break;
             boolean fresh = seen.add(prev.getPos());
@@ -101,7 +102,7 @@ public final class RopeChains {
         int index = nodes.size() - 1;
         current = link;
         currentNode = self;
-        while (nodes.size() < RopewaySavedData.MAX_NODES * 2) {
+        while (nodes.size() < RopewaysConfig.maxWheels() * 2) {
             RopeLinkBehaviour next = link(level, current.getNext());
             if (next == null) break;
             boolean fresh = seen.add(next.getPos());
@@ -157,7 +158,7 @@ public final class RopeChains {
         List<RopeLinkBehaviour> chain = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
         RopeLinkBehaviour current = first;
-        while (current != null && seen.add(current.getPos()) && seen.size() <= RopewaySavedData.MAX_NODES) {
+        while (current != null && seen.add(current.getPos()) && seen.size() <= RopewaysConfig.maxWheels()) {
             chain.add(current);
             current = link(level, current.getNext());
         }
@@ -179,7 +180,7 @@ public final class RopeChains {
         Set<BlockPos> seen = new HashSet<>();
         RopeLinkBehaviour current = link;
         while (current.getPrev() != null) {
-            if (!seen.add(current.getPos()) || seen.size() > RopewaySavedData.MAX_NODES) return null;
+            if (!seen.add(current.getPos()) || seen.size() > RopewaysConfig.maxWheels()) return null;
             current = link(level, current.getPrev());
             if (current == null) return null;
         }

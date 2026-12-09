@@ -71,7 +71,7 @@ public final class RopeGeometry {
     }
 
     public static boolean virtual(RopeNode node) {
-        return node.center().distanceToSqr(Vec3.atCenterOf(node.pos())) > 1e-8;
+        return node.virtual();
     }
 
     public static int[] windings(List<RopeNode> nodes, boolean closed) {

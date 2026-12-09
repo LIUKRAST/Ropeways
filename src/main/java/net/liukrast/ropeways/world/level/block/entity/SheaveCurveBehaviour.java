@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import net.createmod.catnip.data.WorldAttached;
@@ -32,7 +33,6 @@ import java.util.function.Consumer;
 
 public class SheaveCurveBehaviour extends BlockEntityBehaviour implements StructurePositions {
     public static final BehaviourType<SheaveCurveBehaviour> TYPE = new BehaviourType<>("sheave_curve");
-    public static final int MAX_CURVES = 2;
     public static final WorldAttached<Set<BlockPos>> CLIENT_CONTROLLERS = new WorldAttached<>(level -> new HashSet<>());
 
     private final Map<BlockPos, SheaveCurve.Shape> owned = new LinkedHashMap<>();
@@ -59,7 +59,7 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
     }
 
     public boolean hasRoom() {
-        return owned.size() + incoming.size() < MAX_CURVES;
+        return owned.size() + incoming.size() < RopewaysConfig.curvesPerSheave();
     }
 
     public boolean connectedTo(BlockPos pos) {
@@ -138,8 +138,8 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
         SheaveCurve.Shape old = owned.get(partner);
         BlockState from = level.getBlockState(getPos()), to = level.getBlockState(partner);
         if (old == null || !(from.getBlock() instanceof SheaveBlock) || !(to.getBlock() instanceof SheaveBlock)) return;
-        SheaveCurve.Result result = SheaveCurve.compute(Vec3.atCenterOf(getPos()), from.getValue(SheaveBlock.FACING).vector(), from.getValue(SheaveBlock.SIZE).ropeRadius(),
-                Vec3.atCenterOf(partner), to.getValue(SheaveBlock.FACING).vector(), to.getValue(SheaveBlock.SIZE).ropeRadius(),
+        SheaveCurve.Result result = SheaveCurve.compute(SheaveBlockEntity.centerAt(level, getPos()), SheaveBlockEntity.axisAt(level, getPos()), from.getValue(SheaveBlock.SIZE).ropeRadius(),
+                SheaveBlockEntity.centerAt(level, partner), SheaveBlockEntity.axisAt(level, partner), to.getValue(SheaveBlock.SIZE).ropeRadius(),
                 SheaveCurveHandler.neighbour(level, getPos(), partner), SheaveCurveHandler.neighbour(level, partner, getPos()));
         if (result.shape() == null || result.shape().centers().size() != old.centers().size() || result.shape().equals(old)) return;
         owned.put(partner, result.shape());

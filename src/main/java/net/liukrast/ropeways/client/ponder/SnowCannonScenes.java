@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.client.ponder;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.kinetics.base.RotatedPillarKineticBlock;
 import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
@@ -148,6 +149,6 @@ public final class SnowCannonScenes {
     }
 
     private static void fill(SnowCannonBlockEntity be) {
-        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, SnowCannonBlockEntity.TANK_CAPACITY), IFluidHandler.FluidAction.EXECUTE);
+        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, RopewaysConfig.snowCannonTank()), IFluidHandler.FluidAction.EXECUTE);
     }
 }

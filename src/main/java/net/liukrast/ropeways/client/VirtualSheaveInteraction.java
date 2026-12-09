@@ -7,6 +7,7 @@ import com.simibubi.create.AllItems;
 import net.liukrast.ropeways.mixin.MultiPlayerGameModeAccessor;
 import net.liukrast.ropeways.network.protocol.VirtualSheaveActionPayload;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
+import net.liukrast.ropeways.world.level.block.entity.SheaveBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
 import net.liukrast.ropeways.world.level.block.state.properties.SheaveFacing;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurve;
@@ -213,13 +214,22 @@ public final class VirtualSheaveInteraction {
         if (mc.level == null) return;
         BlockPos pos = event.getTarget().getBlockPos();
         BlockState state = mc.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof SheaveBlock) || !state.getValue(SheaveBlock.FACING).isDiagonal()) return;
+        if (!(state.getBlock() instanceof SheaveBlock)) return;
+        SheaveFacing facing = state.getValue(SheaveBlock.FACING);
+        boolean free = state.getValue(SheaveBlock.FREE) && mc.level.getBlockEntity(pos) instanceof SheaveBlockEntity;
+        if (facing.isVertical() || (!facing.isDiagonal() && !free)) return;
         if (!mc.level.getWorldBorder().isWithinBounds(pos)) return;
         Vec3 camera = event.getCamera().getPosition();
+        Vec3 offset = Vec3.ZERO;
+        float yaw = facing.yRot();
+        if (free && mc.level.getBlockEntity(pos) instanceof SheaveBlockEntity be) {
+            offset = be.getOffset();
+            yaw = be.yawDegrees();
+        }
         PoseStack ms = event.getPoseStack();
         ms.pushPose();
-        ms.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
-        ms.rotateAround(Axis.YP.rotationDegrees(180 - state.getValue(SheaveBlock.FACING).yRot()), 0.5f, 0.5f, 0.5f);
+        ms.translate(pos.getX() + offset.x - camera.x, pos.getY() + offset.y - camera.y, pos.getZ() + offset.z - camera.z);
+        ms.rotateAround(Axis.YP.rotationDegrees(180 - yaw), 0.5f, 0.5f, 0.5f);
         drawShape(ms, event.getMultiBufferSource().getBuffer(RenderType.lines()), SheaveBlock.shape(state.getValue(SheaveBlock.SIZE), SheaveFacing.NORTH));
         ms.popPose();
         event.setCanceled(true);

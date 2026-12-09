@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.gametest;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.registries.Registries;
 import net.liukrast.ropeways.world.level.block.SnowDeposit;
@@ -70,6 +71,8 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.core.Vec3i;
+import net.liukrast.ropeways.world.level.block.entity.SheaveBlockEntity;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -851,7 +854,7 @@ public class RopewaysGameTests {
                     if (!helper.getBlockState(receiver).getValue(RedstoneLinkBlock.POWERED))
                         throw new GameTestAssertException("receiver not powered by the button");
                 })
-                .thenExecuteAfter(CableCarControlsBlock.PULSE_TICKS + 5, () -> {
+                .thenExecuteAfter(RopewaysConfig.controlsPulse() + 5, () -> {
                     if (helper.getBlockState(button).getValue(CableCarControlsBlock.POWERED))
                         throw new GameTestAssertException("button stayed pressed");
                     if (helper.getBlockState(receiver).getValue(RedstoneLinkBlock.POWERED))
@@ -1049,7 +1052,7 @@ public class RopewaysGameTests {
         helper.setBlock(cannon, RopewaysBlocks.SNOW_CANNON_TURRET.get().defaultBlockState());
         if (!(helper.getBlockEntity(cannon) instanceof SnowCannonTurretBlockEntity be)) throw new GameTestAssertException("snow cannon turret has no block entity");
         be.setTarget(helper.absolutePos(target));
-        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, SnowCannonBlockEntity.TANK_CAPACITY), IFluidHandler.FluidAction.EXECUTE);
+        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, RopewaysConfig.snowCannonTank()), IFluidHandler.FluidAction.EXECUTE);
         ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(256);
 
         helper.succeedWhen(() -> {
@@ -1057,7 +1060,7 @@ public class RopewaysGameTests {
                 throw new GameTestAssertException("not enough snow around the target");
             if (snowLayers(helper, 1, target.getX() - 5, 4, 20) > 0)
                 throw new GameTestAssertException("snow landed far from the target");
-            if (be.getFluidHandler().getFluidInTank(0).getAmount() >= SnowCannonBlockEntity.TANK_CAPACITY)
+            if (be.getFluidHandler().getFluidInTank(0).getAmount() >= RopewaysConfig.snowCannonTank())
                 throw new GameTestAssertException("no water was used");
         });
     }
@@ -1070,7 +1073,7 @@ public class RopewaysGameTests {
         helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.EAST));
         helper.setBlock(cannon, RopewaysBlocks.SNOW_CANNON.get().defaultBlockState().setValue(SnowCannonBlock.FACING, Direction.EAST));
         if (!(helper.getBlockEntity(cannon) instanceof SnowCannonBlockEntity be)) throw new GameTestAssertException("snow cannon has no block entity");
-        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, SnowCannonBlockEntity.TANK_CAPACITY), IFluidHandler.FluidAction.EXECUTE);
+        be.getFluidHandler().fill(new FluidStack(Fluids.WATER, RopewaysConfig.snowCannonTank()), IFluidHandler.FluidAction.EXECUTE);
         ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(32);
 
         helper.succeedWhen(() -> {
@@ -1121,5 +1124,117 @@ public class RopewaysGameTests {
             previous = height;
         }
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void placedStructureFormsCircuit(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 4, 4), b = new BlockPos(12, 4, 4), corner = new BlockPos(2, 3, 2);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        BlockPos[] placed = new BlockPos[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var level = helper.getLevel();
+                    RopeLinkBehaviour la = RopeLinkBehaviour.get(level, helper.absolutePos(a));
+                    RopeLinkBehaviour lb = RopeLinkBehaviour.get(level, helper.absolutePos(b));
+                    if (la == null || lb == null) throw new GameTestAssertException("bullwheel without rope link");
+                    la.linkTo(lb, 0);
+                    lb.linkTo(la, 0);
+                    StructureTemplate template = new StructureTemplate();
+                    template.fillFromWorld(level, helper.absolutePos(corner), new Vec3i(13, 3, 5), false, null);
+                    BlockPos dest = helper.absolutePos(new BlockPos(2, 8, 12));
+                    template.placeInWorld(level, dest, dest, new StructurePlaceSettings(), level.random, Block.UPDATE_CLIENTS);
+                    placed[0] = dest.offset(a.subtract(corner));
+                })
+                .thenExecuteAfter(1, () -> {
+                    if (RopewaySavedData.get(helper.getLevel()).circuitAt(helper.absolutePos(a)) != null)
+                        throw new GameTestAssertException("links made without a player formed a circuit");
+                })
+                .thenExecuteAfter(3, () -> {
+                    RopeCircuit circuit = RopewaySavedData.get(helper.getLevel()).circuitAt(placed[0]);
+                    if (circuit == null) throw new GameTestAssertException("placed cable loop did not form a circuit");
+                    if (circuit.nodes().size() != 2) throw new GameTestAssertException("placed circuit has " + circuit.nodes().size() + " nodes");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void freeSheaveUsesYawAndOffset(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(6, 4, 6);
+        sheave(helper, pos, SheaveFacing.EAST);
+        SheaveBlockEntity be = (SheaveBlockEntity) helper.getBlockEntity(pos);
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag tag = be.saveWithoutMetadata(registries);
+        tag.putFloat("Yaw", 198);
+        CompoundTag offset = new CompoundTag();
+        offset.putDouble("X", 0.25);
+        offset.putDouble("Y", -0.125);
+        offset.putDouble("Z", 0.375);
+        tag.put("Offset", offset);
+        be.loadWithComponents(tag, registries);
+        Vec3 axis = SheaveBlockEntity.axisOf(198);
+        Vec3 shift = new Vec3(0.25, -0.125, 0.375);
+        BlockPos[] placed = new BlockPos[1];
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    var level = helper.getLevel();
+                    BlockState state = helper.getBlockState(pos);
+                    if (!state.getValue(SheaveBlock.FREE)) throw new GameTestAssertException("sheave with yaw is not free");
+                    if (state.getValue(SheaveBlock.FACING) != SheaveFacing.NORTH)
+                        throw new GameTestAssertException("facing not snapped to the yaw: " + state.getValue(SheaveBlock.FACING));
+                    RopeNode node = RopeLinkBehaviour.get(level, helper.absolutePos(pos)).toNode();
+                    if (node.axis().distanceTo(axis) > 1e-6) throw new GameTestAssertException("axis " + node.axis() + ", expected " + axis);
+                    if (node.center().distanceTo(Vec3.atCenterOf(helper.absolutePos(pos)).add(shift)) > 1e-6)
+                        throw new GameTestAssertException("center " + node.center() + " ignores the offset");
+                    if (node.virtual()) throw new GameTestAssertException("offset sheave counted as virtual");
+                    StructureTemplate template = new StructureTemplate();
+                    template.fillFromWorld(level, helper.absolutePos(pos), new Vec3i(1, 1, 1), false, null);
+                    placed[0] = helper.absolutePos(new BlockPos(14, 4, 14));
+                    template.placeInWorld(level, placed[0], placed[0], new StructurePlaceSettings().setRotation(Rotation.CLOCKWISE_90), level.random, Block.UPDATE_CLIENTS);
+                })
+                .thenExecuteAfter(2, () -> {
+                    RopeLinkBehaviour link = RopeLinkBehaviour.get(helper.getLevel(), placed[0]);
+                    if (link == null) throw new GameTestAssertException("rotated sheave missing");
+                    RopeNode node = link.toNode();
+                    Vec3 turnedAxis = new Vec3(-axis.z, axis.y, axis.x);
+                    Vec3 turnedShift = new Vec3(-shift.z, shift.y, shift.x);
+                    if (node.axis().distanceTo(turnedAxis) > 1e-4) throw new GameTestAssertException("rotated axis " + node.axis() + ", expected " + turnedAxis);
+                    if (node.center().distanceTo(Vec3.atCenterOf(placed[0]).add(turnedShift)) > 1e-6)
+                        throw new GameTestAssertException("rotated center " + node.center() + ", expected offset " + turnedShift);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void populateCopiesTheModelCarrier(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 4, 4), b = new BlockPos(4, 4, 20), grip = new BlockPos(6, 3, 10);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        carrier(helper, grip);
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    circuit[0] = link(helper, a, b);
+                    var level = helper.getLevel();
+                    BlockPos wheel = helper.absolutePos(a), model = helper.absolutePos(grip);
+                    var source = level.getServer().createCommandSourceStack().withLevel(level).withPermission(4).withSuppressedOutput();
+                    level.getServer().getCommands().performPrefixedCommand(source, "ropeways populate " + wheel.getX() + " " + wheel.getY() + " " + wheel.getZ()
+                            + " count 4 " + model.getX() + " " + model.getY() + " " + model.getZ());
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 4) throw new GameTestAssertException("expected 4 carriers, found " + carriers(helper).size());
+                })
+                .thenExecute(() -> {
+                    if (gripBlocks(helper) != 0) throw new GameTestAssertException("model grip was not assembled");
+                    List<Double> us = new ArrayList<>();
+                    for (RopeCircuit.Carrier carrier : circuit[0].carriers().values()) us.add(circuit[0].uOf(carrier));
+                    if (us.size() != 4) throw new GameTestAssertException("circuit holds " + us.size() + " carriers");
+                    us.sort(Double::compare);
+                    for (int i = 0; i < us.size(); i++) {
+                        double gap = (i + 1 < us.size() ? us.get(i + 1) : us.getFirst() + 1) - us.get(i);
+                        if (Math.abs(gap - 0.25) > 1e-6) throw new GameTestAssertException("uneven gap " + gap);
+                    }
+                })
+                .thenSucceed();
     }
 }

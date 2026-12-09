@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.minecraft.core.BlockPos;
@@ -18,12 +19,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 public class RopewaySavedData extends SavedData {
-    public static final int MAX_NODES = 512;
-    public static final int SYNC_INTERVAL = 20;
     private static final String NAME = Ropeways.CONSTANTS.getModId() + "_circuits";
 
     private final Map<UUID, RopeCircuit> circuits = new LinkedHashMap<>();
     private final Map<BlockPos, UUID> byNode = new HashMap<>();
+    private final Set<BlockPos> pendingForms = new LinkedHashSet<>();
+    private final Set<BlockPos> failedForms = new HashSet<>();
 
     public record RopeHit(RopeCircuit circuit, double s, Vec3 point) {}
 
@@ -59,7 +60,29 @@ public class RopewaySavedData extends SavedData {
         return best;
     }
 
+    public void queueForm(BlockPos pos) {
+        if (!byNode.containsKey(pos) && !failedForms.contains(pos)) pendingForms.add(pos.immutable());
+    }
+
+    public void forgetFailedForm(BlockPos pos) {
+        failedForms.remove(pos);
+    }
+
+    private void formPending(ServerLevel level) {
+        if (pendingForms.isEmpty()) return;
+        List<BlockPos> queue = new ArrayList<>(pendingForms);
+        pendingForms.clear();
+        for (BlockPos pos : queue) {
+            if (byNode.containsKey(pos) || failedForms.contains(pos)) continue;
+            RopeLinkBehaviour link = level.isLoaded(pos) ? RopeLinkBehaviour.get(level, pos) : null;
+            if (link == null || link.getNext() == null) continue;
+            Set<BlockPos> visited = new HashSet<>();
+            if (tryForm(level, pos, visited) == null) failedForms.addAll(visited);
+        }
+    }
+
     public void tick(ServerLevel level) {
+        formPending(level);
         long time = level.getGameTime();
         for (RopeCircuit circuit : circuits.values())
             if (circuit.linkedTo() == null) circuit.tick(time, null);
@@ -73,40 +96,53 @@ public class RopewaySavedData extends SavedData {
             circuit.tick(time, master);
         }
         for (RopeCircuit circuit : circuits.values())
-            if (circuit.consumeSyncNeeded() || time % SYNC_INTERVAL == 0)
+            if (circuit.consumeSyncNeeded() || time % RopewaysConfig.syncInterval() == 0)
                 PacketDistributor.sendToPlayersInDimension(level, circuit.syncPayload(time));
         if (time % 100 == 0) setDirty();
     }
 
     @Nullable
     public RopeCircuit tryForm(Level level, BlockPos start) {
-        List<RopeNode> nodes = collectLoop(level, start);
+        return tryForm(level, start, new HashSet<>());
+    }
+
+    @Nullable
+    private RopeCircuit tryForm(Level level, BlockPos start, Set<BlockPos> visited) {
+        List<RopeNode> nodes = collectLoop(level, start, visited);
         if (nodes == null) return null;
         boolean hasDriver = false;
         for (RopeNode node : nodes) hasDriver |= node.driver();
         if (nodes.size() < 2 || !hasDriver) return null;
+
+        RopeCircuit circuit = new RopeCircuit(UUID.randomUUID(), nodes);
+        if (!circuit.path().isValid()) return null;
 
         for (RopeNode node : nodes) {
             RopeCircuit old = circuitAt(node.pos());
             if (old != null) remove(old.id());
         }
 
-        RopeCircuit circuit = new RopeCircuit(UUID.randomUUID(), nodes);
-        if (!circuit.path().isValid()) return null;
         circuits.put(circuit.id(), circuit);
-        for (RopeNode node : nodes) byNode.put(node.pos(), circuit.id());
+        for (RopeNode node : nodes) {
+            byNode.put(node.pos(), circuit.id());
+            failedForms.remove(node.pos());
+        }
         setDirty();
         return circuit;
     }
 
     @Nullable
     public static List<RopeNode> collectLoop(Level level, BlockPos start) {
+        return collectLoop(level, start, new HashSet<>());
+    }
+
+    @Nullable
+    private static List<RopeNode> collectLoop(Level level, BlockPos start, Set<BlockPos> seen) {
         List<RopeNode> nodes = new ArrayList<>();
-        Set<BlockPos> seen = new HashSet<>();
         BlockPos current = start;
         while (true) {
             RopeLinkBehaviour link = RopeLinkBehaviour.get(level, current);
-            if (link == null || !seen.add(current) || nodes.size() > MAX_NODES) return null;
+            if (link == null || !seen.add(current) || nodes.size() > RopewaysConfig.maxWheels()) return null;
             nodes.add(link.toNode());
             BlockPos next = link.getNext();
             RopeLinkBehaviour nextLink = next == null ? null : RopeLinkBehaviour.get(level, next);
@@ -149,6 +185,14 @@ public class RopewaySavedData extends SavedData {
         return true;
     }
 
+    private void dropSubLevelCarriers() {
+        List<RopeCircuit> changed = new ArrayList<>();
+        for (RopeCircuit circuit : circuits.values())
+            if (circuit.removeSubLevelCarriers()) changed.add(circuit);
+        for (RopeCircuit circuit : changed) spreadEvenly(circuit);
+        if (!changed.isEmpty()) setDirty();
+    }
+
     @Override
     public @NotNull CompoundTag save(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registries) {
         ListTag list = new ListTag();
@@ -164,6 +208,7 @@ public class RopewaySavedData extends SavedData {
             data.circuits.put(circuit.id(), circuit);
             for (RopeNode node : circuit.nodes()) data.byNode.put(node.pos(), circuit.id());
         }
+        if (SubLevelCarriers.backend() == null) data.dropSubLevelCarriers();
         return data;
     }
 }

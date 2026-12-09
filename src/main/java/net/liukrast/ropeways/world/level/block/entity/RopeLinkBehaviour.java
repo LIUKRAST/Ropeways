@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
@@ -55,6 +56,19 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         return nodeFactory.get();
     }
 
+    @Override
+    public void initialize() {
+        super.initialize();
+        if (next != null && getWorld() instanceof ServerLevel level) RopewaySavedData.get(level).queueForm(getPos());
+    }
+
+    private void forgetFailedForm(@Nullable BlockPos other) {
+        if (!(getWorld() instanceof ServerLevel level)) return;
+        RopewaySavedData data = RopewaySavedData.get(level);
+        data.forgetFailedForm(getPos());
+        if (other != null) data.forgetFailedForm(other);
+    }
+
     @Nullable public BlockPos getNext() { return next; }
     @Nullable public BlockPos getPrev() { return prev; }
     public int getRopeSize() { return ropeSize; }
@@ -70,6 +84,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         nextCost = cost;
         target.prev = getPos();
         if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
+        forgetFailedForm(target.getPos());
         RopeSync.update(blockEntity);
         RopeSync.update(target.blockEntity);
         refreshCurves(getPos(), target.getPos());
@@ -99,6 +114,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         SheaveCurveBehaviour.disconnect(level, getPos(), next, sink);
         if (!level.isClientSide && nextCost > 0) sink.accept(new ItemStack(RopewaysItems.CABLE.get(), nextCost));
         BlockPos former = next;
+        forgetFailedForm(former);
         next = null;
         nextCost = 0;
         RopeSync.update(blockEntity);
@@ -129,7 +145,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         Set<BlockPos> seen = new HashSet<>();
         for (BlockPos pos = start; pos != null; ) {
             RopeLinkBehaviour link = get(level, pos);
-            if (link == null || !seen.add(pos) || seen.size() > RopewaySavedData.MAX_NODES) return false;
+            if (link == null || !seen.add(pos) || seen.size() > RopewaysConfig.maxWheels()) return false;
             chain.add(link);
             pos = link.next;
         }

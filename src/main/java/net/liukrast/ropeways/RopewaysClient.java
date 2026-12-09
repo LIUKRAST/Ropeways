@@ -27,6 +27,9 @@ import net.minecraft.world.item.Item;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
@@ -38,7 +41,8 @@ import org.jetbrains.annotations.Nullable;
 
 @Mod(value = "ropeways", dist = Dist.CLIENT)
 public class RopewaysClient {
-    public RopewaysClient(IEventBus bus) {
+    public RopewaysClient(IEventBus bus, ModContainer container) {
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         bus.register(this);
         bus.addListener(RopewaysBlockEntityTypes::registerRenderers);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::clientTick);

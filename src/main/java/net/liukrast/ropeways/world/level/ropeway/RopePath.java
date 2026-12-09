@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -8,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class RopePath {
-    public static final double RAMP_LENGTH = 6;
     public static final double HEADING_WINDOW = 1.5;
     public static final double DIRECTION_WINDOW = 0.75;
     private static final double MIN_HORIZONTAL = 0.25;
@@ -84,8 +84,9 @@ public class RopePath {
     }
 
     private static float ramp(float factor, double distance) {
-        if (distance >= RAMP_LENGTH) return 1;
-        return (float) Mth.lerp(distance / RAMP_LENGTH, factor, 1);
+        double ramp = RopewaysConfig.stationRamp();
+        if (distance >= ramp) return 1;
+        return (float) Mth.lerp(distance / ramp, factor, 1);
     }
 
     private void bake() {

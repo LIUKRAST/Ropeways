@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.client.renderer.blockentity;
 
+import net.liukrast.ropeways.RopewaysClientConfig;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -60,9 +61,11 @@ public class SheaveRenderer extends SafeBlockEntityRenderer<SheaveBlockEntity> {
         VertexConsumer solid = buffer.getBuffer(RenderType.solid());
         float wobble = Mth.sin(be.getWobble(partialTicks) * 20f) * 0.05f;
 
+        Vec3 offset = be.getOffset();
         ms.pushPose();
-        orient(ms, facing);
-        if (facing.isDiagonal()) render(base(size), state, ms, solid, light);
+        ms.translate(offset.x, offset.y, offset.z);
+        orient(ms, facing, be.yawDegrees());
+        if (facing.isDiagonal() || state.getValue(SheaveBlock.FREE)) render(base(size), state, ms, solid, light);
         ms.translate(0, wobble, 0);
         render(head(size), state, ms, solid, light);
         ms.popPose();
@@ -95,8 +98,8 @@ public class SheaveRenderer extends SafeBlockEntityRenderer<SheaveBlockEntity> {
     private static void renderGirder(SheaveBlockEntity be, BlockState state, BlockPos partner, SheaveCurve.Shape shape, Vec3 origin, PoseStack ms, VertexConsumer consumer) {
         List<Vec3> points = new ArrayList<>();
         List<Vec3> axes = new ArrayList<>();
-        Vec3 firstAxis = state.getValue(SheaveBlock.FACING).vector();
-        points.add(behind(Vec3.atCenterOf(be.getBlockPos()), firstAxis));
+        Vec3 firstAxis = be.axis();
+        points.add(behind(be.center(), firstAxis));
         axes.add(firstAxis);
         for (int i = 0; i < shape.centers().size(); i++) {
             points.add(behind(shape.centers().get(i), shape.axes().get(i)));
@@ -104,9 +107,9 @@ public class SheaveRenderer extends SafeBlockEntityRenderer<SheaveBlockEntity> {
         }
         BlockState partnerState = be.getLevel().getBlockState(partner);
         if (partnerState.getBlock() instanceof SheaveBlock) {
-            Vec3 axis = partnerState.getValue(SheaveBlock.FACING).vector();
+            Vec3 axis = SheaveBlockEntity.axisAt(be.getLevel(), partner);
             if (axis.dot(axes.getLast()) > 0) {
-                points.add(behind(Vec3.atCenterOf(partner), axis));
+                points.add(behind(SheaveBlockEntity.centerAt(be.getLevel(), partner), axis));
                 axes.add(axis);
             }
         }
@@ -231,13 +234,13 @@ public class SheaveRenderer extends SafeBlockEntityRenderer<SheaveBlockEntity> {
         return new SheetedDecalTextureGenerator(buffer.getBuffer(ModelBakery.DESTROY_TYPES.get(stage)), ms.last(), 1);
     }
 
-    private static void orient(PoseStack ms, SheaveFacing facing) {
+    private static void orient(PoseStack ms, SheaveFacing facing, float yaw) {
         if (facing.isVertical()) {
             ms.rotateAround(Axis.YP.rotationDegrees(-90), 0.5f, 0.5f, 0.5f);
             ms.rotateAround(Axis.XP.rotationDegrees(facing == SheaveFacing.UP ? 90 : -90), 0.5f, 0.5f, 0.5f);
             return;
         }
-        ms.rotateAround(Axis.YP.rotationDegrees(180 - facing.yRot()), 0.5f, 0.5f, 0.5f);
+        ms.rotateAround(Axis.YP.rotationDegrees(180 - yaw), 0.5f, 0.5f, 0.5f);
     }
 
     private static void render(PartialModel model, BlockState state, PoseStack ms, VertexConsumer consumer, int light) {
@@ -267,6 +270,11 @@ public class SheaveRenderer extends SafeBlockEntityRenderer<SheaveBlockEntity> {
 
     @Override
     public int getViewDistance() {
-        return 128;
+        return RopewaysClientConfig.cableViewDistance();
+    }
+
+    @Override
+    public boolean shouldRender(@NotNull SheaveBlockEntity be, @NotNull Vec3 camera) {
+        return RopeRenderer.inRange(be, be.link, camera);
     }
 }

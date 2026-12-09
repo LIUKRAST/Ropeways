@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -13,7 +14,6 @@ import org.jetbrains.annotations.Nullable;
 
 public final class SnowDeposit {
     public static final int MAX_SLOPE = 3;
-    public static final float MELTING_TEMPERATURE = 1.0f;
     private static final int MAX_SLIDES = 8;
     private static final int MAX_DROP = 16;
 
@@ -31,7 +31,7 @@ public final class SnowDeposit {
     }
 
     public static boolean meltsIn(Biome biome) {
-        return biome.getBaseTemperature() > MELTING_TEMPERATURE;
+        return biome.getBaseTemperature() > RopewaysConfig.meltingTemperature();
     }
 
     public static BlockPos settle(Level level, BlockPos surface) {

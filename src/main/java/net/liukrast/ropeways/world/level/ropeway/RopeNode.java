@@ -5,7 +5,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.phys.Vec3;
 
-public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius) {
+public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual) {
+
+    public RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius) {
+        this(pos, center, axis, radius, speedFactor, driver, sides, cornerRadius, false);
+    }
 
     public CompoundTag write() {
         CompoundTag tag = new CompoundTag();
@@ -21,19 +25,24 @@ public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, floa
         tag.putBoolean("Driver", driver);
         tag.putInt("Sides", sides);
         tag.putDouble("CornerRadius", cornerRadius);
+        tag.putBoolean("Virtual", virtual);
         return tag;
     }
 
     public static RopeNode read(CompoundTag tag) {
+        BlockPos pos = NbtUtils.readBlockPos(tag, "Pos").orElse(BlockPos.ZERO);
+        Vec3 center = new Vec3(tag.getDouble("CX"), tag.getDouble("CY"), tag.getDouble("CZ"));
+        boolean virtual = tag.contains("Virtual") ? tag.getBoolean("Virtual") : center.distanceToSqr(Vec3.atCenterOf(pos)) > 1e-8;
         return new RopeNode(
-                NbtUtils.readBlockPos(tag, "Pos").orElse(BlockPos.ZERO),
-                new Vec3(tag.getDouble("CX"), tag.getDouble("CY"), tag.getDouble("CZ")),
+                pos,
+                center,
                 new Vec3(tag.getDouble("AX"), tag.getDouble("AY"), tag.getDouble("AZ")),
                 tag.getDouble("Radius"),
                 tag.getFloat("SpeedFactor"),
                 tag.getBoolean("Driver"),
                 tag.getInt("Sides"),
-                tag.getDouble("CornerRadius")
+                tag.getDouble("CornerRadius"),
+                virtual
         );
     }
 }

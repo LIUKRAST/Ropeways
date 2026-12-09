@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.client.renderer.blockentity;
 
+import net.liukrast.ropeways.RopewaysClientConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
@@ -7,6 +8,7 @@ import net.createmod.catnip.animation.AnimationTickHolder;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
+import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeChains;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
@@ -19,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -33,6 +36,26 @@ public final class RopeRenderer {
     private static final float TEXTURE_WIDTH = 32;
 
     private RopeRenderer() {}
+
+    public static boolean inRange(BlockEntity be, @Nullable RopeLinkBehaviour link, Vec3 camera) {
+        double range = (double) RopewaysClientConfig.cableViewDistance() * RopewaysClientConfig.cableViewDistance();
+        Vec3 from = Vec3.atCenterOf(be.getBlockPos());
+        if (from.distanceToSqr(camera) < range) return true;
+        BlockPos next = link == null ? null : link.getNext();
+        if (next == null || be.getLevel() == null) return false;
+        for (RopeNode node : SheaveCurveBehaviour.between(be.getLevel(), be.getBlockPos(), next)) {
+            if (segmentDistanceSqr(camera, from, node.center()) < range) return true;
+            from = node.center();
+        }
+        return segmentDistanceSqr(camera, from, Vec3.atCenterOf(next)) < range;
+    }
+
+    private static double segmentDistanceSqr(Vec3 p, Vec3 a, Vec3 b) {
+        Vec3 ab = b.subtract(a);
+        double l2 = ab.lengthSqr();
+        double t = l2 < 1e-8 ? 0 : Mth.clamp(p.subtract(a).dot(ab) / l2, 0, 1);
+        return a.add(ab.scale(t)).distanceToSqr(p);
+    }
 
     private record Strip(float halfWidth, float u0, float u1) {
         static Strip of(int size) {

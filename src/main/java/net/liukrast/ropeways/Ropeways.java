@@ -4,6 +4,7 @@ import com.simibubi.create.api.behaviour.interaction.MovingInteractionBehaviour;
 import com.simibubi.create.api.behaviour.movement.MovementBehaviour;
 import com.simibubi.create.api.stress.BlockStressValues;
 import net.liukrast.constants.Constants;
+import net.liukrast.ropeways.commands.RopewaysCommands;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.datagen.RopewaysBlockModelProvider;
 import net.liukrast.ropeways.datagen.RopewaysBlockStateProvider;
@@ -35,7 +36,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -53,7 +56,9 @@ import java.util.Set;
 public class Ropeways {
     public static final Constants CONSTANTS = Constants.of("ropeways");
 
-    public Ropeways(IEventBus bus) {
+    public Ropeways(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, RopewaysConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, RopewaysClientConfig.SPEC);
         RopewaysBlocks.register(bus);
         RopewaysItems.register(bus);
         RopewaysDataComponentTypes.register(bus);
@@ -66,6 +71,7 @@ public class Ropeways {
         bus.register(this);
         NeoForge.EVENT_BUS.addListener(this::levelTick);
         NeoForge.EVENT_BUS.addListener(this::rightClickBlock);
+        NeoForge.EVENT_BUS.addListener(RopewaysCommands::register);
     }
 
     @SubscribeEvent
@@ -88,13 +94,13 @@ public class Ropeways {
 
     @SubscribeEvent
     private void fmlCommonSetup(FMLCommonSetupEvent event) {
-        RopewaysBlocks.BULLWHEELS.forEach((k, v) -> BlockStressValues.IMPACTS.register(v.get(), () -> 8.0));
+        RopewaysBlocks.BULLWHEELS.forEach((k, v) -> BlockStressValues.IMPACTS.register(v.get(), RopewaysConfig::bullwheelStress));
         RopewaysBlocks.CABLE_GRIPS.forEach((k, v) -> MovementBehaviour.REGISTRY.register(v.get(), new CableGripMovementBehaviour()));
         RopewaysBlocks.IRON_SEATS.forEach((k, v) -> MovingInteractionBehaviour.REGISTRY.register(v.get(), new IronSeatInteractionBehaviour()));
         MovingInteractionBehaviour.REGISTRY.register(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), new CableCarControlsMovingInteraction());
         MovementBehaviour.REGISTRY.register(RopewaysBlocks.SNOW_GROOMER.get(), new SnowGroomerMovementBehaviour());
-        BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON_TURRET.get(), () -> 4.0);
-        BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON.get(), () -> 4.0);
+        BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON_TURRET.get(), RopewaysConfig::snowCannonTurretStress);
+        BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON.get(), RopewaysConfig::snowCannonStress);
     }
 
     @SubscribeEvent

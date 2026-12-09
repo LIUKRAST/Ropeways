@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.AllShapes;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
@@ -33,7 +34,6 @@ import org.jetbrains.annotations.NotNull;
 public class CableCarControlsBlock extends HorizontalDirectionalBlock implements IBE<CableCarControlsBlockEntity>, IWrenchable {
     public static final MapCodec<CableCarControlsBlock> CODEC = simpleCodec(CableCarControlsBlock::new);
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    public static final int PULSE_TICKS = 40;
 
     public CableCarControlsBlock(Properties properties) {
         super(properties);
@@ -75,7 +75,7 @@ public class CableCarControlsBlock extends HorizontalDirectionalBlock implements
     protected void onPlace(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (!level.isClientSide && state.getValue(POWERED) && !level.getBlockTicks().hasScheduledTick(pos, this))
-            level.scheduleTick(pos, this, PULSE_TICKS);
+            level.scheduleTick(pos, this, RopewaysConfig.controlsPulse());
     }
 
     @Override
@@ -87,7 +87,7 @@ public class CableCarControlsBlock extends HorizontalDirectionalBlock implements
 
     private void setPowered(Level level, BlockPos pos, BlockState state, boolean powered) {
         level.setBlock(pos, state.setValue(POWERED, powered), Block.UPDATE_ALL);
-        if (powered) level.scheduleTick(pos, this, PULSE_TICKS);
+        if (powered) level.scheduleTick(pos, this, RopewaysConfig.controlsPulse());
         withBlockEntityDo(level, pos, CableCarControlsBlockEntity::signalChanged);
     }
 

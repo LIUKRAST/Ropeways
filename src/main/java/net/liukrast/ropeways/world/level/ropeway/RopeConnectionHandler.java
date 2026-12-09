@@ -2,6 +2,7 @@ package net.liukrast.ropeways.world.level.ropeway;
 
 import com.simibubi.create.AllSoundEvents;
 import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.RopewaysConfig;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.registry.RopewaysItems;
 import net.liukrast.ropeways.world.level.block.BullwheelStructuralBlock;
@@ -29,8 +30,6 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public final class RopeConnectionHandler {
-    public static final double MAX_SPAN = 64;
-    public static final double BLOCKS_PER_ROPE = 2;
     private static final double REVERSE_PENALTY = 0.01;
 
     public record Plan(RopeLinkBehaviour source, RopeLinkBehaviour target, @Nullable RopeLinkBehaviour reverse, double distance) {
@@ -43,11 +42,11 @@ public final class RopeConnectionHandler {
         }
 
         public boolean tooLong() {
-            return distance > MAX_SPAN;
+            return distance > RopewaysConfig.maxCableSpan();
         }
 
         public int cost() {
-            return Math.max(1, Mth.ceil(distance / BLOCKS_PER_ROPE));
+            return Math.max(1, Mth.ceil(distance / RopewaysConfig.blocksPerCable()));
         }
 
         public Vec3[] ends(BlockGetter level) {

@@ -63,6 +63,13 @@ public enum SheaveFacing implements StringRepresentable {
         return HORIZONTAL[Math.floorMod(Math.round(degreesClockwiseFromNorth / 45f), HORIZONTAL.length)];
     }
 
+    public static SheaveFacing nearestHorizontal(Vec3 axis) {
+        SheaveFacing best = NORTH;
+        for (SheaveFacing facing : HORIZONTAL)
+            if (facing.vector.dot(axis) > best.vector.dot(axis)) best = facing;
+        return best;
+    }
+
     private static SheaveFacing of(int x, int y, int z) {
         for (SheaveFacing facing : values())
             if (facing.x == x && facing.y == y && facing.z == z) return facing;

@@ -11,6 +11,7 @@ import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.registry.RopewaysEntityTypes;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
+import net.liukrast.ropeways.world.level.ropeway.CarrierPlan;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
@@ -29,6 +30,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
@@ -45,7 +47,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     private static final EntityDataAccessor<CompoundTag> ROPE_NODES = SynchedEntityData.defineId(RopewayContraptionEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
     public record Attachment(UUID circuit, double u, Vec3 clamp) {
-        CompoundTag write() {
+        public CompoundTag write() {
             CompoundTag tag = new CompoundTag();
             tag.putUUID("Circuit", circuit);
             tag.putDouble("U", u);
@@ -55,7 +57,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
             return tag;
         }
 
-        static Attachment read(CompoundTag tag) {
+        public static Attachment read(CompoundTag tag) {
             return new Attachment(tag.getUUID("Circuit"), tag.getDouble("U"), new Vec3(tag.getDouble("CX"), tag.getDouble("CY"), tag.getDouble("CZ")));
         }
     }
@@ -86,6 +88,19 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
 
     public List<Attachment> getRopeAttachments() {
         return attachments;
+    }
+
+    public RopewayContraptionEntity copy(double[] u) {
+        CompoundTag tag = saveWithoutId(new CompoundTag());
+        tag.remove("UUID");
+        tag.remove("Passengers");
+        RopewayContraptionEntity copy = new RopewayContraptionEntity(getType(), level());
+        copy.load(tag);
+        for (int i = 0; i < copy.attachments.size() && i < u.length; i++) {
+            Attachment attachment = copy.attachments.get(i);
+            copy.attachments.set(i, new Attachment(attachment.circuit(), u[i], attachment.clamp()));
+        }
+        return copy;
     }
 
     public boolean isStoppedOnRope() {
@@ -278,7 +293,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     @Override
     public boolean handlePlayerInteraction(Player player, BlockPos localPos, Direction side, InteractionHand hand) {
         StructureBlockInfo info = contraption == null ? null : contraption.getBlocks().get(localPos);
-        if (info != null && info.state().getBlock() instanceof CableGripBlock && AllItems.WRENCH.isIn(player.getItemInHand(hand))) {
+        ItemStack held = player.getItemInHand(hand);
+        if (info != null && info.state().getBlock() instanceof CableGripBlock && (held.isEmpty() || AllItems.WRENCH.isIn(held))) {
             if (!level().isClientSide) disassemble();
             return true;
         }
@@ -287,16 +303,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
 
     @Override
     public void remove(@NotNull RemovalReason reason) {
-        if (!level().isClientSide && reason.shouldDestroy() && level() instanceof ServerLevel server) {
-            RopewaySavedData data = RopewaySavedData.get(server);
-            for (Attachment attachment : attachments) {
-                RopeCircuit circuit = data.circuit(attachment.circuit());
-                if (circuit != null) circuit.removeCarrier(getUUID());
-            }
-            RopeCircuit primary = attachments.isEmpty() ? null : data.circuit(attachments.getFirst().circuit());
-            if (primary != null) data.spreadEvenly(primary);
-            data.setDirty();
-        }
+        if (!level().isClientSide && reason.shouldDestroy() && level() instanceof ServerLevel server)
+            CarrierPlan.release(RopewaySavedData.get(server), getUUID(), attachments);
         super.remove(reason);
     }
 

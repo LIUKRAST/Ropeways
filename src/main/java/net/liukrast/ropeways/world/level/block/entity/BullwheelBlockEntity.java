@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import net.liukrast.ropeways.RopewaysConfig;
 import com.google.common.collect.ImmutableList;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour.ValueSettings;
@@ -41,15 +42,12 @@ import java.util.List;
 
 public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
     public static final int SIDES = 8;
-    public static final int DEFAULT_STATION_SPEED = 30;
-    public static final int MIN_STATION_SPEED = 10;
-    public static final int MAX_STATION_SPEED = 100;
     private static final float MIN_GENERATED_SPEED = 0.05f;
 
     public RopeLinkBehaviour link;
     public ScrollValueBehaviour stationSpeed;
     public ScrollOptionBehaviour<BullwheelSize> size;
-    private int lastAcceptedStationSpeed = DEFAULT_STATION_SPEED;
+    private int lastAcceptedStationSpeed = RopewaysConfig.defaultStationSpeed();
     private BullwheelSize lastAcceptedSize = BullwheelSize.SMALL;
     private float generatedSpeed;
     private float capacityPerRpm;
@@ -71,18 +69,19 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
 
             @Override
             public ValueSettingsBoard createBoard(Player player, BlockHitResult hitResult) {
-                return new ValueSettingsBoard(label, MAX_STATION_SPEED - MIN_STATION_SPEED, 10, ImmutableList.of(Component.literal("Value")),
-                        new ValueSettingsFormatter(v -> Component.literal((v.value() + MIN_STATION_SPEED) + "%")));
+                int min = RopewaysConfig.minStationSpeed();
+                return new ValueSettingsBoard(label, Math.max(1, RopewaysConfig.maxStationSpeed() - min), 10, ImmutableList.of(Component.literal("Value")),
+                        new ValueSettingsFormatter(v -> Component.literal((v.value() + min) + "%")));
             }
 
             @Override
             public ValueSettings getValueSettings() {
-                return new ValueSettings(0, value - MIN_STATION_SPEED);
+                return new ValueSettings(0, Math.max(0, value - RopewaysConfig.minStationSpeed()));
             }
 
             @Override
             public void setValueSettings(Player player, ValueSettings valueSetting, boolean ctrlDown) {
-                int next = Mth.clamp(valueSetting.value() + MIN_STATION_SPEED, MIN_STATION_SPEED, MAX_STATION_SPEED);
+                int next = Mth.clamp(valueSetting.value() + RopewaysConfig.minStationSpeed(), RopewaysConfig.minStationSpeed(), RopewaysConfig.maxStationSpeed());
                 if (next == value) return;
                 setValue(next);
                 playFeedbackSound(this);
@@ -97,11 +96,11 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
             @Override
             public void read(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
                 super.read(nbt, registries, clientPacket);
-                value = nbt.contains("StationSpeed") ? nbt.getInt("StationSpeed") : DEFAULT_STATION_SPEED;
+                value = nbt.contains("StationSpeed") ? nbt.getInt("StationSpeed") : RopewaysConfig.defaultStationSpeed();
             }
         };
-        stationSpeed.between(MIN_STATION_SPEED, MAX_STATION_SPEED);
-        stationSpeed.value = DEFAULT_STATION_SPEED;
+        stationSpeed.between(RopewaysConfig.minStationSpeed(), RopewaysConfig.maxStationSpeed());
+        stationSpeed.value = RopewaysConfig.defaultStationSpeed();
         stationSpeed.withFormatter(v -> v + "%");
         stationSpeed.withCallback(this::onStationSpeedChanged);
         behaviours.add(stationSpeed);
@@ -119,7 +118,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
     private RopeNode toNode() {
         Direction.Axis axis = getBlockState().getValue(BullwheelBlock.AXIS);
         Vec3 axisVec = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
-        float factor = stationSpeed == null ? 1 : stationSpeed.getValue() / 100f;
+        float factor = stationSpeed == null ? 1 : Mth.clamp(stationSpeed.getValue(), RopewaysConfig.minStationSpeed(), RopewaysConfig.maxStationSpeed()) / 100f;
         BullwheelSize size = getSize();
         return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES, size.cornerRadius());
     }
@@ -151,6 +150,8 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
         super.initialize();
         lastAcceptedStationSpeed = stationSpeed.getValue();
         lastAcceptedSize = getSize();
+        if (level instanceof ServerLevel && !level.getBlockTicks().hasScheduledTick(worldPosition, getBlockState().getBlock()))
+            BullwheelBlock.placeStructure(level, worldPosition, getBlockState(), true);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.client.renderer.blockentity;
 
+import net.liukrast.ropeways.RopewaysClientConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
@@ -18,6 +19,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
@@ -74,6 +76,11 @@ public class BullwheelRenderer extends SafeBlockEntityRenderer<BullwheelBlockEnt
 
     @Override
     public int getViewDistance() {
-        return 128;
+        return RopewaysClientConfig.cableViewDistance();
+    }
+
+    @Override
+    public boolean shouldRender(@NotNull BullwheelBlockEntity be, @NotNull Vec3 camera) {
+        return RopeRenderer.inRange(be, be.link, camera);
     }
 }

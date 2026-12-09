@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -43,6 +44,7 @@ public class SheaveBlock extends Block implements IBE<SheaveBlockEntity>, IWrenc
 
     public static final EnumProperty<SheaveFacing> FACING = EnumProperty.create("facing", SheaveFacing.class);
     public static final EnumProperty<SheaveSize> SIZE = EnumProperty.create("size", SheaveSize.class);
+    public static final BooleanProperty FREE = BooleanProperty.create("free");
     private static final int SLICES = 4;
 
     private static final Map<SheaveSize, Map<SheaveFacing, VoxelShape>> SHAPES = Util.make(new EnumMap<>(SheaveSize.class), map -> {
@@ -56,12 +58,12 @@ public class SheaveBlock extends Block implements IBE<SheaveBlockEntity>, IWrenc
 
     public SheaveBlock(Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(FACING, SheaveFacing.NORTH).setValue(SIZE, SheaveSize.SMALL));
+        registerDefaultState(defaultBlockState().setValue(FACING, SheaveFacing.NORTH).setValue(SIZE, SheaveSize.SMALL).setValue(FREE, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder.add(FACING, SIZE));
+        super.createBlockStateDefinition(builder.add(FACING, SIZE, FREE));
     }
 
     @Override
@@ -91,7 +93,10 @@ public class SheaveBlock extends Block implements IBE<SheaveBlockEntity>, IWrenc
 
     @Override
     protected @NotNull VoxelShape getShape(BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
-        return SHAPES.get(state.getValue(SIZE)).get(state.getValue(FACING));
+        VoxelShape shape = SHAPES.get(state.getValue(SIZE)).get(state.getValue(FACING));
+        if (!state.getValue(FREE) || !(level.getBlockEntity(pos) instanceof SheaveBlockEntity be)) return shape;
+        Vec3 offset = be.getOffset();
+        return offset.lengthSqr() < 1e-8 ? shape : shape.move(offset.x, offset.y, offset.z);
     }
 
     private static VoxelShape box(AABB box, SheaveFacing facing) {
