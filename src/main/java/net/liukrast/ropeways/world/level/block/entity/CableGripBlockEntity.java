@@ -6,6 +6,13 @@ import com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
+import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
+import net.createmod.catnip.math.VecHelper;
+import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.world.level.block.state.properties.CableGripMode;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.LevelAccessor;
 import net.liukrast.ropeways.world.entity.RopewayContraption;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
@@ -27,7 +34,15 @@ import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
 public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAssemblyExceptions, IHaveGoggleInformation {
+    private static final double ROPE_RESYNC = Math.cos(Math.toRadians(0.5));
+    private static final double ROPE_BLEND_TICKS = 2;
+
     private boolean assembleNextTick;
+    @Nullable private Vec3 rope;
+    @Nullable private Vec3 ropeHeading;
+    @Nullable private Vec3 prevRope;
+    @Nullable private Vec3 prevRopeHeading;
+    private long ropeTime;
     @Nullable private Player assembler;
     protected AssemblyException lastException;
 
@@ -35,13 +50,70 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
         super(RopewaysBlockEntityTypes.CABLE_GRIP.get(), pos, state);
     }
 
+    @Nullable private ScrollOptionBehaviour<CableGripMode> mode;
+
     @Override
-    public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
+    public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
+        if (SubLevelCarriers.backend() == null) return;
+        mode = new ScrollOptionBehaviour<>(CableGripMode.class, Ropeways.CONSTANTS.translatable("cable_grip.mode"), this, new ModeValueBox());
+        behaviours.add(mode);
+    }
+
+    public CableGripMode mode() {
+        return mode == null ? CableGripMode.CONTRAPTION : mode.get();
+    }
 
     public static final Vec3 CLAMP_OFFSET = new Vec3(0.5, 9 / 16d, 0.5);
 
     public static Vec3 clampPoint(BlockPos gripPos) {
         return Vec3.atLowerCornerOf(gripPos).add(CLAMP_OFFSET);
+    }
+
+    public void setRope(@Nullable Vec3 direction, @Nullable Vec3 heading) {
+        if (direction == null || heading == null) {
+            if (rope == null) return;
+            rope = null;
+            ropeHeading = null;
+            sendData();
+            return;
+        }
+        if (rope != null && ropeHeading != null && rope.dot(direction) > ROPE_RESYNC && ropeHeading.dot(heading) > ROPE_RESYNC) return;
+        rope = direction;
+        ropeHeading = heading;
+        sendData();
+    }
+
+    @Nullable
+    public Vec3 ropeDirection(float partialTicks) {
+        return blend(prevRope, rope, partialTicks);
+    }
+
+    @Nullable
+    public Vec3 ropeHeading(float partialTicks) {
+        return blend(prevRopeHeading, ropeHeading, partialTicks);
+    }
+
+    @Nullable
+    private Vec3 blend(@Nullable Vec3 from, @Nullable Vec3 to, float partialTicks) {
+        if (to == null || from == null || level == null) return to;
+        double t = Math.min(1, Math.max(0, (level.getGameTime() + partialTicks - ropeTime) / ROPE_BLEND_TICKS));
+        Vec3 mixed = from.lerp(to, t);
+        return mixed.lengthSqr() < 1e-8 ? to : mixed.normalize();
+    }
+
+    private static void putVec(CompoundTag tag, String key, Vec3 v) {
+        CompoundTag c = new CompoundTag();
+        c.putDouble("X", v.x);
+        c.putDouble("Y", v.y);
+        c.putDouble("Z", v.z);
+        tag.put(key, c);
+    }
+
+    @Nullable
+    private static Vec3 getVec(CompoundTag tag, String key) {
+        if (!tag.contains(key)) return null;
+        CompoundTag c = tag.getCompound(key);
+        return new Vec3(c.getDouble("X"), c.getDouble("Y"), c.getDouble("Z"));
     }
 
     public void queueAssembly(@Nullable Player player) {
@@ -67,7 +139,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
 
     private void tryAssemble() throws AssemblyException {
         if (!(level instanceof ServerLevel server)) return;
-        SubLevelCarriers.Backend subLevels = SubLevelCarriers.active();
+        SubLevelCarriers.Backend subLevels = SubLevelCarriers.backend();
         if (subLevels != null && subLevels.isInSubLevel(server, worldPosition)) {
             subLevels.attach(server, worldPosition);
             return;
@@ -75,7 +147,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
         Assembly assembly = prepare(server, worldPosition);
         if (assembly == null) return;
 
-        if (subLevels != null) {
+        if (subLevels != null && mode() == CableGripMode.PHYSICS) {
             List<BlockPos> blocks = new ArrayList<>();
             for (BlockPos local : assembly.contraption().getBlocks().keySet()) blocks.add(local.offset(worldPosition));
             assembly.plan().commit(RopewaySavedData.get(server), subLevels.assemble(server, worldPosition, blocks, assembly.plan()), true);
@@ -119,6 +191,33 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
         return entity;
     }
 
+    private static final class ModeValueBox extends ValueBoxTransform.Sided {
+        @Override
+        public Vec3 getLocalOffset(LevelAccessor level, BlockPos pos, BlockState state) {
+            return VecHelper.voxelSpace(2, 14, getSide() == Direction.SOUTH ? 13.05 : 2.95);
+        }
+
+        @Override
+        protected Vec3 getSouthLocation() {
+            return VecHelper.voxelSpace(2, 14, 13.05);
+        }
+
+        @Override
+        public float getScale() {
+            return 5 / 16f;
+        }
+
+        @Override
+        protected boolean isSideActive(BlockState state, Direction direction) {
+            return direction.getAxis() == Direction.Axis.Z;
+        }
+
+        @Override
+        public boolean testHit(LevelAccessor level, BlockPos pos, BlockState state, Vec3 localHit) {
+            return isSideActive(state, getSide()) && ValueBoxHits.onFace(getLocalOffset(level, pos, state), localHit, getSide(), getScale());
+        }
+    }
+
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         return addExceptionToTooltip(tooltip);
@@ -132,12 +231,24 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         AssemblyException.write(tag, registries, lastException);
+        if (clientPacket && rope != null && ropeHeading != null) {
+            putVec(tag, "Rope", rope);
+            putVec(tag, "RopeHeading", ropeHeading);
+        }
         super.write(tag, registries, clientPacket);
     }
 
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         lastException = AssemblyException.read(tag, registries);
+        if (clientPacket) {
+            prevRope = ropeDirection(0);
+            prevRopeHeading = ropeHeading(0);
+            rope = getVec(tag, "Rope");
+            ropeHeading = getVec(tag, "RopeHeading");
+            if (rope == null) prevRope = prevRopeHeading = null;
+            ropeTime = level == null ? 0 : level.getGameTime();
+        }
         super.read(tag, registries, clientPacket);
     }
 }

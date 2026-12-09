@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-08T21:16:32.095017144	Block States: ropeways
+// 1.21.1	2026-12-09T15:33:16.343026346	Block States: ropeways
 369a72f18f1cea00a199587a7b60273d7923045b assets/ropeways/blockstates/black_bullwheel.json
 3f5cf1db83173a480777f1e8723e63ea6a7dd11e assets/ropeways/blockstates/black_cable_grip.json
 e6f2b0dc5932186fcf8091fc3052a8d37496fe82 assets/ropeways/blockstates/black_iron_seat.json
@@ -12,6 +12,7 @@ d088204344ca1e23fa9535bbe7dc1d9561ce24de assets/ropeways/blockstates/brown_cable
 57d181f6099b1d229e91cc8bccec24772fa19154 assets/ropeways/blockstates/brown_iron_seat.json
 c71359f60ce5d016d5370d068fcc5efd86a1d166 assets/ropeways/blockstates/brown_piste_marker.json
 d3ed2bbcd29612415fd9489e5f14c5524ba24e4c assets/ropeways/blockstates/cable_car_controls.json
+3902eaa4628f60d4b3a2759adf4d512152971a16 assets/ropeways/blockstates/cable_car_depot.json
 fe249be92b083ad5f4e52c9956f030ad056c3177 assets/ropeways/blockstates/cyan_bullwheel.json
 e6c9f75214dd582aa7deddef1be3406022ce3cd4 assets/ropeways/blockstates/cyan_cable_grip.json
 b9e5cc627548a4e834bdf806bbe1ea4ed1d1ced6 assets/ropeways/blockstates/cyan_iron_seat.json

@@ -27,6 +27,26 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
 
         addPrefixed("bullwheel.station_speed", "Speed in station");
         addPrefixed("bullwheel.size", "Bullwheel size");
+        addPrefixed("cable_grip.mode", "Cable car type");
+        addPrefixed("cable_car_controls.mode", "Behaviour");
+        addPrefixed("cable_car_controls.mode.button", "Button: short pulse");
+        addPrefixed("cable_car_controls.mode.lever", "Lever: stays on until clicked again");
+        addPrefixed("cable_car_depot.count", "Cable cars on the line");
+        addPrefixed("cable_car_depot.cable_cars", "Cable cars");
+        addPrefixed("cable_car_depot.title", "Cable Car Depot:");
+        addPrefixed("cable_car_depot.no_cable", "No cable within reach");
+        addPrefixed("cable_car_depot.no_model", "Assemble one contraption cable car on this cable to use it as the model");
+        addPrefixed("cable_car_depot.no_second_cable", "The model hangs from two cables, but the second cable is missing");
+        addPrefixed("cable_car_depot.on_line", "Cable cars: %s / %s");
+        addPrefixed("cable_car_depot.capacity", "Up to %s fit on this cable");
+        addPrefixed("cable_car_depot.missing", "Missing materials for the next cable car:");
+        add("block.ropeways.cable_car_depot.tooltip.summary", "Builds copies of a _cable car_ and sends them onto the cable, or takes them back apart, until the line has the _chosen number_ of cable cars.");
+        add("block.ropeways.cable_car_depot.tooltip.condition1", "Next to a cable");
+        add("block.ropeways.cable_car_depot.tooltip.behaviour1", "Copies the first _contraption_ cable car it sees on the cable. Takes the materials from _adjacent inventories_ and puts them back there when it dismantles a cable car.");
+        add("block.ropeways.cable_car_depot.tooltip.condition2", "When looked at");
+        add("block.ropeways.cable_car_depot.tooltip.behaviour2", "Shows outlines of where the cable cars will hang along the cable.");
+        addPrefixed("cable_grip.mode.contraption", "Contraption");
+        addPrefixed("cable_grip.mode.physics", "Physics (Aeronautics)");
         addPrefixed("bullwheel.jammed", "Cable jammed: stations are driving it at different speeds");
         addPrefixed("bullwheel.size.small", "Small");
         addPrefixed("bullwheel.size.medium", "Medium");
@@ -50,9 +70,9 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("block.ropeways.iron_seat.tooltip.condition2", "When a moving Seat reaches a player");
         add("block.ropeways.iron_seat.tooltip.behaviour2", "The player _boards_ without clicking. _Sneak_ to let it pass by.");
 
-        add("block.ropeways.cable_car_controls.tooltip.summary", "A button for _cable cars_ that sends a _Redstone Link_ pulse, even while riding a moving _contraption_.");
+        add("block.ropeways.cable_car_controls.tooltip.summary", "A button or lever for _cable cars_ that powers the blocks around it and sends its signal on a _Redstone Link_ frequency, even while riding a moving _contraption_.");
         add("block.ropeways.cable_car_controls.tooltip.condition1", "Right click");
-        add("block.ropeways.cable_car_controls.tooltip.behaviour1", "Sends a short _pulse_ on the frequency, both when placed and on a moving _contraption_.");
+        add("block.ropeways.cable_car_controls.tooltip.behaviour1", "As a _button_ it sends a short _pulse_; as a _lever_ it stays on until clicked again. Choose with the value box between the two frequency slots.");
 
         add("block.ropeways.snow_groomer.tooltip.summary", "Smooths _snow_ when mounted on a moving _contraption_ or on an _Aeronautics_ vehicle. Unlike a _Mechanical Plough_ it only cuts the snow _above its blade_, leaving the layers below untouched.");
         add("block.ropeways.snow_groomer.tooltip.condition1", "When moved");
@@ -81,10 +101,12 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("ropeways.ponder.cable_grip.header", "Carrying structures with Cable Grips");
         add("ropeways.ponder.cable_grip.text_1", "Cable Grips hang structures from a cable");
         add("ropeways.ponder.cable_grip.text_2", "Use Super Glue to attach blocks to the Grip");
-        add("ropeways.ponder.cable_grip.text_3", "Right-click the Grip to clamp it onto the cable");
+        add("ropeways.ponder.cable_grip.text_3", "Sneak and right-click the Grip to clamp it onto the cable");
         add("ropeways.ponder.cable_grip.text_4", "When the cable moves, the contraption travels along with it");
         add("ropeways.ponder.cable_grip.text_5", "Carriers slow down while passing through a Bullwheel station");
         add("ropeways.ponder.cable_grip.text_6", "The station speed can be changed on the Bullwheel");
+        add("ropeways.ponder.cable_grip.text_7", "Sneak and right-click the Grip again to set the structure back down");
+        add("ropeways.ponder.cable_grip.text_8", "With Create: Aeronautics installed, the value box on the Grip chooses between a contraption and a physics cable car");
         add("ropeways.ponder.bullwheel_rotation.header", "Transmitting rotation with Bullwheels");
         add("ropeways.ponder.bullwheel_rotation.text_1", "Bullwheels can transfer rotation through cables");
         add("ropeways.ponder.bullwheel_rotation.text_2", "Bullwheels must be at the same height");
@@ -142,9 +164,9 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("sheave_support.removed", "Girder arm removed");
 
         addPrefixed("configuration.carriers", "Carriers");
-        addPrefixed("configuration.sub_level_carriers", "Sub-level cable cars (Sable)");
         addPrefixed("configuration.max_swing_angle", "Max swing angle (sub-levels)");
         addPrefixed("configuration.swing_damping", "Swing damping (sub-levels)");
+        addPrefixed("configuration.swing_stiffness", "Upright pull (sub-levels)");
         addPrefixed("configuration.grip_reach", "Cable Grip reach");
         addPrefixed("configuration.carrier_spacing", "Spacing between carriers");
         addPrefixed("command.no_wheel", "No Bullwheel or Sheave there");
@@ -159,6 +181,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("command.populate.other_circuit", "The model hangs on a different cable");
         addPrefixed("command.populate.too_many", "%s carriers do not fit: %s");
         addPrefixed("command.populate.success", "The circuit now holds %s carriers");
+        addPrefixed("command.clear.success", "Removed %s carriers from the circuit");
         addPrefixed("configuration.cables", "Cables");
         addPrefixed("configuration.max_cable_span", "Max cable span");
         addPrefixed("configuration.max_slip", "Even spacing glide speed");

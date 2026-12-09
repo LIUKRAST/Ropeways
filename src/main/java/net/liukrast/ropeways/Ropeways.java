@@ -21,6 +21,7 @@ import net.liukrast.ropeways.network.protocol.VirtualSheaveActionPayload;
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.liukrast.ropeways.registry.*;
 import net.liukrast.ropeways.world.entity.IronSeatInteractionBehaviour;
+import net.liukrast.ropeways.world.entity.CableCarControlsMovementBehaviour;
 import net.liukrast.ropeways.world.entity.CableCarControlsMovingInteraction;
 import net.liukrast.ropeways.world.level.ropeway.ContraptionLinkPulses;
 import net.liukrast.ropeways.world.entity.CableGripMovementBehaviour;
@@ -101,6 +102,7 @@ public class Ropeways {
         RopewaysBlocks.CABLE_GRIPS.forEach((k, v) -> MovementBehaviour.REGISTRY.register(v.get(), new CableGripMovementBehaviour()));
         RopewaysBlocks.IRON_SEATS.forEach((k, v) -> MovingInteractionBehaviour.REGISTRY.register(v.get(), new IronSeatInteractionBehaviour()));
         MovingInteractionBehaviour.REGISTRY.register(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), new CableCarControlsMovingInteraction());
+        MovementBehaviour.REGISTRY.register(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), new CableCarControlsMovementBehaviour());
         MovementBehaviour.REGISTRY.register(RopewaysBlocks.SNOW_GROOMER.get(), new SnowGroomerMovementBehaviour());
         BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON_TURRET.get(), RopewaysConfig::snowCannonTurretStress);
         BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON.get(), RopewaysConfig::snowCannonStress);

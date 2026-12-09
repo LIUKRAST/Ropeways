@@ -80,6 +80,7 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, 
 
     @Override
     protected @NotNull InteractionResult useWithoutItem(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos, @NotNull Player player, @NotNull BlockHitResult hit) {
+        if (!player.isShiftKeyDown()) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
         SubLevelCarriers.Backend subLevels = SubLevelCarriers.backend();
         if (subLevels != null && level instanceof ServerLevel server && subLevels.detach(server, pos)) return InteractionResult.SUCCESS;

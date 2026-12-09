@@ -86,7 +86,7 @@ public final class CableGripScenes {
                 .pointAt(Vec3.atCenterOf(lowerTank));
         scene.idle(90);
 
-        scene.overlay().showControls(Vec3.atCenterOf(gripPos).add(0, 0.5, 0), Pointing.DOWN, 40).rightClick();
+        scene.overlay().showControls(Vec3.atCenterOf(gripPos).add(0, 0.5, 0), Pointing.DOWN, 40).rightClick().whileSneaking();
         scene.overlay().showText(80)
                 .text("Right-click the Grip to clamp it onto the cable")
                 .placeNearTarget()
@@ -119,6 +119,19 @@ public final class CableGripScenes {
                 .text("The station speed can be changed on the Bullwheel")
                 .placeNearTarget()
                 .pointAt(stationSpeed);
+        scene.idle(100);
+
+        scene.overlay().showText(80)
+                .text("Sneak and right-click the Grip again to set the structure back down")
+                .attachKeyFrame()
+                .placeNearTarget()
+                .pointAt(clamp);
+        scene.idle(90);
+
+        scene.overlay().showText(90)
+                .text("With Create: Aeronautics installed, the value box on the Grip chooses between a contraption and a physics cable car")
+                .placeNearTarget()
+                .pointAt(clamp);
         scene.idle(100);
         scene.markAsFinished();
     }

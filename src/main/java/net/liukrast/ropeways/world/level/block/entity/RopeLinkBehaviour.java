@@ -163,7 +163,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     }
 
     private void dissolve() {
-        if (getWorld() instanceof ServerLevel level) RopewaySavedData.get(level).dissolveAt(getPos());
+        if (getWorld() instanceof ServerLevel level) RopewaySavedData.get(level).dissolveAt(level, getPos());
     }
 
     @Override

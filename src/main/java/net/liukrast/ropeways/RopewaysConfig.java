@@ -5,9 +5,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class RopewaysConfig {
     public static final ModConfigSpec SPEC;
 
-    private static final ModConfigSpec.BooleanValue SUB_LEVEL_CARRIERS;
     private static final ModConfigSpec.DoubleValue MAX_SWING_ANGLE;
     private static final ModConfigSpec.DoubleValue SWING_DAMPING;
+    private static final ModConfigSpec.DoubleValue SWING_STIFFNESS;
     private static final ModConfigSpec.DoubleValue GRIP_REACH;
     private static final ModConfigSpec.DoubleValue CARRIER_SPACING;
     private static final ModConfigSpec.DoubleValue MAX_SLIP;
@@ -40,18 +40,18 @@ public final class RopewaysConfig {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         builder.translation(key("carriers")).push("carriers");
-        SUB_LEVEL_CARRIERS = builder
-                .comment("When Sable (Create: Aeronautics) is installed, Cable Grips assemble cable cars as physical sub-levels instead of contraptions")
-                .translation(key("sub_level_carriers"))
-                .define("subLevelCarriers", true);
         MAX_SWING_ANGLE = builder
                 .comment("Sub-level cable cars swing on their Cable Grips when the cable speeds up, slows down, stops or turns. Maximum swing angle in degrees, 0 keeps them rigid")
                 .translation(key("max_swing_angle"))
                 .defineInRange("maxSwingAngle", 25.0, 0, 60);
         SWING_DAMPING = builder
-                .comment("How quickly the swinging of sub-level cable cars fades out, 0 means it never stops")
+                .comment("How quickly the swinging of sub-level cable cars fades out, as a fraction of critical damping: 0 never stops, 1 settles without swinging back")
                 .translation(key("swing_damping"))
-                .defineInRange("swingDamping", 0.4, 0, 10);
+                .defineInRange("swingDampingRatio", 0.6, 0, 4);
+        SWING_STIFFNESS = builder
+                .comment("How strongly sub-level cable cars are pulled back upright, on top of gravity. 0 leaves only gravity, so a lopsided cabin hangs tilted")
+                .translation(key("swing_stiffness"))
+                .defineInRange("swingStiffness", 8.0, 0, 200);
         GRIP_REACH = builder
                 .comment("How far from its clamp, in blocks, a Cable Grip looks for a cable when assembling")
                 .translation(key("grip_reach"))
@@ -196,16 +196,16 @@ public final class RopewaysConfig {
         return SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static boolean subLevelCarriers() {
-        return get(SUB_LEVEL_CARRIERS);
-    }
-
     public static double maxSwingAngle() {
         return get(MAX_SWING_ANGLE);
     }
 
     public static double swingDamping() {
         return get(SWING_DAMPING);
+    }
+
+    public static double swingStiffness() {
+        return get(SWING_STIFFNESS);
     }
 
     public static double gripReach() {

@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-08T23:02:21.6693245	Item Models: ropeways
+// 1.21.1	2026-12-09T15:33:16.345908978	Item Models: ropeways
 b4b350a49cbe5ae57ef175021dfdf7ac0bdfc8fc assets/ropeways/models/item/black_bullwheel.json
 6e9c2954f4d6642f18c85aedafffce238ae0248a assets/ropeways/models/item/black_cable_grip.json
 cb0975b3dbd863cf5674eb56878c8be3d00ff4c6 assets/ropeways/models/item/black_iron_seat.json
@@ -13,6 +13,7 @@ c370f0428d69e838c23be21d51173a085eff2421 assets/ropeways/models/item/blue_cable_
 06c8c4b91450047a91563a198ba483a5c1e3f9a9 assets/ropeways/models/item/brown_piste_marker.json
 06e8428fe2b0902ca2105b3723b238470018c648 assets/ropeways/models/item/cable.json
 ae559113da43139a633cd937e152f21267c22bd7 assets/ropeways/models/item/cable_car_controls.json
+ad9ec251303edb02617e3e68f1d9d9d6306cb02c assets/ropeways/models/item/cable_car_depot.json
 1d6bd91fabf7471ccc7142101d5984b3b2964c35 assets/ropeways/models/item/cyan_bullwheel.json
 c38996e356e9bb898ac6c5680389150e9562089c assets/ropeways/models/item/cyan_cable_grip.json
 73511f0ce214ffba7f9145205a94f1c425a220aa assets/ropeways/models/item/cyan_iron_seat.json

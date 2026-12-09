@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -29,6 +30,7 @@ public class RopeCircuit {
     @Nullable private UUID linkedTo;
     private final Map<UUID, Carrier> carriers = new LinkedHashMap<>();
     private final Set<UUID> subLevelCarriers = new HashSet<>();
+    private final Map<UUID, Parked> parked = new LinkedHashMap<>();
     private double odometer;
     private double glideStart;
     private double glideLength;
@@ -38,6 +40,8 @@ public class RopeCircuit {
             return from + shift * progress;
         }
     }
+
+    public record Parked(CompoundTag entity, Vec3 offset) {}
 
     private static final class Driver {
         float ropeSpeed;
@@ -208,6 +212,12 @@ public class RopeCircuit {
         return fitsEvenly(newPath, carriers.size(), largest) && fitsNow(newPath);
     }
 
+    public int capacity(double halfLength) {
+        double largest = halfLength;
+        for (Carrier c : carriers.values()) largest = Math.max(largest, c.halfLength());
+        return Math.max(1, (int) Math.floor(path.cycle() * spacingFactor() / (2 * largest + RopewaysConfig.carrierSpacing())));
+    }
+
     private static boolean fitsEvenly(RopePath path, int count, double largestHalf) {
         return count < 2 || path.cycle() * spacingFactor(path) / count >= 2 * largestHalf + RopewaysConfig.carrierSpacing();
     }
@@ -228,6 +238,18 @@ public class RopeCircuit {
         carriers.put(carrier, new Carrier(u, 0, halfLength));
     }
 
+    public void park(UUID carrier, CompoundTag entity, Vec3 offset) {
+        parked.put(carrier, new Parked(entity, offset));
+    }
+
+    public Map<UUID, Parked> parked() {
+        return parked;
+    }
+
+    public boolean isSubLevel(UUID carrier) {
+        return subLevelCarriers.contains(carrier);
+    }
+
     public void markSubLevel(UUID carrier) {
         subLevelCarriers.add(carrier);
     }
@@ -235,6 +257,7 @@ public class RopeCircuit {
     public void removeCarrier(UUID carrier) {
         carriers.remove(carrier);
         subLevelCarriers.remove(carrier);
+        parked.remove(carrier);
     }
 
     public boolean removeSubLevelCarriers() {
@@ -360,6 +383,17 @@ public class RopeCircuit {
             carrierList.add(ct);
         });
         tag.put("Carriers", carrierList);
+        ListTag parkedList = new ListTag();
+        parked.forEach((uuid, p) -> {
+            CompoundTag pt = new CompoundTag();
+            pt.putUUID("Id", uuid);
+            pt.put("Entity", p.entity());
+            pt.putDouble("OX", p.offset().x);
+            pt.putDouble("OY", p.offset().y);
+            pt.putDouble("OZ", p.offset().z);
+            parkedList.add(pt);
+        });
+        tag.put("Parked", parkedList);
         return tag;
     }
 
@@ -380,6 +414,11 @@ public class RopeCircuit {
             CompoundTag ct = (CompoundTag) t;
             circuit.carriers.put(ct.getUUID("Id"), new Carrier(ct.getDouble("U"), ct.getDouble("Shift"), ct.getDouble("Half")));
             if (ct.getBoolean("SubLevel")) circuit.subLevelCarriers.add(ct.getUUID("Id"));
+        }
+        for (Tag t : tag.getList("Parked", Tag.TAG_COMPOUND)) {
+            CompoundTag pt = (CompoundTag) t;
+            circuit.parked.put(pt.getUUID("Id"), new Parked(pt.getCompound("Entity"),
+                    new Vec3(pt.getDouble("OX"), pt.getDouble("OY"), pt.getDouble("OZ"))));
         }
         return circuit;
     }

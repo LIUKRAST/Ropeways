@@ -27,12 +27,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 public final class RopewaysCommands {
@@ -51,6 +51,9 @@ public final class RopewaysCommands {
                         .executes(context -> rebuild(context.getSource(), looked(context.getSource())))
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .executes(context -> rebuild(context.getSource(), BlockPosArgument.getLoadedBlockPos(context, "pos")))))
+                .then(Commands.literal("clear")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .executes(context -> clear(context.getSource(), BlockPosArgument.getLoadedBlockPos(context, "pos")))))
                 .then(Commands.literal("populate")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .then(amount("count", IntegerArgumentType.integer(1), true))
@@ -142,17 +145,21 @@ public final class RopewaysCommands {
             copies.add(copy);
         }
 
-        RopeCircuit primary = circuits.getFirst();
-        Vec3 origin = primary.path().point(primary.sOf(start[0]));
-        for (RopewayContraptionEntity copy : copies) {
-            Vec3 target = primary.path().point(primary.sOf(copy.getRopeAttachments().getFirst().u()));
-            Vec3 pos = model.position().add(target.subtract(origin));
-            copy.setPos(pos.x, pos.y, pos.z);
-            level.addFreshEntity(copy);
-        }
+        for (RopewayContraptionEntity copy : copies) RopewayContraptionEntity.place(level, copy);
         data.spreadEvenly(circuit);
         source.sendSuccess(() -> Ropeways.CONSTANTS.translatable("command.populate.success", total), true);
         return total;
+    }
+
+    private static int clear(CommandSourceStack source, BlockPos pos) throws CommandSyntaxException {
+        ServerLevel level = source.getLevel();
+        RopewaySavedData data = RopewaySavedData.get(level);
+        RopeCircuit circuit = data.circuitAt(wheel(level, pos));
+        if (circuit == null) throw error("command.no_circuit");
+        if (circuit.linkedTo() != null && data.circuit(circuit.linkedTo()) != null) circuit = data.circuit(circuit.linkedTo());
+        int removed = data.clear(level, Objects.requireNonNull(circuit));
+        source.sendSuccess(() -> Ropeways.CONSTANTS.translatable("command.clear.success", removed), true);
+        return removed;
     }
 
     private static void rollback(List<RopeCircuit> circuits, List<RopewayContraptionEntity> copies) {

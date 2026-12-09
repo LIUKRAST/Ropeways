@@ -21,6 +21,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
+import net.liukrast.ropeways.world.level.ropeway.SubLevelCarriers;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 @OnlyIn(Dist.CLIENT)
 public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEntity> {
@@ -32,8 +35,36 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
     @Override
     protected void renderSafe(CableGripBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
         VertexConsumer vc = buffer.getBuffer(RenderType.cutout());
-        CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_ARM.get(be.getBlockState()), be.getBlockState()).light(light).renderInto(ms, vc);
-        CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_JAW.get(be.getBlockState()), be.getBlockState()).light(light).renderInto(ms, vc);
+        SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_ARM.get(be.getBlockState()), be.getBlockState());
+        SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_JAW.get(be.getBlockState()), be.getBlockState());
+        CableGripPose pose = subLevelPose(be, partialTicks);
+        if (pose != null) {
+            arm.rotateAround(pose.arm(), PIVOT_X, PIVOT_Y, PIVOT_Z);
+            jaw.rotateAround(pose.jaw(), PIVOT_X, PIVOT_Y, PIVOT_Z);
+        }
+        arm.light(light).renderInto(ms, vc);
+        jaw.light(light).renderInto(ms, vc);
+    }
+
+    @Nullable
+    private static CableGripPose subLevelPose(CableGripBlockEntity be, float pt) {
+        Vec3 rope = be.ropeDirection(pt), heading = be.ropeHeading(pt);
+        SubLevelCarriers.Backend backend = SubLevelCarriers.backend();
+        if (rope == null || heading == null || backend == null || be.getLevel() == null) return null;
+        Quaternionf orientation = backend.orientation(be.getLevel(), be.getBlockPos(), pt);
+        if (orientation != null) {
+            Quaternionf inverse = new Quaternionf(orientation).conjugate();
+            rope = rotate(inverse, rope);
+            heading = rotate(inverse, heading);
+        }
+        Vec3 flat = new Vec3(heading.x, 0, heading.z);
+        if (flat.lengthSqr() < 1e-8) return null;
+        return CableGripPose.of(rope.scale(MODEL_FORWARD), flat.normalize().scale(MODEL_FORWARD));
+    }
+
+    private static Vec3 rotate(Quaternionf q, Vec3 v) {
+        Vector3f r = q.transform(new Vector3f((float) v.x, (float) v.y, (float) v.z));
+        return new Vec3(r.x, r.y, r.z);
     }
 
     public static void renderInContraption(MovementContext context, VirtualRenderWorld renderWorld, ContraptionMatrices matrices, MultiBufferSource buffer) {

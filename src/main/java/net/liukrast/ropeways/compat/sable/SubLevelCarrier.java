@@ -19,8 +19,10 @@ final class SubLevelCarrier {
     float yaw;
     @Nullable List<RopeNode> nodes;
     @Nullable GenericConstraintHandle handle;
+    @Nullable Boolean forceLoaded;
     double swingAngle = Double.NaN;
     double swingDamping = Double.NaN;
+    double swingStiffness = Double.NaN;
 
     SubLevelCarrier(UUID id, List<Attachment> attachments, float initialHeading, float yaw) {
         this.id = id;

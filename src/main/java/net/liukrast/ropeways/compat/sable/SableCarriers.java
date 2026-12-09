@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.physics.constraint.ConstraintJointAxis;
 import dev.ryanhcode.sable.api.physics.constraint.GenericConstraintConfiguration;
 import dev.ryanhcode.sable.api.physics.constraint.GenericConstraintHandle;
+import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelObserver;
@@ -33,12 +34,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Unit;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
+import org.joml.Quaternionf;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 
 import java.util.*;
 
@@ -46,6 +51,7 @@ public final class SableCarriers implements SubLevelObserver {
     private static final String KEY = Ropeways.CONSTANTS.getModId() + ":carrier";
     private static final Map<Level, SableCarriers> BY_LEVEL = new HashMap<>();
     static final SubLevelCarriers.Backend BACKEND = new Backend();
+    static final SubLevelLoadingTicketType<Unit> TICKET = SubLevelLoadingTicketType.create(Ropeways.CONSTANTS.id("cable_car"), Unit.CODEC);
 
     private final ServerLevel level;
     private final ServerSubLevelContainer container;
@@ -106,12 +112,37 @@ public final class SableCarriers implements SubLevelObserver {
                 release(subLevel, carrier);
                 continue;
             }
+            updateGrips(data, carrier);
+            keepLoaded(subLevel, carrier, true);
             RopeCircuit primary = data.circuit(carrier.attachments.getFirst().circuit());
             if (primary != null && primary.nodes() != carrier.nodes) {
                 if (carrier.nodes != null) keepHeadingContinuous(subLevel, carrier, primary);
                 carrier.nodes = primary.nodes();
             }
         }
+    }
+
+    private void keepLoaded(ServerSubLevel subLevel, SubLevelCarrier carrier, boolean keep) {
+        if (carrier.forceLoaded != null && carrier.forceLoaded == keep) return;
+        if (keep) container.addForceLoadTicket(subLevel, TICKET, Unit.INSTANCE);
+        else container.removeForceLoadTicket(subLevel, TICKET, Unit.INSTANCE);
+        carrier.forceLoaded = keep;
+    }
+
+    private void updateGrips(RopewaySavedData data, SubLevelCarrier carrier) {
+        for (Attachment attachment : carrier.attachments) {
+            RopeCircuit circuit = data.circuit(attachment.circuit());
+            RopeCircuit.Carrier entry = circuit == null ? null : circuit.carrier(carrier.id);
+            if (entry == null || !(level.getBlockEntity(BlockPos.containing(attachment.clamp())) instanceof CableGripBlockEntity grip)) continue;
+            double s = circuit.sOf(entry);
+            Vec3 heading = circuit.path().heading(s);
+            if (heading != null) grip.setRope(circuit.path().direction(s), heading);
+        }
+    }
+
+    private void clearGrips(SubLevelCarrier carrier) {
+        for (Attachment attachment : carrier.attachments)
+            if (level.getBlockEntity(BlockPos.containing(attachment.clamp())) instanceof CableGripBlockEntity grip) grip.setRope(null, null);
     }
 
     private void loadPending() {
@@ -171,15 +202,19 @@ public final class SableCarriers implements SubLevelObserver {
             Vector3d local = new Vector3d(clamp.x, clamp.y, clamp.z);
             Quaterniond orientation = new Quaterniond().rotationY(Math.toRadians(carrier.yaw));
 
-            double swingAngle = RopewaysConfig.maxSwingAngle(), swingDamping = RopewaysConfig.swingDamping();
+            double swingAngle = RopewaysConfig.maxSwingAngle(), swingDamping = RopewaysConfig.swingDamping(), swingStiffness = RopewaysConfig.swingStiffness();
             boolean reconfigure = carrier.handle != null && carrier.handle.isValid()
-                    && (swingAngle != carrier.swingAngle || swingDamping != carrier.swingDamping);
+                    && (swingAngle != carrier.swingAngle || swingDamping != carrier.swingDamping || swingStiffness != carrier.swingStiffness);
             if (reconfigure) carrier.dropHandle();
             if (carrier.handle == null || !carrier.handle.isValid()) {
                 if (!reconfigure) teleport(pipeline, subLevel, anchor, local, orientation);
-                carrier.handle = attach(pipeline, subLevel, carrier, anchor, local, orientation, swingAngle, swingDamping);
+                double gravity = Math.abs(DimensionPhysicsData.getGravity(level).y());
+                double stiffness = swingStiffness + gravity / pendulumLength(subLevel, clamp);
+                double damping = 2 * swingDamping * Math.sqrt(stiffness);
+                carrier.handle = attach(pipeline, subLevel, carrier, anchor, local, orientation, swingAngle, swingStiffness, damping);
                 carrier.swingAngle = swingAngle;
                 carrier.swingDamping = swingDamping;
+                carrier.swingStiffness = swingStiffness;
             } else {
                 carrier.handle.setFrame1(anchor, orientation);
             }
@@ -189,7 +224,7 @@ public final class SableCarriers implements SubLevelObserver {
 
     @Nullable
     private static GenericConstraintHandle attach(PhysicsPipeline pipeline, ServerSubLevel subLevel, SubLevelCarrier carrier, Vector3d anchor, Vector3d local,
-                                                  Quaterniond orientation, double swingAngle, double swingDamping) {
+                                                  Quaterniond orientation, double swingAngle, double swingStiffness, double swingDamping) {
         Set<ConstraintJointAxis> swing = swingAngle > 0 ? carrier.swingAxes() : EnumSet.noneOf(ConstraintJointAxis.class);
         EnumSet<ConstraintJointAxis> locked = EnumSet.allOf(ConstraintJointAxis.class);
         locked.removeAll(swing);
@@ -199,9 +234,15 @@ public final class SableCarriers implements SubLevelObserver {
         double limit = Math.toRadians(swingAngle);
         for (ConstraintJointAxis axis : swing) {
             handle.setLimit(axis, -limit, limit);
-            handle.setMotor(axis, 0, 0, swingDamping, false, 0);
+            handle.setMotor(axis, 0, swingStiffness, swingDamping, false, 0);
         }
         return handle;
+    }
+
+    private static double pendulumLength(ServerSubLevel subLevel, Vec3 clamp) {
+        Vector3dc center = subLevel.getMassTracker().getCenterOfMass();
+        if (center == null) return 1;
+        return Math.max(0.25, clamp.y - center.y());
     }
 
     private static void teleport(PhysicsPipeline pipeline, ServerSubLevel subLevel, Vector3d anchor, Vector3d local, Quaterniond orientation) {
@@ -235,6 +276,9 @@ public final class SableCarriers implements SubLevelObserver {
 
     private void release(ServerSubLevel subLevel, SubLevelCarrier carrier) {
         carriers.remove(carrier.id);
+        carrier.forceLoaded = null;
+        keepLoaded(subLevel, carrier, false);
+        clearGrips(carrier);
         carrier.dropHandle();
         CompoundTag tag = subLevel.getUserDataTag();
         if (tag != null) tag.remove(KEY);
@@ -301,6 +345,17 @@ public final class SableCarriers implements SubLevelObserver {
                 attachments.add(new Attachment(attachment.circuit(), attachment.u(), attachment.clamp().add(plotAnchor)));
             carriers.register(subLevel, new SubLevelCarrier(subLevel.getUniqueId(), attachments, (float) plan.heading(), 0));
             return subLevel.getUniqueId();
+        }
+
+        @Override
+        @Nullable
+        public Quaternionf orientation(Level level, BlockPos pos, float partialTicks) {
+            SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
+            if (subLevel == null) return null;
+            Quaterniond from = new Quaterniond(subLevel.lastPose().orientation());
+            Quaterniond to = new Quaterniond(subLevel.logicalPose().orientation());
+            Quaterniond mixed = from.slerp(to, partialTicks);
+            return new Quaternionf((float) mixed.x, (float) mixed.y, (float) mixed.z, (float) mixed.w);
         }
 
         private static double radius(BoundingBox3ic bounds, BlockPos grip) {

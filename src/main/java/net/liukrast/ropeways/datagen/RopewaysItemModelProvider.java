@@ -53,6 +53,7 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
         basicItem(RopewaysItems.CABLE.get());
 
         getBuilder("cable_car_controls").parent(unchecked("block/cable_car_controls/block"));
+        getBuilder("cable_car_depot").parent(unchecked("block/cable_car_depot/block"));
         getBuilder("snow_groomer").parent(unchecked("block/snow_groomer/item"));
         getBuilder("snow_cannon").parent(unchecked("block/snow_cannon/block"));
         withExistingParent("snow_cannon_turret", mcLoc("block/block"))

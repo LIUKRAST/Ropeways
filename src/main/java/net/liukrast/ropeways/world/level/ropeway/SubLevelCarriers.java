@@ -1,11 +1,11 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
 import com.simibubi.create.content.contraptions.AssemblyException;
-import net.liukrast.ropeways.RopewaysConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
 
 import java.util.Collection;
 import java.util.UUID;
@@ -19,6 +19,9 @@ public final class SubLevelCarriers {
         void attach(ServerLevel level, BlockPos grip) throws AssemblyException;
 
         UUID assemble(ServerLevel level, BlockPos anchor, Collection<BlockPos> blocks, CarrierPlan plan);
+
+        @Nullable
+        Quaternionf orientation(Level level, BlockPos pos, float partialTicks);
     }
 
     @Nullable private static Backend backend;
@@ -32,10 +35,5 @@ public final class SubLevelCarriers {
     @Nullable
     public static Backend backend() {
         return backend;
-    }
-
-    @Nullable
-    public static Backend active() {
-        return backend != null && RopewaysConfig.subLevelCarriers() ? backend : null;
     }
 }

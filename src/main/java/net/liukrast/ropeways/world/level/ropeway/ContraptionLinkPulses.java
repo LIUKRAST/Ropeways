@@ -7,6 +7,7 @@ import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 import net.createmod.catnip.data.Couple;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
+import net.liukrast.ropeways.world.level.block.state.properties.ControlsMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -24,13 +25,14 @@ import java.util.WeakHashMap;
 
 public final class ContraptionLinkPulses {
     private static final Map<Level, List<Pulse>> PULSES = new WeakHashMap<>();
+    private static final int HOLD_TICKS = 3;
 
     private ContraptionLinkPulses() {}
 
     private static final class Pulse implements IRedstoneLinkable {
         private final AbstractContraptionEntity entity;
         private final BlockPos localPos;
-        private final BlockPos location;
+        private BlockPos location;
         private final Couple<Frequency> key;
         private int ticks = RopewaysConfig.controlsPulse();
 
@@ -71,15 +73,25 @@ public final class ContraptionLinkPulses {
     }
 
     public static void press(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, @Nullable CompoundTag nbt) {
+        signal(level, entity, localPos, location, nbt, RopewaysConfig.controlsPulse());
+    }
+
+    public static void hold(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, @Nullable CompoundTag nbt) {
+        signal(level, entity, localPos, location, nbt, HOLD_TICKS);
+    }
+
+    private static void signal(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, @Nullable CompoundTag nbt, int ticks) {
         Couple<Frequency> key = frequencies(level, nbt);
         List<Pulse> pulses = PULSES.computeIfAbsent(level, l -> new ArrayList<>());
         for (Pulse pulse : pulses) {
             if (pulse.entity == entity && pulse.localPos.equals(localPos) && pulse.key.equals(key)) {
-                pulse.ticks = RopewaysConfig.controlsPulse();
+                pulse.ticks = Math.max(pulse.ticks, ticks);
+                pulse.location = location;
                 return;
             }
         }
         Pulse pulse = new Pulse(entity, localPos, location, key);
+        pulse.ticks = ticks;
         pulses.add(pulse);
         Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(level, pulse);
     }
@@ -103,8 +115,9 @@ public final class ContraptionLinkPulses {
         if (!entity.isAlive() || entity.getContraption() == null) return;
         StructureBlockInfo info = entity.getContraption().getBlocks().get(pulse.localPos);
         if (info == null || !(info.state().getBlock() instanceof CableCarControlsBlock) || !info.state().getValue(CableCarControlsBlock.POWERED)) return;
+        if (ControlsMode.of(info.nbt()) == ControlsMode.LEVER) return;
         entity.setBlock(pulse.localPos, new StructureBlockInfo(info.pos(), info.state().setValue(CableCarControlsBlock.POWERED, false), info.nbt()));
-        CableCarControlsBlock.playClick(level, BlockPos.containing(entity.toGlobalVector(Vec3.atCenterOf(pulse.localPos), 1)), false);
+        CableCarControlsBlock.playClick(level, BlockPos.containing(entity.toGlobalVector(Vec3.atCenterOf(pulse.localPos), 1)), false, ControlsMode.BUTTON);
     }
 
     private static Couple<Frequency> frequencies(ServerLevel level, @Nullable CompoundTag nbt) {

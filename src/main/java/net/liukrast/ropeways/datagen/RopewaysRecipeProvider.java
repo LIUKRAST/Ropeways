@@ -97,6 +97,13 @@ public class RopewaysRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_redstone_link", has(AllBlocks.REDSTONE_LINK.get()))
                 .save(output);
 
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.TRANSPORTATION, RopewaysBlocks.CABLE_CAR_DEPOT.get())
+                .requires(AllBlocks.SCHEMATICANNON.get())
+                .requires(AllBlocks.ANDESITE_CASING.get())
+                .requires(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.WHITE).get())
+                .unlockedBy("has_schematicannon", has(AllBlocks.SCHEMATICANNON.get()))
+                .save(output);
+
         ShapedRecipeBuilder.shaped(RecipeCategory.TRANSPORTATION, RopewaysBlocks.SNOW_GROOMER.get())
                 .pattern("P")
                 .pattern("I")

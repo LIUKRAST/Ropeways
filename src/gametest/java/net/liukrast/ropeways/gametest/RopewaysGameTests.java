@@ -352,6 +352,35 @@ public class RopewaysGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)
+    public static void clearRemovesCarriersWithoutBlocks(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 4, 4), b = new BlockPos(4, 4, 16), grip = new BlockPos(6, 3, 10);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        carrier(helper, grip);
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    circuit[0] = link(helper, a, b);
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("carrier not assembled");
+                })
+                .thenExecute(() -> {
+                    int removed = RopewaySavedData.get(helper.getLevel()).clear(helper.getLevel(), circuit[0]);
+                    if (removed != 1) throw new GameTestAssertException("clear removed " + removed + " carriers");
+                })
+                .thenExecuteAfter(5, () -> {
+                    if (!carriers(helper).isEmpty()) throw new GameTestAssertException("carrier still there");
+                    if (!circuit[0].carriers().isEmpty()) throw new GameTestAssertException("circuit still holds carriers");
+                    if (gripBlocks(helper) != 0) throw new GameTestAssertException("clear placed blocks back");
+                    if (!helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(8)).isEmpty())
+                        throw new GameTestAssertException("clear dropped items");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
     public static void brokenCircuitDisassemblesCarriers(GameTestHelper helper) {
         BlockPos a = new BlockPos(4, 4, 4), b = new BlockPos(4, 4, 16), grip = new BlockPos(6, 3, 10);
         bullwheel(helper, a, Direction.Axis.Y);
@@ -421,6 +450,54 @@ public class RopewaysGameTests {
                     if (stats[5] <= 0) throw new GameTestAssertException("circuit never moved");
                     if (stats[3] - stats[2] < 3) throw new GameTestAssertException("carrier did not go around the loop, y " + stats[2] + ".." + stats[3]);
                     if (stats[1] > 1) throw new GameTestAssertException("carrier yaw changed by " + stats[1] + " deg");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 1600)
+    public static void depotBuildsAndDismantlesCableCars(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4), grip = new BlockPos(10, 3, 4);
+        BlockPos motor = a.north(), depot = new BlockPos(10, 1, 7), chest = depot.east();
+        bullwheel(helper, a, Direction.Axis.Z);
+        bullwheel(helper, b, Direction.Axis.Z);
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.SOUTH));
+        carrier(helper, grip);
+        helper.setBlock(depot, RopewaysBlocks.CABLE_CAR_DEPOT.get().defaultBlockState());
+        helper.setBlock(chest, Blocks.CHEST);
+        var inventory = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chest);
+        inventory.setItem(0, new ItemStack(Blocks.OAK_PLANKS, 10));
+        inventory.setItem(1, new ItemStack(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get(), 10));
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(64);
+                    link(helper, a, b);
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("model not assembled");
+                })
+                .thenExecute(() -> ((net.liukrast.ropeways.world.level.block.entity.CableCarDepotBlockEntity) helper.getBlockEntity(depot)).target.setValue(3))
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 3) throw new GameTestAssertException("depot built " + (carriers(helper).size() - 1) + " of 2 cable cars");
+                })
+                .thenExecute(() -> {
+                    if (inventory.getItem(0).getCount() != 8 || inventory.getItem(1).getCount() != 8)
+                        throw new GameTestAssertException("wrong materials used: " + inventory.getItem(0) + ", " + inventory.getItem(1));
+                    if (((net.liukrast.ropeways.world.level.block.entity.CableCarDepotBlockEntity) helper.getBlockEntity(depot)).preview().size() != 3)
+                        throw new GameTestAssertException("preview does not show 3 cable cars");
+                    ((net.liukrast.ropeways.world.level.block.entity.CableCarDepotBlockEntity) helper.getBlockEntity(depot)).target.setValue(1);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("depot left " + carriers(helper).size() + " cable cars");
+                })
+                .thenExecute(() -> {
+                    int planks = 0, grips = 0;
+                    for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                        ItemStack stack = inventory.getItem(slot);
+                        if (stack.is(Blocks.OAK_PLANKS.asItem())) planks += stack.getCount();
+                        if (stack.is(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get().asItem())) grips += stack.getCount();
+                    }
+                    if (planks != 10 || grips != 10) throw new GameTestAssertException("materials not returned: " + planks + " planks, " + grips + " grips");
                 })
                 .thenSucceed();
     }
@@ -863,6 +940,93 @@ public class RopewaysGameTests {
                         throw new GameTestAssertException("receiver still powered after the pulse");
                 })
                 .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void placedCableCarControlsPowerNeighbours(GameTestHelper helper) {
+        BlockPos button = new BlockPos(2, 2, 2), lamp = button.east(), behind = button.south(), behindLamp = behind.south();
+        helper.setBlock(behind, Blocks.STONE);
+        helper.setBlock(behindLamp, Blocks.REDSTONE_LAMP);
+        helper.setBlock(button, RopewaysBlocks.CABLE_CAR_CONTROLS.get().defaultBlockState().setValue(CableCarControlsBlock.FACING, Direction.NORTH));
+        helper.setBlock(lamp, Blocks.REDSTONE_LAMP);
+        Runnable click = () -> {
+            var level = helper.getLevel();
+            BlockPos pos = helper.absolutePos(button);
+            level.getBlockState(pos).useWithoutItem(level, helper.makeMockPlayer(GameType.SURVIVAL),
+                    new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false));
+        };
+        helper.startSequence()
+                .thenExecuteAfter(2, click)
+                .thenExecuteAfter(2, () -> {
+                    if (!helper.getBlockState(lamp).getValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT))
+                        throw new GameTestAssertException("button did not power the lamp next to it");
+                    if (!helper.getBlockState(behindLamp).getValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT))
+                        throw new GameTestAssertException("button did not strongly power the block it is attached to");
+                })
+                .thenExecuteAfter(RopewaysConfig.controlsPulse() + 6, () -> {
+                    if (helper.getBlockState(button).getValue(CableCarControlsBlock.POWERED))
+                        throw new GameTestAssertException("button stayed pressed");
+                    var controls = (net.liukrast.ropeways.world.level.block.entity.CableCarControlsBlockEntity) helper.getBlockEntity(button);
+                    var mode = controls.getBehaviour(com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour.TYPE);
+                    ((com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour) mode).setValue(1);
+                })
+                .thenExecuteAfter(2, click)
+                .thenExecuteAfter(RopewaysConfig.controlsPulse() + 6, () -> {
+                    if (!helper.getBlockState(button).getValue(CableCarControlsBlock.POWERED))
+                        throw new GameTestAssertException("lever did not stay on");
+                    if (!helper.getBlockState(lamp).getValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT))
+                        throw new GameTestAssertException("lever does not power the lamp");
+                })
+                .thenExecute(click)
+                .thenExecuteAfter(6, () -> {
+                    if (helper.getBlockState(button).getValue(CableCarControlsBlock.POWERED))
+                        throw new GameTestAssertException("lever did not turn off");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void valueBoxesCanBeClicked(GameTestHelper helper) {
+        BlockPos grip = new BlockPos(6, 2, 2);
+        List<BlockPos> positions = new ArrayList<>(List.of(grip));
+        int x = 2;
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            BlockPos controls = new BlockPos(x, 2, 8);
+            x += 3;
+            helper.setBlock(controls, RopewaysBlocks.CABLE_CAR_CONTROLS.get().defaultBlockState().setValue(CableCarControlsBlock.FACING, facing));
+            positions.add(controls);
+        }
+        helper.setBlock(grip, RopewaysBlocks.CABLE_GRIPS.get(DyeColor.WHITE).get().defaultBlockState());
+        StringBuilder report = new StringBuilder();
+        for (BlockPos local : positions) {
+            BlockPos pos = helper.absolutePos(local);
+            var be = (com.simibubi.create.foundation.blockEntity.SmartBlockEntity) helper.getLevel().getBlockEntity(pos);
+            for (var behaviour : be.getAllBehaviours()) {
+                if (!(behaviour instanceof com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour value)) continue;
+                for (Direction face : Direction.Plane.HORIZONTAL) {
+                    var slot = value.getSlotPositioning();
+                    if (slot instanceof com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform.Sided sided) {
+                        if (face.getAxis() != Direction.Axis.Z) continue;
+                        sided.fromSide(face);
+                    } else if (face != be.getBlockState().getValue(CableCarControlsBlock.FACING)) continue;
+                    Vec3 offset = slot.getLocalOffset(helper.getLevel(), pos, be.getBlockState());
+                    Vec3 target = Vec3.atLowerCornerOf(pos).add(offset);
+                    Vec3 normal = Vec3.atLowerCornerOf(face.getNormal());
+                    var hit = helper.getLevel().clip(new net.minecraft.world.level.ClipContext(target.add(normal.scale(2)), target.subtract(normal.scale(0.5)),
+                            net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                    report.append(local).append(' ').append(face).append(" offset=").append(offset.scale(16)).append(" hit=")
+                            .append(hit.getLocation().subtract(Vec3.atLowerCornerOf(pos)).scale(16)).append(" face=").append(hit.getDirection())
+                            .append(" ok=").append(hit.getBlockPos().equals(pos) && value.testHit(hit.getLocation()));
+                    var player = helper.makeMockPlayer(GameType.SURVIVAL);
+                    var event = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+                            player, InteractionHand.MAIN_HAND, pos, hit));
+                    report.append(" handled=").append(event.isCanceled()).append('\n');
+                }
+            }
+        }
+        LOGGER.info("[ropeways-test] value boxes:\n{}", report);
+        if (report.toString().contains("ok=false") || report.toString().contains("handled=false") || report.isEmpty()) throw new GameTestAssertException("value box not clickable:\n" + report);
+        helper.succeed();
     }
 
     @GameTest(template = "empty")

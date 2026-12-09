@@ -50,6 +50,8 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
                 .rotationY(((int) state.getValue(CableCarControlsBlock.FACING).toYRot() + 180) % 360)
                 .build());
 
+        simpleBlock(RopewaysBlocks.CABLE_CAR_DEPOT.get(), new ModelFile.ExistingModelFile(modLoc("block/cable_car_depot/block"), models().existingFileHelper));
+
         getVariantBuilder(RopewaysBlocks.SNOW_GROOMER.get()).forAllStates(state -> ConfiguredModel.builder()
                 .modelFile(new ModelFile.ExistingModelFile(modLoc("block/snow_groomer/block"), models().existingFileHelper))
                 .rotationY(((int) state.getValue(SnowGroomerBlock.FACING).toYRot() + 180) % 360)
