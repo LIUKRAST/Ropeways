@@ -27,10 +27,18 @@ public final class SableSnowGroomer {
         Vec3 center = Vec3.atBottomCenterOf(groomer.getBlockPos()).add(0, blade, 0).add(forward.scale(BLADE_FRONT));
         Vec3[] previous = groomer.getLastBlade();
         Vec3[] current = new Vec3[BLADE_SPAN.length];
+        Vec3[] from = new Vec3[BLADE_SPAN.length];
+        int groomed = 0;
         for (int i = 0; i < BLADE_SPAN.length; i++) {
             current[i] = Sable.HELPER.projectOutOfSubLevel(level, center.add(side.scale(BLADE_SPAN[i])));
-            Vec3 from = previous == null || previous[i].distanceTo(current[i]) > MAX_JUMP ? current[i] : previous[i];
-            SnowGrooming.groomPath(level, from, current[i], 1 - blade);
+            from[i] = previous == null || previous[i].distanceTo(current[i]) > MAX_JUMP ? current[i] : previous[i];
+            groomed += SnowGrooming.groomPath(level, from[i], current[i], 1 - blade);
+        }
+        if (groomed > 0) {
+            int last = BLADE_SPAN.length - 1;
+            Vec3 across = current[last].subtract(current[0]);
+            SnowGrooming.softenPath(level, from[0], current[0], across.reverse());
+            SnowGrooming.softenPath(level, from[last], current[last], across);
         }
         groomer.setLastBlade(current);
     }

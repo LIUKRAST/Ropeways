@@ -1126,6 +1126,34 @@ public class RopewaysGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty")
+    public static void snowGroomingSoftensTheSides(GameTestHelper helper) {
+        int cut = 4;
+        for (int x = 2; x <= 8; x++)
+            for (int z = 0; z <= 8; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+                for (int y = 2; y <= 3; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.SNOW_BLOCK.defaultBlockState());
+            }
+        Vec3 from = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, cut))).add(-.5, .25, 0);
+        Vec3 to = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, cut))).add(.49, .25, 0);
+        Vec3 side = new Vec3(0, 0, 1);
+        for (double offset : new double[]{-.45, 0, .45})
+            SnowGrooming.groomPath(helper.getLevel(), from.add(side.scale(offset)), to.add(side.scale(offset)), 1);
+        SnowGrooming.softenPath(helper.getLevel(), from.add(side.scale(.45)), to.add(side.scale(.45)), side);
+        SnowGrooming.softenPath(helper.getLevel(), from.subtract(side.scale(.45)), to.subtract(side.scale(.45)), side.reverse());
+
+        for (int x = 2; x <= 8; x++)
+            for (int z = 0; z <= 8; z++) {
+                int height = 0;
+                for (int y = 2; y <= 4; y++) height += SnowGrooming.layers(helper.getBlockState(new BlockPos(x, y, z)));
+                int d = Math.abs(z - cut);
+                int expected = d <= 3 ? 2 + 4 * d : 16;
+                if (height != expected)
+                    throw new GameTestAssertException("snow at x=" + x + " z=" + z + " is " + height + " layers, expected " + expected);
+            }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void placedStructureFormsCircuit(GameTestHelper helper) {
         BlockPos a = new BlockPos(4, 4, 4), b = new BlockPos(12, 4, 4), corner = new BlockPos(2, 3, 2);

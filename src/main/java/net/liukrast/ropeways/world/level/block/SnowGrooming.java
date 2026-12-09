@@ -12,6 +12,10 @@ import net.minecraft.world.phys.Vec3;
 
 public final class SnowGrooming {
     private static final double STEP = .25;
+    private static final double SOFTEN_STEP = .5;
+    private static final int SOFTEN_RADIUS = 3;
+    private static final int SOFTEN_RISE = 4;
+    private static final int SOFTEN_SCAN = 4;
 
     private SnowGrooming() {}
 
@@ -31,6 +35,42 @@ public final class SnowGrooming {
         for (BlockPos above = cell.above(); above.getY() < blade.y + clearance; above = above.above())
             if (level.isLoaded(above) && groom(level, above, 0)) groomed++;
         return groomed;
+    }
+
+    public static int softenPath(Level level, Vec3 from, Vec3 to, Vec3 outward) {
+        Vec3 side = new Vec3(outward.x, 0, outward.z);
+        if (side.lengthSqr() < 1.0E-8) return 0;
+        side = side.normalize();
+        int steps = Math.max(1, Mth.ceil(from.distanceTo(to) / SOFTEN_STEP));
+        int softened = 0;
+        for (int i = 0; i <= steps; i++)
+            softened += soften(level, from.lerp(to, i / (double) steps), side);
+        return softened;
+    }
+
+    public static int soften(Level level, Vec3 edge, Vec3 side) {
+        int surface = Mth.floor(edge.y * SnowLayerBlock.MAX_HEIGHT);
+        int softened = 0;
+        for (int d = 1; d <= SOFTEN_RADIUS; d++) {
+            Vec3 at = edge.add(side.scale(d - .5));
+            softened += trimColumn(level, Mth.floor(at.x), Mth.floor(at.z), surface + d * SOFTEN_RISE);
+        }
+        return softened;
+    }
+
+    private static int trimColumn(Level level, int x, int z, int limit) {
+        int bottom = Math.floorDiv(limit, SnowLayerBlock.MAX_HEIGHT);
+        int trimmed = 0;
+        for (int y = bottom; y <= bottom + SOFTEN_SCAN; y++) {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!level.isLoaded(pos)) return trimmed;
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) continue;
+            if (layers(state) == 0) return trimmed;
+            int keep = Mth.clamp(limit - y * SnowLayerBlock.MAX_HEIGHT, 0, SnowLayerBlock.MAX_HEIGHT);
+            if (groom(level, pos, keep)) trimmed++;
+        }
+        return trimmed;
     }
 
     public static boolean isGroomable(BlockState state) {
