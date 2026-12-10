@@ -107,6 +107,7 @@ public class RopewaySavedData extends SavedData {
             }
             circuit.tick(time, master);
         }
+        for (RopeCircuit circuit : circuits.values()) RollerSounds.play(level, circuit);
         for (RopeCircuit circuit : circuits.values())
             if (circuit.consumeSyncNeeded() || time % RopewaysConfig.syncInterval() == 0)
                 PacketDistributor.sendToPlayersInDimension(level, circuit.syncPayload(time));
@@ -245,13 +246,27 @@ public class RopewaySavedData extends SavedData {
         setDirty();
     }
 
+    public boolean acceptsNode(Level level, RopeNode replacement) {
+        RopeCircuit circuit = circuitAt(replacement.pos());
+        if (circuit == null) return true;
+        List<RopeNode> nodes = circuit.nodes().isEmpty() ? null : collectLoop(level, circuit.nodes().getFirst().pos());
+        if (nodes == null) nodes = collectLoop(level, replacement.pos());
+        if (nodes == null) return true;
+        List<RopeNode> changed = new ArrayList<>(nodes.size());
+        for (RopeNode node : nodes) changed.add(node.pos().equals(replacement.pos()) && !node.virtual() ? replacement : node);
+        return circuit.accepts(changed);
+    }
+
     public boolean refreshNode(Level level, BlockPos pos) {
         RopeCircuit circuit = circuitAt(pos);
         if (circuit == null) return true;
         List<RopeNode> nodes = circuit.nodes().isEmpty() ? null : collectLoop(level, circuit.nodes().getFirst().pos());
         if (nodes == null) nodes = collectLoop(level, pos);
         if (nodes == null) return true;
+        List<RopeNode> old = circuit.nodes();
         if (!circuit.setNodes(nodes)) return false;
+        for (RopeNode node : old) byNode.remove(node.pos(), circuit.id());
+        for (RopeNode node : circuit.nodes()) byNode.put(node.pos(), circuit.id());
         setDirty();
         return true;
     }

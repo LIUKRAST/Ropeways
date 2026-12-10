@@ -11,7 +11,7 @@ import net.liukrast.ropeways.client.renderer.blockentity.SnowGroomerRenderer;
 import net.liukrast.ropeways.client.renderer.blockentity.SheaveRenderer;
 import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.CableCarControlsBlockEntity;
-import net.liukrast.ropeways.world.level.block.entity.CableCarDepotBlockEntity;
+import net.liukrast.ropeways.world.level.block.entity.CableCarPrinterBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.SnowCannonTurretBlockEntity;
 import net.liukrast.ropeways.world.level.block.entity.SnowCannonBlockEntity;
@@ -40,7 +40,7 @@ public class RopewaysBlockEntityTypes {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CableCarControlsBlockEntity>> CABLE_CAR_CONTROLS = REGISTER.register("cable_car_controls", () -> BlockEntityType.Builder.of(CableCarControlsBlockEntity::new, RopewaysBlocks.CABLE_CAR_CONTROLS.get()).build(null));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CableCarDepotBlockEntity>> CABLE_CAR_DEPOT = REGISTER.register("cable_car_depot", () -> BlockEntityType.Builder.of(CableCarDepotBlockEntity::new, RopewaysBlocks.CABLE_CAR_DEPOT.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CableCarPrinterBlockEntity>> CABLE_CAR_PRINTER = REGISTER.register("cable_car_printer", () -> BlockEntityType.Builder.of(CableCarPrinterBlockEntity::new, RopewaysBlocks.CABLE_CAR_PRINTER.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SnowGroomerBlockEntity>> SNOW_GROOMER = REGISTER.register("snow_groomer", () -> BlockEntityType.Builder.of(SnowGroomerBlockEntity::new, RopewaysBlocks.SNOW_GROOMER.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SnowCannonTurretBlockEntity>> SNOW_CANNON_TURRET = REGISTER.register("snow_cannon_turret", () -> BlockEntityType.Builder.of(SnowCannonTurretBlockEntity::new, RopewaysBlocks.SNOW_CANNON_TURRET.get()).build(null));
@@ -59,7 +59,7 @@ public class RopewaysBlockEntityTypes {
         event.registerBlockEntityRenderer(CABLE_GRIP.get(), CableGripRenderer::new);
         event.registerBlockEntityRenderer(PISTE_MARKER.get(), PisteMarkerRenderer::new);
         event.registerBlockEntityRenderer(CABLE_CAR_CONTROLS.get(), SmartBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(CABLE_CAR_DEPOT.get(), SmartBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(CABLE_CAR_PRINTER.get(), SmartBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(SNOW_GROOMER.get(), SnowGroomerRenderer::new);
         event.registerBlockEntityRenderer(SNOW_CANNON.get(), SnowCannonRenderer::new);
         event.registerBlockEntityRenderer(SNOW_CANNON_TURRET.get(), SnowCannonTurretRenderer::new);

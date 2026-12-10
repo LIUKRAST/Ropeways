@@ -35,8 +35,8 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
     @Override
     protected void renderSafe(CableGripBlockEntity be, float partialTicks, PoseStack ms, MultiBufferSource buffer, int light, int overlay) {
         VertexConsumer vc = buffer.getBuffer(RenderType.cutout());
-        SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_ARM.get(be.getBlockState()), be.getBlockState());
-        SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_JAW.get(be.getBlockState()), be.getBlockState());
+        SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.gripArm(be.getBlockState()), be.getBlockState());
+        SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.gripClamp(be.getBlockState()), be.getBlockState());
         CableGripPose pose = subLevelPose(be, partialTicks);
         if (pose != null) {
             arm.rotateAround(pose.arm(), PIVOT_X, PIVOT_Y, PIVOT_Z);
@@ -72,8 +72,8 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
         int light = LevelRenderer.getLightColor(renderWorld, context.localPos);
         var pt = AnimationTickHolder.getPartialTicks();
 
-        SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_ARM.get(context.state), context.state);
-        SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.CABLE_GRIP_JAW.get(context.state), context.state);
+        SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.gripArm(context.state), context.state);
+        SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.gripClamp(context.state), context.state);
         arm.transform(matrices.getModel());
         jaw.transform(matrices.getModel());
 

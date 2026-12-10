@@ -2,16 +2,72 @@
   "block.snow_cannon.shoot": {
     "subtitle": "subtitles.ropeways.block.snow_cannon.shoot",
     "sounds": [
-      {"name": "minecraft:block/powder_snow/break1", "volume": 0.6},
-      {"name": "minecraft:block/powder_snow/break2", "volume": 0.6},
-      {"name": "minecraft:block/powder_snow/break3", "volume": 0.6},
-      {"name": "minecraft:block/powder_snow/break4", "volume": 0.6},
-      {"name": "minecraft:block/powder_snow/break5", "volume": 0.6},
-      {"name": "minecraft:block/powder_snow/break6", "volume": 0.6},
-      {"name": "minecraft:block/powder_snow/break7", "volume": 0.6},
-      {"name": "minecraft:entity/wind_charge/wind_burst1", "volume": 0.2},
-      {"name": "minecraft:entity/wind_charge/wind_burst2", "volume": 0.2},
-      {"name": "minecraft:entity/wind_charge/wind_burst3", "volume": 0.2}
+      {
+        "name": "minecraft:block/powder_snow/break1",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block/powder_snow/break2",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block/powder_snow/break3",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block/powder_snow/break4",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block/powder_snow/break5",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block/powder_snow/break6",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block/powder_snow/break7",
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:entity/wind_charge/wind_burst1",
+        "volume": 0.2
+      },
+      {
+        "name": "minecraft:entity/wind_charge/wind_burst2",
+        "volume": 0.2
+      },
+      {
+        "name": "minecraft:entity/wind_charge/wind_burst3",
+        "volume": 0.2
+      }
+    ]
+  },
+  "block.bullwheel.loop": {
+    "subtitle": "subtitles.ropeways.block.bullwheel.loop",
+    "sounds": [
+      {
+        "name": "ropeways:bullwheel_loop",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "block.sheave.roller": {
+    "subtitle": "subtitles.ropeways.block.sheave.roller",
+    "sounds": [
+      {
+        "name": "ropeways:sheave_roller",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "ambient.cable.loop": {
+    "subtitle": "subtitles.ropeways.ambient.cable.loop",
+    "sounds": [
+      {
+        "name": "ropeways:cable_loop"
+      }
     ]
   }
 }

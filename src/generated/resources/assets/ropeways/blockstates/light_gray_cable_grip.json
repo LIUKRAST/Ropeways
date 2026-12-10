@@ -1,10 +1,16 @@
 {
   "variants": {
-    "powered=false": {
-      "model": "ropeways:block/cable_grip/light_gray"
+    "powered=false,style=large": {
+      "model": "ropeways:block/cable_grip/large/light_gray"
     },
-    "powered=true": {
-      "model": "ropeways:block/cable_grip/light_gray"
+    "powered=false,style=standard": {
+      "model": "ropeways:block/cable_grip/standard/light_gray"
+    },
+    "powered=true,style=large": {
+      "model": "ropeways:block/cable_grip/large/light_gray"
+    },
+    "powered=true,style=standard": {
+      "model": "ropeways:block/cable_grip/standard/light_gray"
     }
   }
 }

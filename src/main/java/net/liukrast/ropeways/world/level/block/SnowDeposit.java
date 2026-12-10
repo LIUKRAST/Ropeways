@@ -91,7 +91,7 @@ public final class SnowDeposit {
         return level.setBlock(pos, result, Block.UPDATE_ALL);
     }
 
-    private static boolean accepts(Level level, BlockPos pos, BlockState state) {
+    static boolean accepts(Level level, BlockPos pos, BlockState state) {
         if (state.is(Blocks.SNOW)) return state.getValue(SnowLayerBlock.LAYERS) < SnowLayerBlock.MAX_HEIGHT;
         if (state.getBlock() instanceof PisteMarkerBlock)
             return state.getValue(PisteMarkerBlock.SNOW) < SnowLayerBlock.MAX_HEIGHT
@@ -100,7 +100,7 @@ public final class SnowDeposit {
         return false;
     }
 
-    private static boolean isEmpty(BlockState state) {
+    static boolean isEmpty(BlockState state) {
         return state.canBeReplaced() && state.getFluidState().isEmpty() && !state.is(Blocks.SNOW);
     }
 }

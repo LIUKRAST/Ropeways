@@ -90,8 +90,6 @@ public final class RopeConnectionHandler {
     public static void cycleSize(Level level, RopeLinkBehaviour link, @Nullable Player player) {
         int size = RopeChains.nextRopeSize(link.getRopeSize());
         RopeChains.setRopeSize(level, link, size);
-        if (player != null)
-            player.displayClientMessage(Ropeways.CONSTANTS.translatable("cable.size", size).withStyle(ChatFormatting.GOLD), true);
     }
 
     public static InteractionResult sneakWrench(UseOnContext context) {

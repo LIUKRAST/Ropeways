@@ -1,0 +1,7 @@
+{
+  "parent": "ropeways:block/cable_grip/standard/grip",
+  "textures": {
+    "0": "ropeways:block/cable_grip/standard/light_gray",
+    "particle": "ropeways:block/cable_grip/standard/light_gray"
+  }
+}

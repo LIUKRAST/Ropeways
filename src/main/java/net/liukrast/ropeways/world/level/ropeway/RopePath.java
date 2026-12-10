@@ -17,6 +17,9 @@ public class RopePath {
     private final List<Piece> pieces = new ArrayList<>();
     private final List<RopeGeometry.Wrap> wraps = new ArrayList<>();
     private double[] starts = new double[0];
+    private int[] nodePieces = new int[0];
+    private boolean[] nodeArcs = new boolean[0];
+    private double[] nodeS = new double[0];
     private double cycle;
     private double length;
     private float minFactor = 1;
@@ -55,11 +58,15 @@ public class RopePath {
             path.wraps.add(RopeGeometry.wrap(prev, nodes.get(i), next, windings[i]));
         }
 
+        path.nodePieces = new int[n];
+        path.nodeArcs = new boolean[n];
         for (int i = 0; i < n; i++) {
             RopeNode node = nodes.get(i);
             RopeNode next = nodes.get((i + 1) % n);
             RopeGeometry.Wrap wrap = path.wraps.get(i);
-            if (wrap.arcLength() > 1e-4) path.pieces.add(new Arc(wrap, node.speedFactor()));
+            path.nodePieces[i] = path.pieces.size();
+            path.nodeArcs[i] = wrap.arcLength() > 1e-4;
+            if (path.nodeArcs[i]) path.pieces.add(new Arc(wrap, node.speedFactor()));
             path.addSpan(wrap.out(), path.wraps.get((i + 1) % n).in(), node.speedFactor(), next.speedFactor());
         }
         path.bake();
@@ -103,6 +110,17 @@ public class RopePath {
             minFactor = Math.min(minFactor, p.factor());
             spacingFactor = Math.min(spacingFactor, p instanceof Arc ? p.factor() * 2 / Math.PI : p.factor());
         }
+        nodeS = new double[nodePieces.length];
+        for (int i = 0; i < nodePieces.length; i++) {
+            int k = nodePieces[i];
+            if (k >= pieces.size()) nodeS[i] = 0;
+            else if (nodeArcs[i]) nodeS[i] = starts[k] + pieces.get(k).length() / pieces.get(k).factor() / 2;
+            else nodeS[i] = starts[k];
+        }
+    }
+
+    public double nodeS(int node) {
+        return node < nodeS.length ? nodeS[node] : 0;
     }
 
     public boolean isValid() {

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "create:schematicannon"
+    },
+    {
+      "item": "create:andesite_casing"
+    },
+    {
+      "item": "ropeways:white_cable_grip"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:cable_car_printer"
+  }
+}

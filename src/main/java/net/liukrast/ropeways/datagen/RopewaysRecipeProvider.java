@@ -97,7 +97,7 @@ public class RopewaysRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_redstone_link", has(AllBlocks.REDSTONE_LINK.get()))
                 .save(output);
 
-        ShapelessRecipeBuilder.shapeless(RecipeCategory.TRANSPORTATION, RopewaysBlocks.CABLE_CAR_DEPOT.get())
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.TRANSPORTATION, RopewaysBlocks.CABLE_CAR_PRINTER.get())
                 .requires(AllBlocks.SCHEMATICANNON.get())
                 .requires(AllBlocks.ANDESITE_CASING.get())
                 .requires(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.WHITE).get())

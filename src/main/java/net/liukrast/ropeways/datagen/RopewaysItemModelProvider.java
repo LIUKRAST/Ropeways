@@ -33,10 +33,10 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
         for(var b : RopewaysBlocks.CABLE_GRIPS.entrySet()) {
             String color = b.getKey().getSerializedName();
             withExistingParent(BuiltInRegistries.BLOCK.getKey(b.getValue().get()).getPath(), modLoc("item/cable_grip"))
-                    .texture("particle", modLoc("block/cable_grip/" + color))
+                    .texture("particle", modLoc("block/cable_grip/standard/" + color))
                     .customLoader(CompositeModelBuilder::begin)
-                    .child("arm", nested().parent(unchecked("block/cable_grip/" + color + "_arm")))
-                    .child("jaw", nested().parent(unchecked("block/cable_grip/" + color + "_jaw")))
+                    .child("arm", nested().parent(unchecked("block/cable_grip/standard/" + color + "_arm")))
+                    .child("grip", nested().parent(unchecked("block/cable_grip/standard/" + color + "_grip")))
                     .end();
         }
 
@@ -53,7 +53,7 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
         basicItem(RopewaysItems.CABLE.get());
 
         getBuilder("cable_car_controls").parent(unchecked("block/cable_car_controls/block"));
-        getBuilder("cable_car_depot").parent(unchecked("block/cable_car_depot/block"));
+        getBuilder("cable_car_printer").parent(unchecked("block/cable_car_printer/off"));
         getBuilder("snow_groomer").parent(unchecked("block/snow_groomer/item"));
         getBuilder("snow_cannon").parent(unchecked("block/snow_cannon/block"));
         withExistingParent("snow_cannon_turret", mcLoc("block/block"))

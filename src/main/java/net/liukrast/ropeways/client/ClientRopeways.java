@@ -2,13 +2,18 @@ package net.liukrast.ropeways.client;
 
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
+import net.liukrast.ropeways.world.level.ropeway.RopeNode;
+import net.liukrast.ropeways.world.level.ropeway.RopePath;
+import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -30,6 +35,7 @@ public final class ClientRopeways {
         private double odometerCorrection;
         private final Map<UUID, RopeCircuitSyncPayload.CarrierSync> carriers = new HashMap<>();
         private long receivedAt;
+        private double length = -1;
 
         private ClientCircuit(RopeCircuitSyncPayload state, long now) {
             this.state = state;
@@ -43,6 +49,7 @@ public final class ClientRopeways {
         }
 
         private void update(RopeCircuitSyncPayload next, long now) {
+            if (!next.nodes().equals(state.nodes())) length = -1;
             double oldPhase = phaseAt(now), oldTravel = travelAt(now), oldOdometer = odometerAt(now);
             state = next;
             indexCarriers();
@@ -91,6 +98,24 @@ public final class ClientRopeways {
         public boolean jammed() {
             return state.jammed();
         }
+
+        public List<BlockPos> nodes() {
+            return state.nodes();
+        }
+
+        public int carrierCount() {
+            int count = 0;
+            for (RopeCircuitSyncPayload.CarrierSync c : carriers.values()) if (!c.reserved()) count++;
+            return count;
+        }
+
+        public double length(Level level) {
+            if (length >= 0 || state.nodes().isEmpty()) return Math.max(length, 0);
+            List<RopeNode> nodes = RopewaySavedData.collectLoop(level, state.nodes().getFirst());
+            RopePath path = nodes == null ? null : RopePath.build(nodes);
+            length = path == null || !path.isValid() ? 0 : path.cycle();
+            return length;
+        }
     }
 
     public static void tick() {
@@ -131,6 +156,12 @@ public final class ClientRopeways {
     public static double phaseOf(UUID id) {
         ClientCircuit circuit = circuit(id);
         return circuit == null ? Double.NaN : circuit.phaseAt(ticks);
+    }
+
+    public static List<ClientCircuit> circuits() {
+        List<ClientCircuit> list = new ArrayList<>();
+        for (ClientCircuit circuit : CIRCUITS.values()) if (valid(circuit) != null) list.add(circuit);
+        return list;
     }
 
     @Nullable

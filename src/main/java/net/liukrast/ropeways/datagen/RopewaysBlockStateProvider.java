@@ -1,5 +1,7 @@
 package net.liukrast.ropeways.datagen;
 
+import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
+import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
@@ -31,9 +33,13 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
         }
 
         for (var b : RopewaysBlocks.CABLE_GRIPS.entrySet()) {
-            ModelFile model = models().getBuilder("block/cable_grip/" + b.getKey().getSerializedName())
-                    .texture("particle", modLoc("block/cable_grip/" + b.getKey().getSerializedName()));
-            getVariantBuilder(b.getValue().get()).forAllStates(state -> ConfiguredModel.builder().modelFile(model).build());
+            String color = b.getKey().getSerializedName();
+            getVariantBuilder(b.getValue().get()).forAllStates(state -> {
+                GripStyle style = state.getValue(CableGripBlock.STYLE);
+                ModelFile model = models().getBuilder(GripAssets.folder(style) + color)
+                        .texture("particle", GripAssets.texture(models().existingFileHelper, style, b.getKey()));
+                return ConfiguredModel.builder().modelFile(model).build();
+            });
         }
 
         for (var b : RopewaysBlocks.PISTE_MARKERS.entrySet()) {
@@ -50,7 +56,16 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
                 .rotationY(((int) state.getValue(CableCarControlsBlock.FACING).toYRot() + 180) % 360)
                 .build());
 
-        simpleBlock(RopewaysBlocks.CABLE_CAR_DEPOT.get(), new ModelFile.ExistingModelFile(modLoc("block/cable_car_depot/block"), models().existingFileHelper));
+        ModelFile printerOn = new ModelFile.ExistingModelFile(modLoc("block/cable_car_printer/on"), models().existingFileHelper);
+        ModelFile printerOff = new ModelFile.ExistingModelFile(modLoc("block/cable_car_printer/off"), models().existingFileHelper);
+        getVariantBuilder(RopewaysBlocks.CABLE_CAR_PRINTER.get()).forAllStates(state -> {
+            net.minecraft.core.Direction.Axis axis = state.getValue(net.liukrast.ropeways.world.level.block.CableCarPrinterBlock.AXIS);
+            boolean active = state.getValue(net.liukrast.ropeways.world.level.block.CableCarPrinterBlock.ACTIVE);
+            return ConfiguredModel.builder().modelFile(active ? printerOn : printerOff)
+                    .rotationX(axis == net.minecraft.core.Direction.Axis.Y ? 90 : 0)
+                    .rotationY(axis == net.minecraft.core.Direction.Axis.X ? 90 : 0)
+                    .build();
+        });
 
         getVariantBuilder(RopewaysBlocks.SNOW_GROOMER.get()).forAllStates(state -> ConfiguredModel.builder()
                 .modelFile(new ModelFile.ExistingModelFile(modLoc("block/snow_groomer/block"), models().existingFileHelper))

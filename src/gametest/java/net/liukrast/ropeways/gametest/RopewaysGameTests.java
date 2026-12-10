@@ -1,5 +1,12 @@
 package net.liukrast.ropeways.gametest;
 
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.chat.Component;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour;
+import com.mojang.authlib.GameProfile;
 import net.liukrast.ropeways.RopewaysConfig;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.registries.Registries;
@@ -25,6 +32,8 @@ import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
+import net.liukrast.ropeways.world.level.block.CableCarPrinterBlock;
+import net.liukrast.ropeways.world.level.block.entity.CableCarPrinterBlockEntity;
 import net.liukrast.ropeways.world.level.block.PisteMarkerBlock;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.liukrast.ropeways.world.level.block.SnowGroomerBlock;
@@ -380,6 +389,48 @@ public class RopewaysGameTests {
                 .thenSucceed();
     }
 
+    @GameTest(template = "empty", timeoutTicks = 600)
+    public static void ironSeatReleasesAtNextStation(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 4, 1), b = new BlockPos(4, 4, 22), grip = new BlockPos(6, 3, 12), motor = a.below();
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        helper.setBlock(grip.below(), RopewaysBlocks.IRON_SEATS.get(DyeColor.RED).get().defaultBlockState());
+        helper.setBlock(grip, RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get().defaultBlockState());
+        Player[] rider = new Player[1];
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    circuit[0] = link(helper, a, b);
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("carrier not assembled");
+                })
+                .thenExecute(() -> {
+                    RopewayContraptionEntity entity = carriers(helper).getFirst();
+                    if (entity.getContraption().getSeats().isEmpty()) throw new GameTestAssertException("iron seat not on the contraption");
+                    rider[0] = helper.makeMockPlayer(GameType.SURVIVAL);
+                    rider[0].moveTo(entity.position());
+                    entity.addSittingPassenger(rider[0], 0);
+                    if (rider[0].getVehicle() != entity) throw new GameTestAssertException("player did not sit down");
+                    ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(64);
+                })
+                .thenExecuteAfter(10, () -> {
+                    if (rider[0].getVehicle() == null) throw new GameTestAssertException("released between stations");
+                })
+                .thenWaitUntil(() -> {
+                    if (rider[0].getVehicle() != null) throw new GameTestAssertException("still seated");
+                })
+                .thenExecute(() -> {
+                    RopewayContraptionEntity entity = carriers(helper).getFirst();
+                    double toA = entity.position().distanceTo(Vec3.atCenterOf(helper.absolutePos(a)));
+                    double toB = entity.position().distanceTo(Vec3.atCenterOf(helper.absolutePos(b)));
+                    if (Math.min(toA, toB) > 6) throw new GameTestAssertException("released " + Math.min(toA, toB) + " blocks from a station");
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void brokenCircuitDisassemblesCarriers(GameTestHelper helper) {
         BlockPos a = new BlockPos(4, 4, 4), b = new BlockPos(4, 4, 16), grip = new BlockPos(6, 3, 10);
@@ -454,50 +505,243 @@ public class RopewaysGameTests {
                 .thenSucceed();
     }
 
+    private static BlockPos printerOnRope(GameTestHelper helper, RopeCircuit circuit, Vec3 near, Direction.Axis axis) {
+        Vec3 target = Vec3.atLowerCornerOf(helper.absolutePos(BlockPos.ZERO)).add(near);
+        BlockPos absolute = BlockPos.containing(circuit.path().point(circuit.path().closest(target, 4)));
+        BlockPos local = absolute.subtract(helper.absolutePos(BlockPos.ZERO));
+        helper.setBlock(local, RopewaysBlocks.CABLE_CAR_PRINTER.get().defaultBlockState().setValue(CableCarPrinterBlock.AXIS, axis));
+        return local;
+    }
+
+    private static CableCarPrinterBlockEntity printer(GameTestHelper helper, BlockPos pos) {
+        return (CableCarPrinterBlockEntity) helper.getBlockEntity(pos);
+    }
+
+    private static long pointNodes(RopeCircuit circuit) {
+        return circuit.nodes().stream().filter(n -> n.radius() <= 0).count();
+    }
+
+    private static net.minecraft.world.level.block.entity.ChestBlockEntity stockedChest(GameTestHelper helper, BlockPos pos, int count) {
+        helper.setBlock(pos, Blocks.CHEST);
+        var inventory = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(pos);
+        inventory.setItem(0, new ItemStack(Blocks.OAK_PLANKS, count));
+        inventory.setItem(1, new ItemStack(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get(), count));
+        return inventory;
+    }
+
     @GameTest(template = "empty", timeoutTicks = 1600)
-    public static void depotBuildsAndDismantlesCableCars(GameTestHelper helper) {
+    public static void printerBuildsAndDismantlesCableCars(GameTestHelper helper) {
         BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4), grip = new BlockPos(10, 3, 4);
-        BlockPos motor = a.north(), depot = new BlockPos(10, 1, 7), chest = depot.east();
+        BlockPos motor = a.north();
         bullwheel(helper, a, Direction.Axis.Z);
         bullwheel(helper, b, Direction.Axis.Z);
         helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.SOUTH));
         carrier(helper, grip);
-        helper.setBlock(depot, RopewaysBlocks.CABLE_CAR_DEPOT.get().defaultBlockState());
-        helper.setBlock(chest, Blocks.CHEST);
-        var inventory = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(chest);
-        inventory.setItem(0, new ItemStack(Blocks.OAK_PLANKS, 10));
-        inventory.setItem(1, new ItemStack(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get(), 10));
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        BlockPos[] printer = new BlockPos[1];
+        net.minecraft.world.level.block.entity.ChestBlockEntity[] chest = new net.minecraft.world.level.block.entity.ChestBlockEntity[1];
         helper.startSequence()
                 .thenExecuteAfter(3, () -> {
                     ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(64);
+                    circuit[0] = link(helper, a, b);
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("model not assembled");
+                })
+                .thenExecute(() -> {
+                    printer[0] = printerOnRope(helper, circuit[0], new Vec3(7.5, 3.5, 4.5), Direction.Axis.X);
+                    chest[0] = stockedChest(helper, printer[0].south(), 10);
+                })
+                .thenWaitUntil(() -> {
+                    if (!printer(helper, printer[0]).aligned()) throw new GameTestAssertException("printer not aligned");
+                    if (pointNodes(circuit[0]) != 2) throw new GameTestAssertException("cable not pulled through the printer");
+                })
+                .thenExecute(() -> printer(helper, printer[0]).target.setValue(3))
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 3) throw new GameTestAssertException("printer built " + (carriers(helper).size() - 1) + " of 2 cable cars");
+                })
+                .thenExecute(() -> {
+                    var inventory = chest[0];
+                    if (inventory.getItem(0).getCount() != 8 || inventory.getItem(1).getCount() != 8)
+                        throw new GameTestAssertException("wrong materials used: " + inventory.getItem(0) + ", " + inventory.getItem(1));
+                    if (printer(helper, printer[0]).preview().size() != 3)
+                        throw new GameTestAssertException("preview does not show 3 cable cars");
+                    printer(helper, printer[0]).target.setValue(1);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("printer left " + carriers(helper).size() + " cable cars");
+                })
+                .thenExecute(() -> {
+                    int planks = 0, grips = 0;
+                    for (int slot = 0; slot < chest[0].getContainerSize(); slot++) {
+                        ItemStack stack = chest[0].getItem(slot);
+                        if (stack.is(Blocks.OAK_PLANKS.asItem())) planks += stack.getCount();
+                        if (stack.is(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get().asItem())) grips += stack.getCount();
+                    }
+                    if (planks != 10 || grips != 10) throw new GameTestAssertException("materials not returned: " + planks + " planks, " + grips + " grips");
+                    helper.setBlock(printer[0], Blocks.AIR);
+                })
+                .thenExecuteAfter(2, () -> {
+                    if (pointNodes(circuit[0]) != 0) throw new GameTestAssertException("cable still bent through a removed printer");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 4000)
+    public static void printerFillsTheCableToCapacity(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4), grip = new BlockPos(10, 3, 4);
+        BlockPos motor = a.north();
+        bullwheel(helper, a, Direction.Axis.Z);
+        bullwheel(helper, b, Direction.Axis.Z);
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.SOUTH));
+        carrier(helper, grip);
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        BlockPos[] printer = new BlockPos[1];
+        int[] capacity = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(128);
+                    circuit[0] = link(helper, a, b);
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("model not assembled");
+                })
+                .thenExecute(() -> {
+                    printer[0] = printerOnRope(helper, circuit[0], new Vec3(7.5, 3.5, 4.5), Direction.Axis.X);
+                    stockedChest(helper, printer[0].south(), 64);
+                })
+                .thenWaitUntil(() -> {
+                    if (!printer(helper, printer[0]).aligned()) throw new GameTestAssertException("printer not aligned");
+                })
+                .thenExecute(() -> {
+                    var only = circuit[0].carriers().values().iterator().next();
+                    capacity[0] = circuit[0].capacity(only.halfLength());
+                    if (capacity[0] < 4) throw new GameTestAssertException("capacity only " + capacity[0]);
+                    printer(helper, printer[0]).target.setValue(capacity[0]);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != capacity[0])
+                        throw new GameTestAssertException("printer reached " + carriers(helper).size() + " of " + capacity[0] + " cable cars");
+                })
+                .thenExecuteAfter(40, () -> {
+                    if (circuit[0].carriers().size() != capacity[0])
+                        throw new GameTestAssertException("circuit holds " + circuit[0].carriers().size() + " carriers");
+                    LOGGER.info("[ropeways-test] printer filled {} cable cars", capacity[0]);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 1800)
+    public static void printerAtStationFillsASlowLine(GameTestHelper helper) {
+        BlockPos a = new BlockPos(6, 4, 6), b = new BlockPos(6, 4, 20), grip = new BlockPos(8, 3, 13);
+        BlockPos motor = a.below(), printerPos = new BlockPos(6, 4, 4);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.UP));
+        carrier(helper, grip);
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        long[] tick = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(16);
+                    circuit[0] = link(helper, a, b);
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("model not assembled");
+                })
+                .thenExecute(() -> {
+                    helper.setBlock(printerPos, RopewaysBlocks.CABLE_CAR_PRINTER.get().defaultBlockState().setValue(CableCarPrinterBlock.AXIS, Direction.Axis.X));
+                    stockedChest(helper, printerPos.north(), 64);
+                })
+                .thenWaitUntil(() -> {
+                    if (!printer(helper, printerPos).aligned()) throw new GameTestAssertException("printer not aligned");
+                })
+                .thenExecute(() -> printer(helper, printerPos).target.setValue(4))
+                .thenWaitUntil(() -> {
+                    tick[0]++;
+                    if (carriers(helper).size() != 4) throw new GameTestAssertException("printer reached " + carriers(helper).size() + " of 4");
+                })
+                .thenExecute(() -> {
+                    LOGGER.info("[ropeways-test] slow line filled after {} ticks", tick[0]);
+                    tick[0] = 0;
+                    printer(helper, printerPos).target.setValue(1);
+                })
+                .thenWaitUntil(() -> {
+                    tick[0]++;
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("printer left " + carriers(helper).size() + " of 1");
+                })
+                .thenExecute(() -> LOGGER.info("[ropeways-test] slow line emptied after {} ticks", tick[0]))
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void printerAtStationNeedsTheMiddleOfASide(GameTestHelper helper) {
+        BlockPos a = new BlockPos(6, 4, 6), b = new BlockPos(6, 4, 18);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        BlockPos middle = new BlockPos(6, 4, 4), corner = new BlockPos(4, 4, 4), crossed = new BlockPos(8, 4, 6);
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    circuit[0] = link(helper, a, b);
+                    helper.setBlock(middle, RopewaysBlocks.CABLE_CAR_PRINTER.get().defaultBlockState().setValue(CableCarPrinterBlock.AXIS, Direction.Axis.X));
+                    helper.setBlock(corner, RopewaysBlocks.CABLE_CAR_PRINTER.get().defaultBlockState().setValue(CableCarPrinterBlock.AXIS, Direction.Axis.X));
+                    helper.setBlock(crossed, RopewaysBlocks.CABLE_CAR_PRINTER.get().defaultBlockState().setValue(CableCarPrinterBlock.AXIS, Direction.Axis.X));
+                })
+                .thenExecuteAfter(25, () -> {
+                    if (!printer(helper, middle).aligned()) throw new GameTestAssertException("printer at the middle of the side is not aligned");
+                    if (printer(helper, corner).aligned()) throw new GameTestAssertException("printer at the corner is aligned");
+                    if (printer(helper, crossed).aligned()) throw new GameTestAssertException("printer across the cable is aligned");
+                    if (pointNodes(circuit[0]) != 0) throw new GameTestAssertException("station printer changed the cable");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void printerCopiesShowEmptyTanks(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4), grip = new BlockPos(10, 3, 4);
+        bullwheel(helper, a, Direction.Axis.Z);
+        bullwheel(helper, b, Direction.Axis.Z);
+        helper.setBlock(grip, RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get().defaultBlockState());
+        helper.setBlock(grip.below(), AllBlocks.FLUID_TANK.getDefaultState());
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    var tank = (com.simibubi.create.content.fluids.tank.FluidTankBlockEntity) helper.getBlockEntity(grip.below());
+                    tank.getTankInventory().fill(new FluidStack(Fluids.WATER, 4000), IFluidHandler.FluidAction.EXECUTE);
                     link(helper, a, b);
                     ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
                 })
                 .thenWaitUntil(() -> {
                     if (carriers(helper).size() != 1) throw new GameTestAssertException("model not assembled");
                 })
-                .thenExecute(() -> ((net.liukrast.ropeways.world.level.block.entity.CableCarDepotBlockEntity) helper.getBlockEntity(depot)).target.setValue(3))
-                .thenWaitUntil(() -> {
-                    if (carriers(helper).size() != 3) throw new GameTestAssertException("depot built " + (carriers(helper).size() - 1) + " of 2 cable cars");
-                })
                 .thenExecute(() -> {
-                    if (inventory.getItem(0).getCount() != 8 || inventory.getItem(1).getCount() != 8)
-                        throw new GameTestAssertException("wrong materials used: " + inventory.getItem(0) + ", " + inventory.getItem(1));
-                    if (((net.liukrast.ropeways.world.level.block.entity.CableCarDepotBlockEntity) helper.getBlockEntity(depot)).preview().size() != 3)
-                        throw new GameTestAssertException("preview does not show 3 cable cars");
-                    ((net.liukrast.ropeways.world.level.block.entity.CableCarDepotBlockEntity) helper.getBlockEntity(depot)).target.setValue(1);
-                })
-                .thenWaitUntil(() -> {
-                    if (carriers(helper).size() != 1) throw new GameTestAssertException("depot left " + carriers(helper).size() + " cable cars");
-                })
-                .thenExecute(() -> {
-                    int planks = 0, grips = 0;
-                    for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-                        ItemStack stack = inventory.getItem(slot);
-                        if (stack.is(Blocks.OAK_PLANKS.asItem())) planks += stack.getCount();
-                        if (stack.is(RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get().asItem())) grips += stack.getCount();
+                    RopewayContraptionEntity original = carriers(helper).getFirst();
+                    if (original.getContraption().getStorage().getFluids().getFluidInTank(0).getAmount() != 4000)
+                        throw new GameTestAssertException("original lost its water");
+                    RopewayContraptionEntity copy = RopewayContraptionEntity.fromTemplate(helper.getLevel(), original.template(), List.of(), new double[0]);
+                    var contraption = copy.getContraption();
+                    if (!contraption.getStorage().getFluids().getFluidInTank(0).isEmpty())
+                        throw new GameTestAssertException("copy holds fluid");
+                    for (var info : contraption.getBlocks().values()) {
+                        if (info.nbt() == null || !(net.minecraft.world.level.block.entity.BlockEntity.loadStatic(info.pos(), info.state(), info.nbt(), helper.getLevel().registryAccess())
+                                instanceof com.simibubi.create.content.fluids.tank.FluidTankBlockEntity tank)) continue;
+                        if (!tank.getTankInventory().getFluid().isEmpty())
+                            throw new GameTestAssertException("copy still renders " + tank.getTankInventory().getFluid().getAmount() + " mB");
                     }
-                    if (planks != 10 || grips != 10) throw new GameTestAssertException("materials not returned: " + planks + " planks, " + grips + " grips");
+                    var spawn = contraption.writeNBT(helper.getLevel().registryAccess(), true);
+                    if (spawn.toString().contains("minecraft:water"))
+                        throw new GameTestAssertException("copy sends water to clients");
+                    for (var info : contraption.getBlocks().values()) {
+                        if (!AllBlocks.FLUID_TANK.has(info.state())) continue;
+                        var tankTag = ((net.liukrast.ropeways.world.entity.RopewayContraption) contraption).updateTags().get(info.pos());
+                        if (tankTag == null || !tankTag.contains("Controller"))
+                            throw new GameTestAssertException("copy lost the tank controller: " + tankTag);
+                    }
+                    if (original.getContraption().getStorage().getFluids().getFluidInTank(0).getAmount() != 4000)
+                        throw new GameTestAssertException("template drained the original");
                 })
                 .thenSucceed();
     }
@@ -1294,30 +1538,147 @@ public class RopewaysGameTests {
 
     @GameTest(template = "empty")
     public static void snowGroomingSoftensTheSides(GameTestHelper helper) {
-        int cut = 4;
-        for (int x = 2; x <= 8; x++)
-            for (int z = 0; z <= 8; z++) {
+        int cut = 11, x0 = 4, x1 = 10;
+        for (int x = 0; x < 24; x++)
+            for (int z = 0; z < 24; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
+                if (x < 2 || x > 16 || z < 2 || z > 20) continue;
                 for (int y = 2; y <= 3; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.SNOW_BLOCK.defaultBlockState());
             }
-        Vec3 from = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, cut))).add(-.5, .25, 0);
-        Vec3 to = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 2, cut))).add(.49, .25, 0);
+        int before = snowLayers(helper);
+        Vec3 from = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(x0, 2, cut))).add(-.5, .25, 0);
+        Vec3 to = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(x1, 2, cut))).add(.49, .25, 0);
         Vec3 side = new Vec3(0, 0, 1);
         for (double offset : new double[]{-.45, 0, .45})
             SnowGrooming.groomPath(helper.getLevel(), from.add(side.scale(offset)), to.add(side.scale(offset)), 1);
         SnowGrooming.softenPath(helper.getLevel(), from.add(side.scale(.45)), to.add(side.scale(.45)), side);
         SnowGrooming.softenPath(helper.getLevel(), from.subtract(side.scale(.45)), to.subtract(side.scale(.45)), side.reverse());
 
-        for (int x = 2; x <= 8; x++)
-            for (int z = 0; z <= 8; z++) {
-                int height = 0;
-                for (int y = 2; y <= 4; y++) height += SnowGrooming.layers(helper.getBlockState(new BlockPos(x, y, z)));
+        for (int x = x0; x <= x1; x++)
+            for (int z = cut - 3; z <= cut + 3; z++) {
                 int d = Math.abs(z - cut);
-                int expected = d <= 3 ? 2 + 4 * d : 16;
-                if (height != expected)
-                    throw new GameTestAssertException("snow at x=" + x + " z=" + z + " is " + height + " layers, expected " + expected);
+                int height = columnLayers(helper, x, z);
+                if (height != 2 + 4 * d)
+                    throw new GameTestAssertException("snow at x=" + x + " z=" + z + " is " + height + " layers, expected " + (2 + 4 * d));
             }
+        int after = snowLayers(helper);
+        if (after != before) throw new GameTestAssertException("grooming did not keep the snow: " + before + " layers before, " + after + " after");
+        boolean left = false, right = false;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = 2; z < cut - 3; z++) left |= columnLayers(helper, x, z) > 16;
+            for (int z = cut + 4; z <= 20; z++) right |= columnLayers(helper, x, z) > 16;
+        }
+        if (!left || !right) throw new GameTestAssertException("no snow pushed to the sides: left=" + left + " right=" + right);
         helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void snowGroomingPushesSnowAhead(GameTestHelper helper) {
+        int z = 11;
+        for (int x = 0; x < 24; x++)
+            for (int zz = 0; zz < 24; zz++) {
+                helper.setBlock(new BlockPos(x, 1, zz), Blocks.STONE.defaultBlockState());
+                if (x >= 2 && x <= 20 && zz >= 2 && zz <= 20)
+                    helper.setBlock(new BlockPos(x, 2, zz), Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 3));
+            }
+        int before = snowLayers(helper);
+        Vec3 from = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 2, z)));
+        Vec3 to = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(10, 2, z)));
+        SnowGrooming.groomPath(helper.getLevel(), from, to, 1);
+        for (int x = 4; x <= 10; x++)
+            if (columnLayers(helper, x, z) != 0) throw new GameTestAssertException("snow left on the path at x=" + x);
+        int ahead = 0;
+        for (int x = 11; x <= 15; x++) ahead += columnLayers(helper, x, z) - 3;
+        if (ahead <= 0) throw new GameTestAssertException("no snow pushed ahead of the blade");
+        int after = snowLayers(helper);
+        if (after != before) throw new GameTestAssertException("grooming did not keep the snow: " + before + " layers before, " + after + " after");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void snowGroomerPlacementHelperExtendsTheRow(GameTestHelper helper) {
+        BlockPos first = new BlockPos(3, 2, 4), second = first.south();
+        BlockState state = RopewaysBlocks.SNOW_GROOMER.get().defaultBlockState().setValue(SnowGroomerBlock.FACING, Direction.EAST);
+        helper.setBlock(first, state);
+        helper.setBlock(second, state);
+        if (helper.getBlockEntity(first) instanceof SnowGroomerBlockEntity be) be.setBladeHeight(3);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack stack = new ItemStack(RopewaysBlocks.SNOW_GROOMER.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        BlockPos abs = helper.absolutePos(first);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(abs).add(0, .5, .4), Direction.UP, abs, false);
+        helper.getLevel().getBlockState(abs).useItemOn(stack, helper.getLevel(), player, InteractionHand.MAIN_HAND, hit);
+        BlockPos placed = second.south();
+        BlockState result = helper.getBlockState(placed);
+        if (!(result.getBlock() instanceof SnowGroomerBlock) || result.getValue(SnowGroomerBlock.FACING) != Direction.EAST)
+            throw new GameTestAssertException("no groomer placed at the end of the row: " + result);
+        if (!(helper.getBlockEntity(placed) instanceof SnowGroomerBlockEntity be) || be.getBladeHeight() != 3)
+            throw new GameTestAssertException("the placed groomer did not copy the blade height");
+        if (!helper.getBlockState(first.above()).isAir() || !helper.getBlockState(first.north()).isAir())
+            throw new GameTestAssertException("a groomer was placed off the row");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void stationSpeedTooLowIsRefused(GameTestHelper helper) {
+        BlockPos a = new BlockPos(3, 2, 4), b = new BlockPos(9, 2, 4);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        List<Component> messages = new ArrayList<>();
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    RopeCircuit circuit = link(helper, a, b);
+                    int count = circuit.capacity(1);
+                    for (int i = 0; i < count; i++) circuit.addCarrier(UUID.randomUUID(), i / (double) count, 1);
+                    BullwheelBlockEntity wheel = (BullwheelBlockEntity) helper.getBlockEntity(a);
+                    int before = wheel.stationSpeed.getValue();
+                    if (before <= RopewaysConfig.minStationSpeed()) throw new GameTestAssertException("station speed already at the minimum");
+                    Player player = new Player(helper.getLevel(), helper.absolutePos(a), 0, new GameProfile(UUID.randomUUID(), "test")) {
+                        @Override
+                        public void displayClientMessage(@NotNull Component component, boolean actionBar) {
+                            if (actionBar) messages.add(component);
+                        }
+
+                        @Override
+                        public boolean isSpectator() {
+                            return false;
+                        }
+
+                        @Override
+                        public boolean isCreative() {
+                            return false;
+                        }
+                    };
+                    wheel.stationSpeed.setValueSettings(player, new ValueSettingsBehaviour.ValueSettings(0, 0), false);
+                    if (wheel.stationSpeed.getValue() != before)
+                        throw new GameTestAssertException("a full line accepted the lowest station speed: " + wheel.stationSpeed.getValue());
+                    if (messages.size() != 1 || !(messages.getFirst().getContents() instanceof TranslatableContents contents)
+                            || !contents.getKey().endsWith("station_speed.too_low"))
+                        throw new GameTestAssertException("no action bar warning: " + messages);
+                    int lowest = ((Number) contents.getArgs()[0]).intValue();
+                    if (lowest <= RopewaysConfig.minStationSpeed() || lowest > before)
+                        throw new GameTestAssertException("suggested speed " + lowest + " is outside (" + RopewaysConfig.minStationSpeed() + ", " + before + "]");
+                    wheel.stationSpeed.setValueSettings(player, new ValueSettingsBehaviour.ValueSettings(0, lowest - 1 - RopewaysConfig.minStationSpeed()), false);
+                    if (wheel.stationSpeed.getValue() != before)
+                        throw new GameTestAssertException("a speed below the suggested one was accepted");
+                    wheel.stationSpeed.setValueSettings(player, new ValueSettingsBehaviour.ValueSettings(0, lowest - RopewaysConfig.minStationSpeed()), false);
+                    if (wheel.stationSpeed.getValue() != lowest)
+                        throw new GameTestAssertException("the suggested speed " + lowest + " was refused");
+                })
+                .thenSucceed();
+    }
+
+    private static int columnLayers(GameTestHelper helper, int x, int z) {
+        int height = 0;
+        for (int y = 2; y <= 10; y++) height += SnowGrooming.layers(helper.getBlockState(new BlockPos(x, y, z)));
+        return height;
+    }
+
+    private static int snowLayers(GameTestHelper helper) {
+        int total = 0;
+        for (int x = 0; x < 24; x++)
+            for (int z = 0; z < 24; z++) total += columnLayers(helper, x, z);
+        return total;
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)

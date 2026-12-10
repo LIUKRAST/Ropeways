@@ -1,0 +1,26 @@
+{
+  "variants": {
+    "active=false,axis=x": {
+      "model": "ropeways:block/cable_car_printer/off",
+      "y": 90
+    },
+    "active=false,axis=y": {
+      "model": "ropeways:block/cable_car_printer/off",
+      "x": 90
+    },
+    "active=false,axis=z": {
+      "model": "ropeways:block/cable_car_printer/off"
+    },
+    "active=true,axis=x": {
+      "model": "ropeways:block/cable_car_printer/on",
+      "y": 90
+    },
+    "active=true,axis=y": {
+      "model": "ropeways:block/cable_car_printer/on",
+      "x": 90
+    },
+    "active=true,axis=z": {
+      "model": "ropeways:block/cable_car_printer/on"
+    }
+  }
+}

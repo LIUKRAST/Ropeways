@@ -1,7 +1,0 @@
-{
-  "parent": "ropeways:block/cable_grip/jaw",
-  "textures": {
-    "0": "ropeways:block/cable_grip/white",
-    "particle": "ropeways:block/cable_grip/white"
-  }
-}

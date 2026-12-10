@@ -1,7 +1,7 @@
 {
   "gui_light": "side",
   "textures": {
-    "particle": "ropeways:block/cable_grip/white"
+    "particle": "ropeways:block/cable_grip/standard/white"
   },
   "display": {
     "thirdperson_righthand": {

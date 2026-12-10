@@ -9,6 +9,7 @@ public final class RopewaysConfig {
     private static final ModConfigSpec.DoubleValue SWING_DAMPING;
     private static final ModConfigSpec.DoubleValue SWING_STIFFNESS;
     private static final ModConfigSpec.DoubleValue GRIP_REACH;
+    private static final ModConfigSpec.BooleanValue SEAT_AUTO_RELEASE;
     private static final ModConfigSpec.DoubleValue CARRIER_SPACING;
     private static final ModConfigSpec.DoubleValue MAX_SLIP;
     private static final ModConfigSpec.DoubleValue SPEED_TOLERANCE;
@@ -41,27 +42,31 @@ public final class RopewaysConfig {
 
         builder.translation(key("carriers")).push("carriers");
         MAX_SWING_ANGLE = builder
-                .comment("Sub-level cable cars swing on their Cable Grips when the cable speeds up, slows down, stops or turns. Maximum swing angle in degrees, 0 keeps them rigid")
+                .comment("Physics contraptions swing on their Cable Grips when the cable speeds up, slows down, stops or turns. Maximum swing angle in degrees, 0 keeps them rigid")
                 .translation(key("max_swing_angle"))
                 .defineInRange("maxSwingAngle", 25.0, 0, 60);
         SWING_DAMPING = builder
-                .comment("How quickly the swinging of sub-level cable cars fades out, as a fraction of critical damping: 0 never stops, 1 settles without swinging back")
+                .comment("How quickly the swinging of physics contraptions fades out, as a fraction of critical damping: 0 never stops, 1 settles without swinging back")
                 .translation(key("swing_damping"))
                 .defineInRange("swingDampingRatio", 0.6, 0, 4);
         SWING_STIFFNESS = builder
-                .comment("How strongly sub-level cable cars are pulled back upright, on top of gravity. 0 leaves only gravity, so a lopsided cabin hangs tilted")
+                .comment("How strongly physics contraptions are pulled back upright, on top of gravity. 0 leaves only gravity, so a lopsided contraption hangs tilted")
                 .translation(key("swing_stiffness"))
                 .defineInRange("swingStiffness", 8.0, 0, 200);
         GRIP_REACH = builder
                 .comment("How far from its clamp, in blocks, a Cable Grip looks for a cable when assembling")
                 .translation(key("grip_reach"))
                 .defineInRange("gripReach", 1.25, 0.5, 4);
+        SEAT_AUTO_RELEASE = builder
+                .comment("Players on an Iron Seat get off on their own when the contraption reaches the next station")
+                .translation(key("seat_auto_release"))
+                .define("seatAutoRelease", true);
         CARRIER_SPACING = builder
-                .comment("Minimum free space, in blocks, kept between two carriers on the same cable")
+                .comment("Minimum free space, in blocks, kept between two contraptions on the same cable")
                 .translation(key("carrier_spacing"))
                 .defineInRange("carrierSpacing", 1.0, 0, 16);
         MAX_SLIP = builder
-                .comment("When carriers are added or removed, the others glide to even spacing. Fastest glide, as a fraction of the cable speed")
+                .comment("When contraptions are added or removed, the others glide to even spacing. Fastest glide, as a fraction of the cable speed")
                 .translation(key("max_slip"))
                 .defineInRange("maxSlip", 0.25, 0.01, 1);
         SPEED_TOLERANCE = builder
@@ -69,7 +74,7 @@ public final class RopewaysConfig {
                 .translation(key("speed_tolerance"))
                 .defineInRange("speedTolerance", 0.01, 0, 1);
         DOUBLE_CABLE_MISMATCH = builder
-                .comment("Largest difference in length, as a fraction, between the two cables of a double-cable carrier")
+                .comment("Largest difference in length, as a fraction, between the two cables of a double-cable contraption")
                 .translation(key("double_cable_mismatch"))
                 .defineInRange("doubleCableMismatch", 0.02, 0, 0.5);
         builder.pop();
@@ -107,7 +112,7 @@ public final class RopewaysConfig {
                 .translation(key("default_station_speed"))
                 .defineInRange("defaultStationSpeed", 30, 1, 100);
         STATION_RAMP = builder
-                .comment("Length, in blocks, over which carriers slow down before a station and speed up after it. Existing circuits pick it up after a restart")
+                .comment("Length, in blocks, over which contraptions slow down before a station and speed up after it. Existing circuits pick it up after a restart")
                 .translation(key("station_ramp"))
                 .defineInRange("stationRamp", 6.0, 0.5, 64);
         builder.pop();
@@ -210,6 +215,10 @@ public final class RopewaysConfig {
 
     public static double gripReach() {
         return get(GRIP_REACH);
+    }
+
+    public static boolean seatAutoRelease() {
+        return get(SEAT_AUTO_RELEASE);
     }
 
     public static double carrierSpacing() {

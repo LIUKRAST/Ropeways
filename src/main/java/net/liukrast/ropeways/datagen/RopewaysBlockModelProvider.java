@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.datagen;
 
+import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.block.state.properties.BullwheelSize;
@@ -23,14 +24,16 @@ public class RopewaysBlockModelProvider extends BlockModelProvider {
                     .texture("particle", ResourceLocation.fromNamespaceAndPath("create", "block/seat/top_" + b.getKey().getSerializedName()));
         }
 
-        for(var b : RopewaysBlocks.CABLE_GRIPS.entrySet()) {
-            withExistingParent("block/cable_grip/" + b.getKey().getSerializedName() + "_arm", modLoc("block/cable_grip/arm"))
-                    .texture("0", modLoc("block/cable_grip/" + b.getKey().getSerializedName()))
-                    .texture("particle", modLoc("block/cable_grip/" + b.getKey().getSerializedName()));
-
-            withExistingParent("block/cable_grip/" + b.getKey().getSerializedName() + "_jaw", modLoc("block/cable_grip/jaw"))
-                    .texture("0", modLoc("block/cable_grip/" + b.getKey().getSerializedName()))
-                    .texture("particle", modLoc("block/cable_grip/" + b.getKey().getSerializedName()));
+        for (GripStyle style : GripStyle.values()) {
+            String folder = "block/cable_grip/" + style.getSerializedName() + "/";
+            for (var b : RopewaysBlocks.CABLE_GRIPS.entrySet()) {
+                String color = b.getKey().getSerializedName();
+                ResourceLocation texture = GripAssets.texture(existingFileHelper, style, b.getKey());
+                for (String part : new String[]{"arm", "grip"})
+                    withExistingParent(folder + color + "_" + part, GripAssets.part(existingFileHelper, style, part))
+                            .texture("0", texture)
+                            .texture("particle", texture);
+            }
         }
 
         for (var b : RopewaysBlocks.PISTE_MARKERS.entrySet()) {

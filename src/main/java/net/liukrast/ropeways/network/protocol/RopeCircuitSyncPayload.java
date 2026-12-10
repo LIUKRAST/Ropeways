@@ -17,14 +17,15 @@ public record RopeCircuitSyncPayload(UUID id, List<BlockPos> nodes, double phase
                                      List<CarrierSync> carriers) implements CustomPacketPayload {
     public static final Type<RopeCircuitSyncPayload> TYPE = new Type<>(Ropeways.CONSTANTS.id("circuit_sync"));
 
-    public record CarrierSync(UUID id, double from, double shift) {
+    public record CarrierSync(UUID id, double from, double shift, boolean reserved) {
         static final StreamCodec<FriendlyByteBuf, CarrierSync> STREAM_CODEC = StreamCodec.of(
                 (buf, c) -> {
                     UUIDUtil.STREAM_CODEC.encode(buf, c.id);
                     buf.writeDouble(c.from);
                     buf.writeDouble(c.shift);
+                    buf.writeBoolean(c.reserved);
                 },
-                buf -> new CarrierSync(UUIDUtil.STREAM_CODEC.decode(buf), buf.readDouble(), buf.readDouble()));
+                buf -> new CarrierSync(UUIDUtil.STREAM_CODEC.decode(buf), buf.readDouble(), buf.readDouble(), buf.readBoolean()));
     }
 
     public static final StreamCodec<FriendlyByteBuf, RopeCircuitSyncPayload> STREAM_CODEC = StreamCodec.of(

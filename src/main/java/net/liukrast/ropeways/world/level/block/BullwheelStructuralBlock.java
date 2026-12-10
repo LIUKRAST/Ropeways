@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block;
 
+import com.simibubi.create.api.equipment.goggles.IProxyHoveringInformation;
 import com.mojang.serialization.MapCodec;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
@@ -37,7 +38,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
-public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenchable {
+public class BullwheelStructuralBlock extends DirectionalBlock implements IWrenchable, IProxyHoveringInformation {
+    @Override
+    public BlockPos getInformationSource(Level level, BlockPos pos, BlockState state) {
+        return getMaster(level, pos, state);
+    }
+
     public static final MapCodec<BullwheelStructuralBlock> CODEC = simpleCodec(BullwheelStructuralBlock::new);
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
 

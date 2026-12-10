@@ -8,7 +8,6 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
-import net.createmod.catnip.math.VecHelper;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.world.level.block.state.properties.CableGripMode;
 import net.minecraft.core.Direction;
@@ -16,6 +15,7 @@ import net.minecraft.world.level.LevelAccessor;
 import net.liukrast.ropeways.world.entity.RopewayContraption;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
+import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
 import net.liukrast.ropeways.world.level.ropeway.CarrierPlan;
 import net.liukrast.ropeways.world.level.ropeway.SubLevelCarriers;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
@@ -56,7 +56,13 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
         if (SubLevelCarriers.backend() == null) return;
         mode = new ScrollOptionBehaviour<>(CableGripMode.class, Ropeways.CONSTANTS.translatable("cable_grip.mode"), this, new ModeValueBox());
+        mode.onlyActiveWhen(() -> !inSubLevel());
         behaviours.add(mode);
+    }
+
+    private boolean inSubLevel() {
+        SubLevelCarriers.Backend backend = SubLevelCarriers.backend();
+        return backend != null && level != null && backend.isInSubLevel(level, worldPosition);
     }
 
     public CableGripMode mode() {
@@ -124,6 +130,10 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
     @Override
     public void tick() {
         super.tick();
+        if (level != null && level.isClientSide && rope != null) {
+            SubLevelCarriers.Backend backend = SubLevelCarriers.backend();
+            if (backend != null) SheaveBlockEntity.floatingClamp(level.getGameTime(), backend.toWorld(level, clampPoint(worldPosition)));
+        }
         if (level == null || level.isClientSide || !assembleNextTick) return;
         assembleNextTick = false;
         try {
@@ -194,12 +204,13 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
     private static final class ModeValueBox extends ValueBoxTransform.Sided {
         @Override
         public Vec3 getLocalOffset(LevelAccessor level, BlockPos pos, BlockState state) {
-            return VecHelper.voxelSpace(2, 14, getSide() == Direction.SOUTH ? 13.05 : 2.95);
+            GripStyle style = state.hasProperty(CableGripBlock.STYLE) ? state.getValue(CableGripBlock.STYLE) : GripStyle.STANDARD;
+            return style.valueBox();
         }
 
         @Override
         protected Vec3 getSouthLocation() {
-            return VecHelper.voxelSpace(2, 14, 13.05);
+            return GripStyle.STANDARD.valueBox();
         }
 
         @Override
@@ -209,7 +220,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
 
         @Override
         protected boolean isSideActive(BlockState state, Direction direction) {
-            return direction.getAxis() == Direction.Axis.Z;
+            return direction == Direction.UP;
         }
 
         @Override

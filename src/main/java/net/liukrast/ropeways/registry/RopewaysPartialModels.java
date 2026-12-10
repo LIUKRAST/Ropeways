@@ -2,7 +2,9 @@ package net.liukrast.ropeways.registry;
 
 import dev.engine_room.flywheel.lib.model.baked.PartialModel;
 import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.liukrast.ropeways.world.level.block.DyedBlock;
+import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
 import net.liukrast.ropeways.world.level.block.state.properties.BullwheelSize;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,8 +32,27 @@ public class RopewaysPartialModels {
     public static final PartialModel SNOW_CANNON_TURRET_SWIVEL = PartialModel.of(Ropeways.CONSTANTS.id("block/snow_cannon_turret/swivel"));
     public static final PartialModel SNOW_CANNON_TURRET_HEAD = PartialModel.of(Ropeways.CONSTANTS.id("block/snow_cannon_turret/head"));
 
-    public static final Dyed CABLE_GRIP_ARM = new Dyed("cable_grip/%s_arm");
-    public static final Dyed CABLE_GRIP_JAW = new Dyed("cable_grip/%s_jaw");
+    public static final Map<GripStyle, Dyed> CABLE_GRIP_ARM = new EnumMap<>(GripStyle.class);
+    public static final Map<GripStyle, Dyed> CABLE_GRIP_CLAMP = new EnumMap<>(GripStyle.class);
+
+    static {
+        for (GripStyle style : GripStyle.values()) {
+            CABLE_GRIP_ARM.put(style, new Dyed("cable_grip/" + style.getSerializedName() + "/%s_arm"));
+            CABLE_GRIP_CLAMP.put(style, new Dyed("cable_grip/" + style.getSerializedName() + "/%s_grip"));
+        }
+    }
+
+    public static PartialModel gripArm(BlockState state) {
+        return CABLE_GRIP_ARM.get(style(state)).get(state);
+    }
+
+    public static PartialModel gripClamp(BlockState state) {
+        return CABLE_GRIP_CLAMP.get(style(state)).get(state);
+    }
+
+    private static GripStyle style(BlockState state) {
+        return state.hasProperty(CableGripBlock.STYLE) ? state.getValue(CableGripBlock.STYLE) : GripStyle.STANDARD;
+    }
     public static final Dyed PISTE_MARKER_PANEL = new Dyed("piste_marker/%s_panel");
 
     private RopewaysPartialModels() {}

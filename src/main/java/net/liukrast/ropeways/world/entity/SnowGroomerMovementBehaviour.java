@@ -24,11 +24,13 @@ public class SnowGroomerMovementBehaviour extends BlockBreakingMovementBehaviour
         Level level = context.world;
         if (level.isClientSide || !level.isLoaded(pos)) return;
         int blade = SnowGroomerBlockEntity.bladeHeight(context.blockEntityData);
-        if (!SnowGrooming.groom(level, pos, blade) || context.motion == null) return;
+        int removed = SnowGrooming.remove(level, pos, blade);
+        if (removed == 0 || context.motion == null) return;
         Vec3 side = new Vec3(-context.motion.z, 0, context.motion.x);
         if (side.lengthSqr() < 1.0E-8) return;
         side = side.normalize();
         Vec3 center = Vec3.atBottomCenterOf(pos).add(0, blade / (double) SnowLayerBlock.MAX_HEIGHT, 0);
+        SnowGrooming.spill(level, center, new Vec3(side.z, 0, -side.x), pos.getY() + 1, removed);
         SnowGrooming.soften(level, center.add(side.scale(.5)), side);
         SnowGrooming.soften(level, center.subtract(side.scale(.5)), side.reverse());
     }

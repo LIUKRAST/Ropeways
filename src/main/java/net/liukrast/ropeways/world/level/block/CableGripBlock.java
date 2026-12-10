@@ -25,35 +25,29 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.item.context.UseOnContext;
+import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 
 public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, IWrenchable, DyedBlock {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-
-    private static final VoxelShape SHAPE = Shapes.or(
-            Block.box(3, 0, 5, 10, 2, 11),
-            Block.box(1, 0, 6, 3, 9, 10),
-            Block.box(3, 2, 7.5, 9, 7, 8.5),
-            Block.box(4, 7, 4, 6, 10, 12),
-            Block.box(3, 8, 5, 7, 11, 11),
-            Block.box(1, 10, 5, 9, 12, 11),
-            Block.box(0, 12, 3, 4, 16, 13));
+    public static final EnumProperty<GripStyle> STYLE = EnumProperty.create("style", GripStyle.class);
 
     private final DyeColor color;
 
     public CableGripBlock(DyeColor color, Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(POWERED, false));
+        registerDefaultState(defaultBlockState().setValue(POWERED, false).setValue(STYLE, GripStyle.STANDARD));
         this.color = color;
     }
 
     @Override
     protected @NotNull VoxelShape getShape(@NotNull BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
-        return SHAPE;
+        return state.getValue(STYLE).shape();
     }
 
     @Override
@@ -63,7 +57,7 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, 
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder.add(POWERED));
+        super.createBlockStateDefinition(builder.add(POWERED, STYLE));
     }
 
     @Override
@@ -83,9 +77,21 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, 
         if (!player.isShiftKeyDown()) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
         SubLevelCarriers.Backend subLevels = SubLevelCarriers.backend();
-        if (subLevels != null && level instanceof ServerLevel server && subLevels.detach(server, pos)) return InteractionResult.SUCCESS;
+        if (subLevels != null && level instanceof ServerLevel server && subLevels.disassemble(server, pos, player)) return InteractionResult.SUCCESS;
         withBlockEntityDo(level, pos, be -> be.queueAssembly(player));
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        GripStyle next = state.getValue(STYLE).next();
+        if (next == state.getValue(STYLE)) return InteractionResult.PASS;
+        Level level = context.getLevel();
+        if (!level.isClientSide) {
+            level.setBlock(context.getClickedPos(), state.setValue(STYLE, next), Block.UPDATE_ALL);
+            IWrenchable.playRotateSound(level, context.getClickedPos());
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override

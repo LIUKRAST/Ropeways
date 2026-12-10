@@ -35,6 +35,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -57,6 +58,7 @@ public final class SableCarriers implements SubLevelObserver {
     private final ServerSubLevelContainer container;
     private final Map<UUID, SubLevelCarrier> carriers = new HashMap<>();
     private final Set<UUID> pending = new HashSet<>();
+    private final Map<UUID, SubLevelDisassembly> disassemblies = new HashMap<>();
 
     private SableCarriers(ServerSubLevelContainer container) {
         this.level = container.getLevel();
@@ -93,6 +95,8 @@ public final class SableCarriers implements SubLevelObserver {
     @Override
     public void onSubLevelRemoved(SubLevel subLevel, SubLevelRemovalReason reason) {
         pending.remove(subLevel.getUniqueId());
+        SubLevelDisassembly disassembly = disassemblies.remove(subLevel.getUniqueId());
+        if (disassembly != null) disassembly.stop();
         SubLevelCarrier carrier = carriers.remove(subLevel.getUniqueId());
         if (carrier == null) return;
         carrier.dropHandle();
@@ -103,6 +107,7 @@ public final class SableCarriers implements SubLevelObserver {
     @Override
     public void tick(SubLevelContainer subLevels) {
         loadPending();
+        tickDisassemblies();
         if (carriers.isEmpty()) return;
         RopewaySavedData data = RopewaySavedData.get(level);
         for (SubLevelCarrier carrier : List.copyOf(carriers.values())) {
@@ -118,6 +123,20 @@ public final class SableCarriers implements SubLevelObserver {
             if (primary != null && primary.nodes() != carrier.nodes) {
                 if (carrier.nodes != null) keepHeadingContinuous(subLevel, carrier, primary);
                 carrier.nodes = primary.nodes();
+            }
+        }
+    }
+
+    private void tickDisassemblies() {
+        if (disassemblies.isEmpty()) return;
+        for (SubLevelDisassembly disassembly : List.copyOf(disassemblies.values())) {
+            ServerSubLevel subLevel = subLevel(disassembly.subLevel);
+            if (!disassembly.tick(level, subLevel)) continue;
+            disassemblies.remove(disassembly.subLevel);
+            if (!disassembly.failed() || subLevel == null) continue;
+            try {
+                BACKEND.attach(level, disassembly.anchor());
+            } catch (AssemblyException ignored) {
             }
         }
     }
@@ -292,13 +311,21 @@ public final class SableCarriers implements SubLevelObserver {
         }
 
         @Override
-        public boolean detach(ServerLevel level, BlockPos pos) {
+        public boolean disassemble(ServerLevel level, BlockPos pos, @Nullable Player player) {
             SableCarriers carriers = get(level);
             if (carriers == null || !(Sable.HELPER.getContaining(level, pos) instanceof ServerSubLevel subLevel)) return false;
+            if (carriers.disassemblies.containsKey(subLevel.getUniqueId())) return true;
             SubLevelCarrier carrier = carriers.carriers.get(subLevel.getUniqueId());
             if (carrier == null) return false;
+            UUID playerId = player == null ? null : player.getUUID();
+            String problem = SubLevelDisassembly.problem(level, subLevel);
+            if (problem != null) {
+                SubLevelDisassembly.tell(level, playerId, problem);
+                return true;
+            }
             carriers.release(subLevel, carrier);
-            AllSoundEvents.CONTRAPTION_DISASSEMBLE.playOnServer(level, BlockPos.containing(Sable.HELPER.projectOutOfSubLevel(level, Vec3.atCenterOf(pos))));
+            SubLevelDisassembly disassembly = SubLevelDisassembly.start(subLevel, pos, playerId, carriers.container.physicsSystem().getPipeline());
+            if (disassembly != null) carriers.disassemblies.put(subLevel.getUniqueId(), disassembly);
             return true;
         }
 
@@ -356,6 +383,11 @@ public final class SableCarriers implements SubLevelObserver {
             Quaterniond to = new Quaterniond(subLevel.logicalPose().orientation());
             Quaterniond mixed = from.slerp(to, partialTicks);
             return new Quaternionf((float) mixed.x, (float) mixed.y, (float) mixed.z, (float) mixed.w);
+        }
+
+        @Override
+        public Vec3 toWorld(Level level, Vec3 point) {
+            return Sable.HELPER.projectOutOfSubLevel(level, point);
         }
 
         private static double radius(BoundingBox3ic bounds, BlockPos grip) {

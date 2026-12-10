@@ -23,7 +23,9 @@ public class SnowCannonTurretItem extends BlockItem {
     @Override
     public @NotNull InteractionResult useOn(@NotNull UseOnContext context) {
         Player player = context.getPlayer();
-        if (player != null && player.isShiftKeyDown()) return InteractionResult.SUCCESS;
+        boolean onTurret = context.getLevel().getBlockState(context.getClickedPos()).is(getBlock());
+        boolean sneaking = player != null && player.isShiftKeyDown();
+        if (onTurret != sneaking) return InteractionResult.SUCCESS;
         return super.useOn(context);
     }
 

@@ -32,6 +32,9 @@ public class RopewaysPonderPlugin implements PonderPlugin {
                 .forComponents(cableGrips())
                 .addStoryBoard("cable_grip", CableGripScenes::carrying);
         helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(RopewaysBlocks.CABLE_CAR_PRINTER.get().asItem())
+                .addStoryBoard("cable_car_printer", CableCarPrinterScenes::printing);
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
                 .forComponents(RopewaysBlocks.SNOW_CANNON.get().asItem(), RopewaysBlocks.SNOW_CANNON_TURRET.get().asItem())
                 .addStoryBoard("snow_cannon", SnowCannonScenes::snowCannon);
     }

@@ -8,6 +8,7 @@ import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBoard;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsFormatter;
 import com.simibubi.create.infrastructure.config.AllConfigs;
 import net.liukrast.ropeways.client.ClientRopeways;
+import net.liukrast.ropeways.client.RopewayAmbience;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
@@ -84,6 +85,10 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
                 int next = Mth.clamp(valueSetting.value() + RopewaysConfig.minStationSpeed(), RopewaysConfig.minStationSpeed(), RopewaysConfig.maxStationSpeed());
                 if (next == value) return;
                 setValue(next);
+                if (value != next) {
+                    warnStationSpeed(player, next);
+                    return;
+                }
                 playFeedbackSound(this);
             }
 
@@ -116,11 +121,30 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
     }
 
     private RopeNode toNode() {
+        return toNode(stationSpeed == null ? 100 : stationSpeed.getValue());
+    }
+
+    private RopeNode toNode(int speed) {
         Direction.Axis axis = getBlockState().getValue(BullwheelBlock.AXIS);
         Vec3 axisVec = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
-        float factor = stationSpeed == null ? 1 : Mth.clamp(stationSpeed.getValue(), RopewaysConfig.minStationSpeed(), RopewaysConfig.maxStationSpeed()) / 100f;
+        float factor = Mth.clamp(speed, RopewaysConfig.minStationSpeed(), RopewaysConfig.maxStationSpeed()) / 100f;
         BullwheelSize size = getSize();
         return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES, size.cornerRadius());
+    }
+
+    private void warnStationSpeed(Player player, int rejected) {
+        if (!(level instanceof ServerLevel server)) return;
+        RopewaySavedData data = RopewaySavedData.get(server);
+        int lowest = -1;
+        for (int speed = rejected + 1; speed <= RopewaysConfig.maxStationSpeed(); speed++)
+            if (data.acceptsNode(server, toNode(speed))) {
+                lowest = speed;
+                break;
+            }
+        Component message = lowest < 0
+                ? Ropeways.CONSTANTS.translatable("bullwheel.station_speed.too_many")
+                : Ropeways.CONSTANTS.translatable("bullwheel.station_speed.too_low", lowest);
+        player.displayClientMessage(message.copy().withStyle(ChatFormatting.RED), true);
     }
 
     private void onStationSpeedChanged(int value) {
@@ -157,6 +181,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
     @Override
     public void tick() {
         super.tick();
+        if (level != null && level.isClientSide) RopewayAmbience.bullwheel(this);
         if (!(level instanceof ServerLevel server)) return;
         RopeCircuit circuit = RopewaySavedData.get(server).circuitAt(worldPosition);
         if (circuit == null) {
@@ -241,8 +266,16 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity {
         boolean added = super.addToGoggleTooltip(tooltip, isPlayerSneaking);
         if (level == null || !level.isClientSide) return added;
         ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(level, worldPosition);
-        if (circuit == null || !circuit.jammed()) return added;
-        tooltip.add(Component.literal("    ").append(Ropeways.CONSTANTS.translatable("bullwheel.jammed").withStyle(ChatFormatting.RED)));
+        if (circuit == null) return added;
+        if (added) tooltip.add(Component.empty());
+        tooltip.add(Component.literal("    ").append(Ropeways.CONSTANTS.translatable("bullwheel.network").withStyle(ChatFormatting.GRAY)));
+        tooltip.add(Component.literal("     ").append(Component.literal(Math.round(circuit.length(level)) + "m ").withStyle(ChatFormatting.AQUA))
+                .append(Ropeways.CONSTANTS.translatable("bullwheel.cable_length").withStyle(ChatFormatting.DARK_GRAY)));
+        int count = circuit.carrierCount();
+        tooltip.add(Component.literal("     ").append(Component.literal(count + " ").withStyle(ChatFormatting.GOLD))
+                .append(Ropeways.CONSTANTS.translatable(count == 1 ? "bullwheel.contraption" : "bullwheel.contraptions").withStyle(ChatFormatting.DARK_GRAY)));
+        if (circuit.jammed())
+            tooltip.add(Component.literal("    ").append(Ropeways.CONSTANTS.translatable("bullwheel.jammed").withStyle(ChatFormatting.RED)));
         return true;
     }
 

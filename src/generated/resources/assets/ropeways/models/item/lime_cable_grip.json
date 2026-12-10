@@ -2,18 +2,18 @@
   "parent": "ropeways:item/cable_grip",
   "children": {
     "arm": {
-      "parent": "ropeways:block/cable_grip/lime_arm"
+      "parent": "ropeways:block/cable_grip/standard/lime_arm"
     },
-    "jaw": {
-      "parent": "ropeways:block/cable_grip/lime_jaw"
+    "grip": {
+      "parent": "ropeways:block/cable_grip/standard/lime_grip"
     }
   },
   "item_render_order": [
     "arm",
-    "jaw"
+    "grip"
   ],
   "loader": "neoforge:composite",
   "textures": {
-    "particle": "ropeways:block/cable_grip/lime"
+    "particle": "ropeways:block/cable_grip/standard/lime"
   }
 }

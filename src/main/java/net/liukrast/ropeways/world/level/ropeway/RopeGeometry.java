@@ -63,7 +63,7 @@ public final class RopeGeometry {
     }
 
     public static boolean sameTrain(RopeNode a, RopeNode b) {
-        if (a.driver() || b.driver()) return false;
+        if (a.driver() || b.driver() || a.radius() <= 0 || b.radius() <= 0) return false;
         if (Math.abs(a.axis().dot(b.axis())) < 0.999) return false;
         BlockPos d = b.pos().subtract(a.pos());
         if (Math.abs(d.getX()) + Math.abs(d.getY()) + Math.abs(d.getZ()) != 1) return false;
@@ -247,6 +247,10 @@ public final class RopeGeometry {
     public static Wrap wrap(@Nullable RopeNode prev, RopeNode node, @Nullable RopeNode next, int omega) {
         Vec3 a = node.axis();
         Vec3 c = node.center();
+        if (node.radius() <= 0) {
+            Vec3 radial = anyPerpendicular(a);
+            return new Wrap(c, c, c, radial, a.cross(radial), 0, 0, null);
+        }
 
         Vec3 relPrev = prev == null ? Vec3.ZERO : flatten(prev.center().subtract(c), a);
         Vec3 relNext = next == null ? Vec3.ZERO : flatten(next.center().subtract(c), a);

@@ -6,9 +6,11 @@ import com.simibubi.create.content.contraptions.TranslatingContraption;
 import net.liukrast.ropeways.registry.RopewaysContraptionTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
+import java.util.Map;
 import java.util.Queue;
 
 public class RopewayContraption extends TranslatingContraption {
@@ -32,6 +34,10 @@ public class RopewayContraption extends TranslatingContraption {
     @Override
     public ContraptionType getType() {
         return RopewaysContraptionTypes.ROPEWAY.get();
+    }
+
+    public Map<BlockPos, CompoundTag> updateTags() {
+        return updateTags;
     }
 
     public double horizontalRadius() {

@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-09T15:33:16.345047075	Loot Tables
+// 1.21.1	2026-12-09T17:50:42.10663094	Loot Tables
 9ea293f9c2ddd8bf7bc5bb4a6bcd55d3e471aad5 data/ropeways/loot_table/blocks/black_bullwheel.json
 98d0ce873d3bdd46c3bc3a52f1011480d84d07e0 data/ropeways/loot_table/blocks/black_cable_grip.json
 4ec14cbbe7ece57955a9dedbf6590176534bbd98 data/ropeways/loot_table/blocks/black_iron_seat.json
@@ -12,7 +12,7 @@ f92b7b3bb8bf24aeac49deec6c3d38a30353d4ec data/ropeways/loot_table/blocks/brown_c
 d43af14a4c4b7020ed234e555fd843411d6878cf data/ropeways/loot_table/blocks/brown_iron_seat.json
 d456761eb26fed1535a87587f3e76b2a3436c6e2 data/ropeways/loot_table/blocks/brown_piste_marker.json
 12cef56ed1519d39ed90244074c417f3ad791cd7 data/ropeways/loot_table/blocks/cable_car_controls.json
-f985b4ac8b259dbd39b0ba9312f55074cd50bbbf data/ropeways/loot_table/blocks/cable_car_depot.json
+213eeca8a57961b0db07daf3190c13366273d977 data/ropeways/loot_table/blocks/cable_car_printer.json
 21270d8a7458b788ee9dc20b6c1382ef06283984 data/ropeways/loot_table/blocks/cyan_bullwheel.json
 0b9517ab9e7caf0ae294127e55cb8a36af8ebc40 data/ropeways/loot_table/blocks/cyan_cable_grip.json
 f0f267d1ad847edc96896a79681bafcb78e5b9ec data/ropeways/loot_table/blocks/cyan_iron_seat.json

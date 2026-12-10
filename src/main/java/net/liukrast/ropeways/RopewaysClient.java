@@ -1,6 +1,6 @@
 package net.liukrast.ropeways;
 
-import net.liukrast.ropeways.client.DepotPreview;
+import net.liukrast.ropeways.client.PrinterPreview;
 import net.liukrast.ropeways.client.SnowCannonTargetHandler;
 import net.liukrast.ropeways.client.particle.SnowShotParticle;
 import net.liukrast.ropeways.registry.RopewaysParticleTypes;
@@ -16,6 +16,7 @@ import net.createmod.ponder.foundation.PonderIndex;
 import net.liukrast.ropeways.client.BullwheelStructureClientExtensions;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.client.IronSeatClient;
+import net.liukrast.ropeways.client.RopewayAmbience;
 import net.liukrast.ropeways.client.PisteMarkerOutline;
 import net.liukrast.ropeways.client.RopePlacementPreview;
 import net.liukrast.ropeways.client.SheaveCurvePreview;
@@ -60,11 +61,12 @@ public class RopewaysClient {
 
     private void clientTick(ClientTickEvent.Post event) {
         ClientRopeways.tick();
-        DepotPreview.tick();
+        PrinterPreview.tick();
         RopePlacementPreview.tick();
         SheaveCurvePreview.tick();
         SheaveSupportPreview.tick();
         IronSeatClient.tick();
+        RopewayAmbience.tick();
         VirtualSheaveInteraction.tick();
         SnowCannonTargetHandler.tick();
     }
@@ -80,7 +82,6 @@ public class RopewaysClient {
 
     private static void registerTooltips() {
         tooltip(RopewaysBlocks.CABLE_CAR_CONTROLS.get().asItem(), null);
-        tooltip(RopewaysBlocks.CABLE_CAR_DEPOT.get().asItem(), null);
         tooltip(RopewaysBlocks.SNOW_GROOMER.get().asItem(), null);
         RopewaysBlocks.IRON_SEATS.values().forEach(block -> tooltip(block.get().asItem(), "block.ropeways.iron_seat"));
     }

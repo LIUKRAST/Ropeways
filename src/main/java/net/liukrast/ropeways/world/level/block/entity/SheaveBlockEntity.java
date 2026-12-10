@@ -61,6 +61,10 @@ public class SheaveBlockEntity extends SmartBlockEntity implements StructurePosi
     public ScrollValueBehaviour yawAdjust;
     public ScrollValueBehaviour offsetAdjust;
     private SheaveSize lastAcceptedSize = SheaveSize.SMALL;
+    private static List<Vec3> floatingLast = List.of();
+    private static List<Vec3> floatingNext = new ArrayList<>();
+    private static long floatingTime = Long.MIN_VALUE;
+
     private float wobble;
     private float prevWobble;
     private final List<Vec3> passingClamps = new ArrayList<>();
@@ -280,6 +284,10 @@ public class SheaveBlockEntity extends SmartBlockEntity implements StructurePosi
                 clamps.add(carrier.getClampPosition(attachment));
         clamps.addAll(passingClamps);
         passingClamps.clear();
+        rollFloating(level.getGameTime());
+        AABB reach = area.inflate(range);
+        for (Vec3 clamp : floatingLast) if (reach.contains(clamp)) clamps.add(clamp);
+        for (Vec3 clamp : floatingNext) if (reach.contains(clamp)) clamps.add(clamp);
 
         wobble = nextWobble(wobble, center, clamps, range);
 
@@ -302,6 +310,18 @@ public class SheaveBlockEntity extends SmartBlockEntity implements StructurePosi
         for (Vec3 clamp : clamps) target = Math.max(target, (float) (1 - clamp.distanceTo(center) / range));
         float next = Math.max(current * RopewaysClientConfig.sheaveWobbleDecay(), target);
         return next < 1e-3 ? 0 : next;
+    }
+
+    public static void floatingClamp(long time, Vec3 clamp) {
+        rollFloating(time);
+        floatingNext.add(clamp);
+    }
+
+    private static void rollFloating(long time) {
+        if (time == floatingTime) return;
+        floatingLast = time - floatingTime == 1 ? floatingNext : List.of();
+        floatingNext = new ArrayList<>();
+        floatingTime = time;
     }
 
     public void clampPassing(Vec3 clamp) {

@@ -26,27 +26,27 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
                 .forEach(e -> add(e.getValue().getDescriptionId(), autoName(e.getKey())));
 
         addPrefixed("bullwheel.station_speed", "Speed in station");
+        addPrefixed("bullwheel.station_speed.too_low", "Too many contraptions on this line for that speed: the lowest is %s%%");
+        addPrefixed("bullwheel.station_speed.too_many", "Too many contraptions on this line to slow down in station");
         addPrefixed("bullwheel.size", "Bullwheel size");
-        addPrefixed("cable_grip.mode", "Cable car type");
+        addPrefixed("cable_grip.mode", "Contraption type");
         addPrefixed("cable_car_controls.mode", "Behaviour");
         addPrefixed("cable_car_controls.mode.button", "Button: short pulse");
         addPrefixed("cable_car_controls.mode.lever", "Lever: stays on until clicked again");
-        addPrefixed("cable_car_depot.count", "Cable cars on the line");
-        addPrefixed("cable_car_depot.cable_cars", "Cable cars");
-        addPrefixed("cable_car_depot.title", "Cable Car Depot:");
-        addPrefixed("cable_car_depot.no_cable", "No cable within reach");
-        addPrefixed("cable_car_depot.no_model", "Assemble one contraption cable car on this cable to use it as the model");
-        addPrefixed("cable_car_depot.no_second_cable", "The model hangs from two cables, but the second cable is missing");
-        addPrefixed("cable_car_depot.on_line", "Cable cars: %s / %s");
-        addPrefixed("cable_car_depot.capacity", "Up to %s fit on this cable");
-        addPrefixed("cable_car_depot.missing", "Missing materials for the next cable car:");
-        add("block.ropeways.cable_car_depot.tooltip.summary", "Builds copies of a _cable car_ and sends them onto the cable, or takes them back apart, until the line has the _chosen number_ of cable cars.");
-        add("block.ropeways.cable_car_depot.tooltip.condition1", "Next to a cable");
-        add("block.ropeways.cable_car_depot.tooltip.behaviour1", "Copies the first _contraption_ cable car it sees on the cable. Takes the materials from _adjacent inventories_ and puts them back there when it dismantles a cable car.");
-        add("block.ropeways.cable_car_depot.tooltip.condition2", "When looked at");
-        add("block.ropeways.cable_car_depot.tooltip.behaviour2", "Shows outlines of where the cable cars will hang along the cable.");
+        addPrefixed("cable_car_printer.count", "Contraptions on the line");
+        addPrefixed("cable_car_printer.cable_cars", "Contraptions");
+        addPrefixed("cable_car_printer.warning.not_aligned", "Not placed on a cable");
+        addPrefixed("cable_car_printer.warning.no_model", "No model: pass a contraption through the printer");
+        addPrefixed("cable_car_printer.warning.physics", "Physics contraptions on this line: the printer only works with regular contraptions");
+        addPrefixed("cable_car_printer.title", "Cable Car Printer:");
+        addPrefixed("cable_car_printer.printed", "%s out of %s printed");
+        addPrefixed("cable_car_printer.missing", "Missing materials for the next copy:");
         addPrefixed("cable_grip.mode.contraption", "Contraption");
         addPrefixed("cable_grip.mode.physics", "Physics (Aeronautics)");
+        addPrefixed("bullwheel.network", "Network information");
+        addPrefixed("bullwheel.cable_length", "of cable");
+        addPrefixed("bullwheel.contraption", "contraption");
+        addPrefixed("bullwheel.contraptions", "contraptions");
         addPrefixed("bullwheel.jammed", "Cable jammed: stations are driving it at different speeds");
         addPrefixed("bullwheel.size.small", "Small");
         addPrefixed("bullwheel.size.medium", "Medium");
@@ -70,7 +70,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("block.ropeways.iron_seat.tooltip.condition2", "When a moving Seat reaches a player");
         add("block.ropeways.iron_seat.tooltip.behaviour2", "The player _boards_ without clicking. _Sneak_ to let it pass by.");
 
-        add("block.ropeways.cable_car_controls.tooltip.summary", "A button or lever for _cable cars_ that powers the blocks around it and sends its signal on a _Redstone Link_ frequency, even while riding a moving _contraption_.");
+        add("block.ropeways.cable_car_controls.tooltip.summary", "A button or lever for _contraptions_ on a cable that powers the blocks around it and sends its signal on a _Redstone Link_ frequency, even while riding a moving _contraption_.");
         add("block.ropeways.cable_car_controls.tooltip.condition1", "Right click");
         add("block.ropeways.cable_car_controls.tooltip.behaviour1", "As a _button_ it sends a short _pulse_; as a _lever_ it stays on until clicked again. Choose with the value box between the two frequency slots.");
 
@@ -79,6 +79,9 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("block.ropeways.snow_groomer.tooltip.behaviour1", "Trims _snow layers_, _snow blocks_ and the snow around _Piste Markers_ down to the _blade height_.");
 
         add("subtitles.ropeways.block.snow_cannon.shoot", "Snow Cannon shoots");
+        add("subtitles.ropeways.block.bullwheel.loop", "Bullwheel turns");
+        add("subtitles.ropeways.block.sheave.roller", "Grip rolls over a Sheave");
+        add("subtitles.ropeways.ambient.cable.loop", "Cable hums");
 
         add("ropeways.ponder.snow_cannon.header", "Making snow with Snow Cannons");
         add("ropeways.ponder.snow_cannon.text_1", "Snow Cannons can produce snow...");
@@ -98,15 +101,25 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("ropeways.ponder.sheave_guiding.text_5", "...then right-click the Sheave where the curve should end");
         add("ropeways.ponder.sheave_guiding.text_6", "The Sheaves in between are added automatically, forming a smooth curve");
         add("ropeways.ponder.sheave_guiding.text_7", "Metal Girders in the other hand build a girder support along the curve");
+        add("ropeways.ponder.cable_car_printer.header", "Filling a line with the Cable Car Printer");
+        add("ropeways.ponder.cable_car_printer.text_1", "The Cable Car Printer fills a whole line with contraptions");
+        add("ropeways.ponder.cable_car_printer.text_2", "Its lights turn on once it is placed correctly");
+        add("ropeways.ponder.cable_car_printer.text_3", "Assemble one contraption on the line");
+        add("ropeways.ponder.cable_car_printer.text_4", "When it passes through the printer, it becomes the model for the copies");
+        add("ropeways.ponder.cable_car_printer.text_5", "The value box sets how many contraptions the line should have");
+        add("ropeways.ponder.cable_car_printer.text_6", "Each copy is built with the materials found in adjacent inventories");
+        add("ropeways.ponder.cable_car_printer.text_7", "New contraptions leave the printer as soon as there is room for them on the cable");
+        add("ropeways.ponder.cable_car_printer.text_8", "Lowering the number takes extra contraptions apart as they pass, returning their materials");
         add("ropeways.ponder.cable_grip.header", "Carrying structures with Cable Grips");
         add("ropeways.ponder.cable_grip.text_1", "Cable Grips hang structures from a cable");
         add("ropeways.ponder.cable_grip.text_2", "Use Super Glue to attach blocks to the Grip");
         add("ropeways.ponder.cable_grip.text_3", "Sneak and right-click the Grip to clamp it onto the cable");
         add("ropeways.ponder.cable_grip.text_4", "When the cable moves, the contraption travels along with it");
-        add("ropeways.ponder.cable_grip.text_5", "Carriers slow down while passing through a Bullwheel station");
+        add("ropeways.ponder.cable_grip.text_5", "Contraptions slow down while passing through a Bullwheel station");
         add("ropeways.ponder.cable_grip.text_6", "The station speed can be changed on the Bullwheel");
-        add("ropeways.ponder.cable_grip.text_7", "Sneak and right-click the Grip again to set the structure back down");
-        add("ropeways.ponder.cable_grip.text_8", "With Create: Aeronautics installed, the value box on the Grip chooses between a contraption and a physics cable car");
+        add("ropeways.ponder.cable_grip.text_7", "Contraptions added to the same cable spread out evenly along it on their own");
+        add("ropeways.ponder.cable_grip.text_8", "Sneak and right-click the Grip again to set the structure back down");
+        add("ropeways.ponder.cable_grip.text_9", "With Create: Aeronautics installed, the value box on the Grip chooses between a regular contraption and a physics contraption");
         add("ropeways.ponder.bullwheel_rotation.header", "Transmitting rotation with Bullwheels");
         add("ropeways.ponder.bullwheel_rotation.text_1", "Bullwheels can transfer rotation through cables");
         add("ropeways.ponder.bullwheel_rotation.text_2", "Bullwheels must be at the same height");
@@ -133,7 +146,6 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("cable.not_enough", "Not holding enough cables");
         addPrefixed("cable.removed", "Cable removed");
         addPrefixed("cable.circuit_closed", "Circuit closed: %s wheels, %s blocks of cable");
-        addPrefixed("cable.size", "Cable thickness: %s px");
 
         addPrefixed("sheave_curve.second_point", "Place a Sheave or select a second Sheave");
         addPrefixed("sheave_curve.selection_cleared", "Selection Cleared");
@@ -163,25 +175,26 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("sheave_support.not_enough", "Not holding enough metal girders");
         addPrefixed("sheave_support.removed", "Girder arm removed");
 
-        addPrefixed("configuration.carriers", "Carriers");
+        addPrefixed("configuration.carriers", "Contraptions");
         addPrefixed("configuration.max_swing_angle", "Max swing angle (sub-levels)");
         addPrefixed("configuration.swing_damping", "Swing damping (sub-levels)");
         addPrefixed("configuration.swing_stiffness", "Upright pull (sub-levels)");
         addPrefixed("configuration.grip_reach", "Cable Grip reach");
-        addPrefixed("configuration.carrier_spacing", "Spacing between carriers");
+        addPrefixed("configuration.seat_auto_release", "Iron Seats release players at the next station");
+        addPrefixed("configuration.carrier_spacing", "Spacing between contraptions");
         addPrefixed("command.no_wheel", "No Bullwheel or Sheave there");
         addPrefixed("command.no_circuit", "That wheel is not part of a closed cable circuit, try /ropeways rebuild");
         addPrefixed("command.rebuild.open", "The cable does not form a closed loop from that wheel");
         addPrefixed("command.rebuild.invalid", "The loop cannot become a circuit, it needs at least one Bullwheel");
-        addPrefixed("command.rebuild.no_room", "The circuit cannot be rebuilt, its carriers would not fit");
+        addPrefixed("command.rebuild.no_room", "The circuit cannot be rebuilt, its contraptions would not fit");
         addPrefixed("command.rebuild.success", "Circuit ready: %s wheels, %s blocks of cable");
-        addPrefixed("command.populate.no_model", "No carrier to copy: give the position of a Cable Grip hanging on the cable, or assemble one first");
-        addPrefixed("command.populate.not_empty", "The circuit must hold only the carrier to copy");
+        addPrefixed("command.populate.no_model", "No contraption to copy: give the position of a Cable Grip hanging on the cable, or assemble one first");
+        addPrefixed("command.populate.not_empty", "The circuit must hold only the contraption to copy");
         addPrefixed("command.populate.not_a_grip", "The model position must be a Cable Grip");
         addPrefixed("command.populate.other_circuit", "The model hangs on a different cable");
-        addPrefixed("command.populate.too_many", "%s carriers do not fit: %s");
-        addPrefixed("command.populate.success", "The circuit now holds %s carriers");
-        addPrefixed("command.clear.success", "Removed %s carriers from the circuit");
+        addPrefixed("command.populate.too_many", "%s contraptions do not fit: %s");
+        addPrefixed("command.populate.success", "The circuit now holds %s contraptions");
+        addPrefixed("command.clear.success", "Removed %s contraptions from the circuit");
         addPrefixed("configuration.cables", "Cables");
         addPrefixed("configuration.max_cable_span", "Max cable span");
         addPrefixed("configuration.max_slip", "Even spacing glide speed");
@@ -220,10 +233,14 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("configuration.snow_cannon_stress", "Snow Cannon");
         addPrefixed("configuration.snow_cannon_turret_stress", "Snow Cannon Turret");
         addPrefixed("assembly.no_rope", "Every Cable Grip must be right under a cable");
-        addPrefixed("assembly.too_many_grips", "A carrier can have at most two Cable Grips");
+        addPrefixed("assembly.too_many_grips", "A contraption can have at most two Cable Grips");
         addPrefixed("assembly.ropes_not_parallel", "The two cables must be parallel loops of the same length");
-        addPrefixed("assembly.too_close", "Too close to another carrier on this cable");
-        addPrefixed("assembly.rope_full", "No room on this cable for another carrier");
+        addPrefixed("assembly.too_close", "Too close to another contraption on this cable");
+        addPrefixed("assembly.rope_full", "No room on this cable for another contraption");
+        addPrefixed("disassembly.out_of_world", "The contraption is outside the world height");
+        addPrefixed("disassembly.too_fast", "Moving too fast to set the contraption down");
+        addPrefixed("disassembly.mid_air", "Too far from the ground to set the contraption down");
+        addPrefixed("disassembly.not_aligned", "The contraption could not straighten up in time");
         addPrefixed("assembly.second_rope", "This cable is the second cable of a double ropeway: use both cables");
     }
 }

@@ -22,6 +22,13 @@ import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.phys.Vec3;
 import java.util.HashSet;
 import java.util.List;
 import java.util.function.Consumer;
@@ -36,6 +43,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     @Nullable private BlockPos prev;
     private int nextCost;
     private int ropeSize = RopeChains.DEFAULT_ROPE_SIZE;
+    private final Map<BlockPos, Direction.Axis> printers = new LinkedHashMap<>();
 
     public RopeLinkBehaviour(SmartBlockEntity be, Supplier<RopeNode> nodeFactory) {
         super(be);
@@ -69,6 +77,21 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         if (other != null) data.forgetFailedForm(other);
     }
 
+    public Map<BlockPos, Direction.Axis> printers() {
+        return Collections.unmodifiableMap(printers);
+    }
+
+    public void attachPrinter(BlockPos pos, Direction.Axis axis) {
+        if (axis == printers.put(pos.immutable(), axis)) return;
+        if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
+        RopeSync.update(blockEntity);
+    }
+
+    public void detachPrinter(BlockPos pos) {
+        if (printers.remove(pos) == null) return;
+        RopeSync.update(blockEntity);
+    }
+
     @Nullable public BlockPos getNext() { return next; }
     @Nullable public BlockPos getPrev() { return prev; }
     public int getRopeSize() { return ropeSize; }
@@ -80,6 +103,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     }
 
     public void linkTo(RopeLinkBehaviour target, int cost) {
+        if (!target.getPos().equals(next)) printers.clear();
         next = target.getPos();
         nextCost = cost;
         target.prev = getPos();
@@ -116,6 +140,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         BlockPos former = next;
         forgetFailedForm(former);
         next = null;
+        printers.clear();
         nextCost = 0;
         RopeSync.update(blockEntity);
         refreshCurves(getPos(), former);
@@ -150,13 +175,19 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
             pos = link.next;
         }
         int[] costs = new int[chain.size()];
-        for (int i = 0; i < chain.size(); i++) costs[i] = chain.get(i).nextCost;
+        List<Map<BlockPos, Direction.Axis>> owned = new ArrayList<>();
+        for (int i = 0; i < chain.size(); i++) {
+            costs[i] = chain.get(i).nextCost;
+            owned.add(new LinkedHashMap<>(chain.get(i).printers));
+        }
         for (int i = 0; i < chain.size(); i++) {
             RopeLinkBehaviour link = chain.get(i);
             BlockPos oldPrev = link.prev;
             link.prev = link.next;
             link.next = oldPrev;
             link.nextCost = i > 0 ? costs[i - 1] : 0;
+            link.printers.clear();
+            if (i > 0) link.printers.putAll(owned.get(i - 1));
             RopeSync.update(link.blockEntity);
         }
         return true;
@@ -181,6 +212,14 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         if (prev != null) nbt.put("RopePrev", NbtUtils.writeBlockPos(prev));
         nbt.putInt("RopeCost", nextCost);
         nbt.putInt("RopeSize", ropeSize);
+        ListTag list = new ListTag();
+        printers.forEach((pos, axis) -> {
+            CompoundTag tag = new CompoundTag();
+            tag.put("Pos", NbtUtils.writeBlockPos(pos));
+            tag.putString("Axis", axis.getSerializedName());
+            list.add(tag);
+        });
+        if (!list.isEmpty()) nbt.put("RopePrinters", list);
     }
 
     @Override
@@ -191,11 +230,25 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
         nextCost = nbt.getInt("RopeCost");
         ropeSize = nbt.contains("RopeSize") ? nbt.getInt("RopeSize") : RopeChains.DEFAULT_ROPE_SIZE;
+        printers.clear();
+        for (Tag t : nbt.getList("RopePrinters", Tag.TAG_COMPOUND)) {
+            CompoundTag tag = (CompoundTag) t;
+            Direction.Axis axis = Direction.Axis.byName(tag.getString("Axis"));
+            NbtUtils.readBlockPos(tag, "Pos").ifPresent(pos -> printers.put(pos, axis == null ? Direction.Axis.X : axis));
+        }
     }
 
     @Override
     public void mapPositions(CompoundTag tag, PositionMapper mapper) {
         mapper.pos(tag, "RopeNext");
         mapper.pos(tag, "RopePrev");
+        for (Tag t : tag.getList("RopePrinters", Tag.TAG_COMPOUND)) {
+            CompoundTag printer = (CompoundTag) t;
+            mapper.pos(printer, "Pos");
+            Direction.Axis axis = Direction.Axis.byName(printer.getString("Axis"));
+            if (axis == null) continue;
+            Vec3 mapped = mapper.direction(Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal()));
+            printer.putString("Axis", Direction.getNearest(mapped.x, mapped.y, mapped.z).getAxis().getSerializedName());
+        }
     }
 }

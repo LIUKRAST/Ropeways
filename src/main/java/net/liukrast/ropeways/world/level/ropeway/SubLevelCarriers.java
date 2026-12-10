@@ -3,7 +3,9 @@ package net.liukrast.ropeways.world.level.ropeway;
 import com.simibubi.create.content.contraptions.AssemblyException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
@@ -14,7 +16,7 @@ public final class SubLevelCarriers {
     public interface Backend {
         boolean isInSubLevel(Level level, BlockPos pos);
 
-        boolean detach(ServerLevel level, BlockPos pos);
+        boolean disassemble(ServerLevel level, BlockPos pos, @Nullable Player player);
 
         void attach(ServerLevel level, BlockPos grip) throws AssemblyException;
 
@@ -22,6 +24,8 @@ public final class SubLevelCarriers {
 
         @Nullable
         Quaternionf orientation(Level level, BlockPos pos, float partialTicks);
+
+        Vec3 toWorld(Level level, Vec3 point);
     }
 
     @Nullable private static Backend backend;

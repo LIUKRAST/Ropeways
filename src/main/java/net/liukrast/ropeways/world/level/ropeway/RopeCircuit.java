@@ -30,6 +30,7 @@ public class RopeCircuit {
     @Nullable private UUID linkedTo;
     private final Map<UUID, Carrier> carriers = new LinkedHashMap<>();
     private final Set<UUID> subLevelCarriers = new HashSet<>();
+    private final Set<UUID> reservedCarriers = new HashSet<>();
     private final Map<UUID, Parked> parked = new LinkedHashMap<>();
     private double odometer;
     private double glideStart;
@@ -156,7 +157,7 @@ public class RopeCircuit {
         List<BlockPos> positions = new ArrayList<>();
         for (RopeNode node : nodes) positions.add(node.pos());
         List<RopeCircuitSyncPayload.CarrierSync> list = new ArrayList<>();
-        carriers.forEach((uuid, c) -> list.add(new RopeCircuitSyncPayload.CarrierSync(uuid, c.from(), c.shift())));
+        carriers.forEach((uuid, c) -> list.add(new RopeCircuitSyncPayload.CarrierSync(uuid, c.from(), c.shift(), reservedCarriers.contains(uuid))));
         return new RopeCircuitSyncPayload(id, positions, phase, lastDelta, travel, speed, jammed, gameTime,
                 odometer, glideStart, glideLength, list);
     }
@@ -212,6 +213,16 @@ public class RopeCircuit {
         return fitsEvenly(newPath, carriers.size(), largest) && fitsNow(newPath);
     }
 
+    public boolean hasRoomFor(double halfLength) {
+        double largest = halfLength;
+        for (Carrier other : carriers.values()) largest = Math.max(largest, other.halfLength());
+        return fitsEvenly(path, carriers.size() + 1, largest);
+    }
+
+    public boolean gliding() {
+        return glideLength > 0 && odometer - glideStart < glideLength;
+    }
+
     public int capacity(double halfLength) {
         double largest = halfLength;
         for (Carrier c : carriers.values()) largest = Math.max(largest, c.halfLength());
@@ -236,6 +247,49 @@ public class RopeCircuit {
 
     public void addCarrier(UUID carrier, double u, double halfLength) {
         carriers.put(carrier, new Carrier(u, 0, halfLength));
+        syncNeeded = true;
+    }
+
+    public void replaceCarrier(UUID from, UUID to) {
+        Carrier carrier = carriers.remove(from);
+        if (carrier == null) return;
+        carriers.put(to, carrier);
+        reservedCarriers.remove(from);
+        syncNeeded = true;
+    }
+
+    public double nextGapCenter(double target) {
+        List<Double> us = new ArrayList<>();
+        for (Carrier c : carriers.values()) us.add(uOf(c));
+        if (us.isEmpty()) return target;
+        us.sort(Double::compare);
+        double largest = 0;
+        for (int i = 0; i < us.size(); i++)
+            largest = Math.max(largest, (i + 1 < us.size() ? us.get(i + 1) : us.getFirst() + 1) - us.get(i));
+        double best = Double.MAX_VALUE, center = 0;
+        for (int i = 0; i < us.size(); i++) {
+            double from = us.get(i), to = i + 1 < us.size() ? us.get(i + 1) : us.getFirst() + 1;
+            if (to - from < largest / 2) continue;
+            double c = frac((from + to) / 2);
+            double distance = lastDelta >= 0 ? frac(target - c) : frac(c - target);
+            if (distance < best) {
+                best = distance;
+                center = c;
+            }
+        }
+        return center;
+    }
+
+    public boolean passing(Carrier carrier, double s, double window) {
+        double cycle = path.cycle();
+        double now = sOf(carrier), before = sOf(carrier, -1);
+        double d = Math.abs(now - s);
+        if (Math.min(d, cycle - d) <= window) return true;
+        double moved = now - before;
+        if (moved > cycle / 2) moved -= cycle;
+        if (moved < -cycle / 2) moved += cycle;
+        if (moved >= 0) return frac((s - before) / cycle) * cycle <= moved;
+        return frac((before - s) / cycle) * cycle <= -moved;
     }
 
     public void park(UUID carrier, CompoundTag entity, Vec3 offset) {
@@ -250,13 +304,28 @@ public class RopeCircuit {
         return subLevelCarriers.contains(carrier);
     }
 
+    public boolean hasSubLevelCarriers() {
+        return !subLevelCarriers.isEmpty();
+    }
+
     public void markSubLevel(UUID carrier) {
         subLevelCarriers.add(carrier);
     }
 
+    public boolean isReserved(UUID carrier) {
+        return reservedCarriers.contains(carrier);
+    }
+
+    public void markReserved(UUID carrier) {
+        reservedCarriers.add(carrier);
+        syncNeeded = true;
+    }
+
     public void removeCarrier(UUID carrier) {
         carriers.remove(carrier);
+        syncNeeded = true;
         subLevelCarriers.remove(carrier);
+        reservedCarriers.remove(carrier);
         parked.remove(carrier);
     }
 
@@ -325,6 +394,11 @@ public class RopeCircuit {
         return glideLength;
     }
 
+    public boolean accepts(List<RopeNode> newNodes) {
+        RopePath newPath = RopePath.build(newNodes);
+        return newPath.isValid() && fits(newPath);
+    }
+
     public boolean setNodes(List<RopeNode> newNodes) {
         RopePath newPath = RopePath.build(newNodes);
         if (!newPath.isValid() || !fits(newPath)) return false;
@@ -380,6 +454,7 @@ public class RopeCircuit {
             ct.putDouble("Shift", c.shift());
             ct.putDouble("Half", c.halfLength());
             if (subLevelCarriers.contains(uuid)) ct.putBoolean("SubLevel", true);
+            if (reservedCarriers.contains(uuid)) ct.putBoolean("Reserved", true);
             carrierList.add(ct);
         });
         tag.put("Carriers", carrierList);
@@ -414,6 +489,7 @@ public class RopeCircuit {
             CompoundTag ct = (CompoundTag) t;
             circuit.carriers.put(ct.getUUID("Id"), new Carrier(ct.getDouble("U"), ct.getDouble("Shift"), ct.getDouble("Half")));
             if (ct.getBoolean("SubLevel")) circuit.subLevelCarriers.add(ct.getUUID("Id"));
+            if (ct.getBoolean("Reserved")) circuit.reservedCarriers.add(ct.getUUID("Id"));
         }
         for (Tag t : tag.getList("Parked", Tag.TAG_COMPOUND)) {
             CompoundTag pt = (CompoundTag) t;

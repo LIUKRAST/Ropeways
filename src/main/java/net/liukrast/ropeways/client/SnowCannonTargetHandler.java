@@ -52,10 +52,12 @@ public final class SnowCannonTargetHandler {
         Player player = event.getEntity();
         if (player.isSpectator()) return;
         BlockPos pos = event.getPos();
+        boolean turret = isTurret(event.getLevel().getBlockState(pos));
         if (player.isShiftKeyDown()) {
+            if (turret) return;
             selection = pos;
             player.displayClientMessage(Ropeways.CONSTANTS.translatable("snow_cannon.target_set").withStyle(ChatFormatting.GOLD), true);
-        } else if (selection != null && isTurret(event.getLevel().getBlockState(pos))) {
+        } else if (turret) {
             flush(pos);
         } else return;
         event.setCanceled(true);
