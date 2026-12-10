@@ -1,2 +1,1 @@
-Features
-- First release
+Initial Release

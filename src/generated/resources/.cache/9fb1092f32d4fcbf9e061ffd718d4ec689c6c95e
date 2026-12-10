@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-09T17:50:42.108261913	Recipes
+// 1.21.1	2026-12-10T01:41:00.88384714	Recipes
 b195ac9da1610ca1712dc3aefa66b525526a75d9 data/ropeways/advancement/recipes/decorations/black_iron_seat.json
 2cee5e140d32cb6a5a6861991ba32e0b9cec8338 data/ropeways/advancement/recipes/decorations/black_piste_marker.json
 137c1308c4ba8790f6fa92e0c5fd21abd8cee1a8 data/ropeways/advancement/recipes/decorations/blue_iron_seat.json
@@ -110,7 +110,7 @@ dad3b29e63a50a97f1255a596f85771896bb73ed data/ropeways/recipe/black_piste_marker
 b329ddf28b20920675b6f2ff315ef836867df9a5 data/ropeways/recipe/brown_iron_seat.json
 96a9fcefe2a89162dfe48667faf084b463038c33 data/ropeways/recipe/brown_piste_marker.json
 13b7dad4703d8a7198bff5f6e72c83daa58677ba data/ropeways/recipe/cable.json
-8bdf844712c1454cd8e9384aa6ef3a56bd7ed402 data/ropeways/recipe/cable_car_controls.json
+f959b299cfca35e3e6562741a4e7f53c6f7ae595 data/ropeways/recipe/cable_car_controls.json
 c21d1b3856650c5473c8a417b1cc2f3fd3ad3261 data/ropeways/recipe/cable_car_printer.json
 b1b58aa731eb737f9b6f219f90a576b07bfe2b73 data/ropeways/recipe/cable_grip.json
 ab847b1370e1113425021154c33fbf6319c590c7 data/ropeways/recipe/cyan_iron_seat.json
@@ -203,7 +203,7 @@ a37fee61e3ade126d038237d31c23121bc659a91 data/ropeways/recipe/purple_piste_marke
 5dd3366a4c6838e247de93ebc2e518b68e3def02 data/ropeways/recipe/sheave.json
 60f99e6dcde04c4af3fb88ff6c035a18c93d0c39 data/ropeways/recipe/snow_cannon.json
 d2136ae69e28c51ad378b555d111dd2c1f3eee61 data/ropeways/recipe/snow_cannon_turret.json
-2b1894d8c98e4e97833edb4e7662c82cec7774b5 data/ropeways/recipe/snow_groomer.json
+d4b27508fe799f7328f1c709d014747ce12d05f7 data/ropeways/recipe/snow_groomer.json
 45624a6f2ed07845cf7f0a20dde8a9d9fd8f1b1a data/ropeways/recipe/white_iron_seat.json
 82a39186a4f4c050fc0b2a49a5943cbc7e8652e5 data/ropeways/recipe/white_piste_marker.json
 cf935d6ef86c0a78bf0a2bf8e87e47f2c9333510 data/ropeways/recipe/yellow_iron_seat.json

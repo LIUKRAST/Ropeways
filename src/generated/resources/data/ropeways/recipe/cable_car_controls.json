@@ -7,6 +7,9 @@
     },
     {
       "tag": "minecraft:buttons"
+    },
+    {
+      "item": "create:andesite_alloy"
     }
   ],
   "result": {

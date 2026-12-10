@@ -1,5 +1,9 @@
 package net.liukrast.ropeways.client.renderer.blockentity;
 
+import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
+import net.liukrast.ropeways.world.level.block.CableGripBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.BlockPos;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.content.contraptions.behaviour.MovementContext;
@@ -29,6 +33,7 @@ import org.joml.Vector3f;
 public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEntity> {
     private static final int MODEL_FORWARD = 1;
     private static final float PIVOT_X = 0.5f, PIVOT_Y = 11 / 16f, PIVOT_Z = 0.5f;
+    private static final float HEAD_X = 5 / 16f, HEAD_Y = 14 / 16f, NEIGHBOUR_SCALE = 1 + 1 / 32f;
 
     public CableGripRenderer(BlockEntityRendererProvider.Context ignored) {}
 
@@ -42,8 +47,15 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
             arm.rotateAround(pose.arm(), PIVOT_X, PIVOT_Y, PIVOT_Z);
             jaw.rotateAround(pose.jaw(), PIVOT_X, PIVOT_Y, PIVOT_Z);
         }
+        separate(jaw, be.getBlockState(), be.getBlockPos());
         arm.light(light).renderInto(ms, vc);
         jaw.light(light).renderInto(ms, vc);
+    }
+
+    private static void separate(SuperByteBuffer jaw, BlockState state, BlockPos pos) {
+        if (!state.hasProperty(CableGripBlock.STYLE) || state.getValue(CableGripBlock.STYLE) != GripStyle.LARGE) return;
+        if (((pos.getX() + pos.getY() + pos.getZ()) & 1) == 0) return;
+        jaw.translate(HEAD_X, HEAD_Y, 0).scale(NEIGHBOUR_SCALE, NEIGHBOUR_SCALE, 1).translate(-HEAD_X, -HEAD_Y, 0);
     }
 
     @Nullable
@@ -82,6 +94,7 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
             arm.rotateAround(pose.arm(), PIVOT_X, PIVOT_Y, PIVOT_Z);
             jaw.rotateAround(pose.jaw(), PIVOT_X, PIVOT_Y, PIVOT_Z);
         }
+        separate(jaw, context.state, context.localPos);
 
         arm.light(light).useLevelLight(context.world, matrices.getWorld()).renderInto(matrices.getViewProjection(), vc);
         jaw.light(light).useLevelLight(context.world, matrices.getWorld()).renderInto(matrices.getViewProjection(), vc);

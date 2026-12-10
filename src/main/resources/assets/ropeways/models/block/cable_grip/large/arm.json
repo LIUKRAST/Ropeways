@@ -2,10 +2,6 @@
 	"format_version": "1.9.0",
 	"credit": "Made by LiukRast",
 	"texture_size": [32, 32],
-	"textures": {
-		"0": "ropeways:block/cable_grip/large/red",
-		"particle": "ropeways:block/cable_grip/large/red"
-	},
 	"elements": [
 		{
 			"from": [3, 0, 3],

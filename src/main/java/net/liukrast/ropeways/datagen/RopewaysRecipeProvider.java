@@ -94,6 +94,7 @@ public class RopewaysRecipeProvider extends RecipeProvider {
         ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, RopewaysBlocks.CABLE_CAR_CONTROLS.get())
                 .requires(AllBlocks.REDSTONE_LINK.get())
                 .requires(ItemTags.BUTTONS)
+                .requires(AllItems.ANDESITE_ALLOY.get())
                 .unlockedBy("has_redstone_link", has(AllBlocks.REDSTONE_LINK.get()))
                 .save(output);
 
@@ -109,7 +110,7 @@ public class RopewaysRecipeProvider extends RecipeProvider {
                 .pattern("I")
                 .pattern("S")
                 .define('P', AllBlocks.MECHANICAL_PLOUGH.get())
-                .define('I', AllItems.IRON_SHEET.get())
+                .define('I', AllItems.BRASS_SHEET.get())
                 .define('S', Items.IRON_SHOVEL)
                 .unlockedBy("has_mechanical_plough", has(AllBlocks.MECHANICAL_PLOUGH.get()))
                 .save(output);

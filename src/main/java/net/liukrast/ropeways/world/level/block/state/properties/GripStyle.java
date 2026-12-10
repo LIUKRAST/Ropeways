@@ -19,11 +19,11 @@ public enum GripStyle implements StringRepresentable {
     LARGE("large", 10, 3, 8, Shapes.or(
             Block.box(3, 0, 3, 13, 3, 13),
             Block.box(3, 3, 6, 7, 14, 10),
-            Block.box(1, 14, 0, 7, 16, 16),
-            Block.box(7, 12, 0, 9, 16, 2),
-            Block.box(7, 12, 3, 9, 16, 7),
-            Block.box(7, 12, 9, 9, 16, 13),
-            Block.box(7, 12, 14, 9, 16, 16)));
+            Block.box(2, 12, 0, 8, 16, 16),
+            Block.box(8, 10, 0, 10, 14, 2),
+            Block.box(8, 10, 3, 10, 14, 7),
+            Block.box(8, 10, 9, 10, 14, 13),
+            Block.box(8, 10, 14, 10, 14, 16)));
 
     private final String name;
     private final Vec3 valueBox;
