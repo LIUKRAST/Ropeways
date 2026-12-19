@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "create:redstone_link"
+    },
+    {
+      "item": "ropeways:cable"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "ropeways:cable_signal_link"
+  }
+}

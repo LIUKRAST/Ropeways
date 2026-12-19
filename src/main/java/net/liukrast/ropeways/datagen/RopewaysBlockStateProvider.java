@@ -1,5 +1,7 @@
 package net.liukrast.ropeways.datagen;
 
+import net.liukrast.ropeways.world.level.block.CableObserverBlock;
+import net.liukrast.ropeways.world.level.block.CableSignalLinkBlock;
 import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.liukrast.ropeways.Ropeways;
@@ -64,6 +66,28 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
             return ConfiguredModel.builder().modelFile(active ? printerOn : printerOff)
                     .rotationX(axis == net.minecraft.core.Direction.Axis.Y ? 90 : 0)
                     .rotationY(axis == net.minecraft.core.Direction.Axis.X ? 90 : 0)
+                    .build();
+        });
+
+        getVariantBuilder(RopewaysBlocks.CABLE_OBSERVER.get()).forAllStates(state -> {
+            Direction.Axis axis = state.getValue(CableObserverBlock.AXIS);
+            String model = !state.getValue(CableObserverBlock.ACTIVE) ? "off" : state.getValue(CableObserverBlock.POWERED) ? "powered" : "on";
+            return ConfiguredModel.builder()
+                    .modelFile(new ModelFile.ExistingModelFile(modLoc("block/cable_observer/" + model), models().existingFileHelper))
+                    .rotationX(axis == Direction.Axis.Y ? 90 : 0)
+                    .rotationY(axis == Direction.Axis.X ? 90 : 0)
+                    .build();
+        });
+
+        getVariantBuilder(RopewaysBlocks.CABLE_SIGNAL_LINK.get()).forAllStates(state -> {
+            Direction facing = state.getValue(CableSignalLinkBlock.FACING);
+            String model = (state.getValue(CableSignalLinkBlock.RECEIVER) ? "receiver" : "transmitter")
+                    + (facing.getAxis().isHorizontal() ? "_vertical" : "")
+                    + (state.getValue(CableSignalLinkBlock.POWERED) ? "_powered" : "");
+            return ConfiguredModel.builder()
+                    .modelFile(new ModelFile.ExistingModelFile(modLoc("block/cable_signal_link/" + model), models().existingFileHelper))
+                    .rotationX(facing == Direction.DOWN ? 180 : facing.getAxis().isHorizontal() ? 270 : 0)
+                    .rotationY(facing.getAxis().isVertical() ? 180 : (int) facing.toYRot())
                     .build();
         });
 

@@ -9,6 +9,8 @@ import net.liukrast.ropeways.world.level.block.IronSeatBlock;
 import net.liukrast.ropeways.world.level.block.PisteMarkerBlock;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
 import net.liukrast.ropeways.world.level.block.CableCarPrinterBlock;
+import net.liukrast.ropeways.world.level.block.CableObserverBlock;
+import net.liukrast.ropeways.world.level.block.CableSignalLinkBlock;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.liukrast.ropeways.world.level.block.SheaveBlock;
 import net.liukrast.ropeways.world.level.block.SnowGroomerBlock;
@@ -43,6 +45,8 @@ public class RopewaysBlocks {
     public static final DeferredBlock<CableCarControlsBlock> CABLE_CAR_CONTROLS = REGISTER.register("cable_car_controls", () -> new CableCarControlsBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion().strength(1.5f)));
 
     public static final DeferredBlock<CableCarPrinterBlock> CABLE_CAR_PRINTER = REGISTER.register("cable_car_printer", () -> new CableCarPrinterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion().strength(2f)));
+    public static final DeferredBlock<CableObserverBlock> CABLE_OBSERVER = REGISTER.register("cable_observer", () -> new CableObserverBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion().strength(2f)));
+    public static final DeferredBlock<CableSignalLinkBlock> CABLE_SIGNAL_LINK = REGISTER.register("cable_signal_link", () -> new CableSignalLinkBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion().strength(1.5f).forceSolidOn()));
 
     public static final DeferredBlock<SnowGroomerBlock> SNOW_GROOMER = REGISTER.register("snow_groomer", () -> new SnowGroomerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ANDESITE).mapColor(MapColor.COLOR_GRAY).forceSolidOn().noOcclusion()));
 
@@ -58,6 +62,8 @@ public class RopewaysBlocks {
         ITEMS.register("sheave", () -> new SheaveItem(SHEAVE.get(), new Item.Properties()));
         ITEMS.register("cable_car_controls", () -> new BlockItem(CABLE_CAR_CONTROLS.get(), new Item.Properties()));
         ITEMS.register("cable_car_printer", () -> new BlockItem(CABLE_CAR_PRINTER.get(), new Item.Properties()));
+        ITEMS.register("cable_observer", () -> new BlockItem(CABLE_OBSERVER.get(), new Item.Properties()));
+        ITEMS.register("cable_signal_link", () -> new BlockItem(CABLE_SIGNAL_LINK.get(), new Item.Properties()));
         ITEMS.register("snow_groomer", () -> new BlockItem(SNOW_GROOMER.get(), new Item.Properties()));
         ITEMS.register("snow_cannon", () -> new BlockItem(SNOW_CANNON.get(), new Item.Properties()));
         ITEMS.register("snow_cannon_turret", () -> new SnowCannonTurretItem(SNOW_CANNON_TURRET.get(), new Item.Properties()));

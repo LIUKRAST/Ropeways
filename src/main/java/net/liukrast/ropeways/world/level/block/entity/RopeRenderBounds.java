@@ -11,6 +11,8 @@ public final class RopeRenderBounds {
 
     public static AABB of(BlockEntity be, RopeLinkBehaviour link) {
         AABB box = new AABB(be.getBlockPos()).inflate(MARGIN);
+        BlockPos prev = link == null ? null : link.getPrev();
+        if (prev != null) box = box.minmax(new AABB(prev).inflate(MARGIN));
         BlockPos next = link == null ? null : link.getNext();
         if (next == null) return box;
         box = box.minmax(new AABB(next).inflate(MARGIN));

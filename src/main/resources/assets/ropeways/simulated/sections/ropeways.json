@@ -1,0 +1,9 @@
+{
+  "priority": 2000,
+  "title": {
+    "text": { "translate": "ropeways.simulated_section.ropeways" },
+    "background": "#bb001e3c"
+  },
+  "sprite": "ropeways:banner",
+  "only_animate_on_hover": true
+}

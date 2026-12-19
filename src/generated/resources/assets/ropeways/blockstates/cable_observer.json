@@ -1,0 +1,48 @@
+{
+  "variants": {
+    "active=false,axis=x,powered=false": {
+      "model": "ropeways:block/cable_observer/off",
+      "y": 90
+    },
+    "active=false,axis=x,powered=true": {
+      "model": "ropeways:block/cable_observer/off",
+      "y": 90
+    },
+    "active=false,axis=y,powered=false": {
+      "model": "ropeways:block/cable_observer/off",
+      "x": 90
+    },
+    "active=false,axis=y,powered=true": {
+      "model": "ropeways:block/cable_observer/off",
+      "x": 90
+    },
+    "active=false,axis=z,powered=false": {
+      "model": "ropeways:block/cable_observer/off"
+    },
+    "active=false,axis=z,powered=true": {
+      "model": "ropeways:block/cable_observer/off"
+    },
+    "active=true,axis=x,powered=false": {
+      "model": "ropeways:block/cable_observer/on",
+      "y": 90
+    },
+    "active=true,axis=x,powered=true": {
+      "model": "ropeways:block/cable_observer/powered",
+      "y": 90
+    },
+    "active=true,axis=y,powered=false": {
+      "model": "ropeways:block/cable_observer/on",
+      "x": 90
+    },
+    "active=true,axis=y,powered=true": {
+      "model": "ropeways:block/cable_observer/powered",
+      "x": 90
+    },
+    "active=true,axis=z,powered=false": {
+      "model": "ropeways:block/cable_observer/on"
+    },
+    "active=true,axis=z,powered=true": {
+      "model": "ropeways:block/cable_observer/powered"
+    }
+  }
+}

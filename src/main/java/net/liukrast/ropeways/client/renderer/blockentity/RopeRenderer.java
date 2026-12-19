@@ -14,6 +14,7 @@ import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -41,6 +42,8 @@ public final class RopeRenderer {
         double range = (double) RopewaysClientConfig.cableViewDistance() * RopewaysClientConfig.cableViewDistance();
         Vec3 from = Vec3.atCenterOf(be.getBlockPos());
         if (from.distanceToSqr(camera) < range) return true;
+        RopeNode ghostPrev = link == null || be.getLevel() == null ? null : RopeChains.detachedPrev(be.getLevel(), link);
+        if (ghostPrev != null && segmentDistanceSqr(camera, ghostPrev.center(), from) < range) return true;
         BlockPos next = link == null ? null : link.getNext();
         if (next == null || be.getLevel() == null) return false;
         for (RopeNode node : SheaveCurveBehaviour.between(be.getLevel(), be.getBlockPos(), next)) {
@@ -74,6 +77,8 @@ public final class RopeRenderer {
         if (wrap == null) return;
         RopeLinkBehaviour nextLink = link(level, link.getNext());
         RopeGeometry.Wrap nextWrap = RopeChains.wrap(level, nextLink);
+        RopeGeometry.Wrap ghostNext = nextLink == null ? RopeChains.detachedNextWrap(level, link) : null;
+        RopeGeometry.Wrap ghostPrev = RopeChains.detachedPrevWrap(level, link);
 
         List<Vec3> points = new ArrayList<>();
         List<Vec3> refs = new ArrayList<>();
@@ -92,10 +97,12 @@ public final class RopeRenderer {
             }
             points.add(nextWrap.in());
             refs.add(nextLink.toNode().axis());
+        } else if (ghostNext != null) {
+            points.add(ghostNext.in());
+            refs.add(RopeChains.detachedNext(level, link).axis());
         }
-        if (points.size() < 2) return;
 
-        Vec3 before = entryDirection(level, link, wrap);
+        Vec3 before = ghostPrev != null ? unit(wrap.in().subtract(ghostPrev.out())) : entryDirection(level, link, wrap);
         Vec3 after = nextWrap == null ? null : exitDirection(level, nextLink, nextWrap);
 
         ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(level, origin);
@@ -104,7 +111,14 @@ public final class RopeRenderer {
 
         VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         Strip strip = Strip.of(link.getRopeSize());
-        tube(level, vc, ms, strip, Vec3.atLowerCornerOf(origin), points, refs, before, after, scroll);
+        Vec3 corner = Vec3.atLowerCornerOf(origin);
+        if (points.size() >= 2) tube(level, vc, ms, strip, corner, points, refs, before, after, scroll);
+        if (ghostPrev != null) {
+            double length = ghostPrev.out().distanceTo(wrap.in());
+            float incoming = scroll - (float) (length - Math.floor(length));
+            tube(level, vc, ms, strip, corner, List.of(ghostPrev.out(), wrap.in()),
+                    List.of(RopeChains.detachedPrev(level, link).axis(), axis), null, before, incoming);
+        }
     }
 
     private static double kineticTravel(Level level, RopeLinkBehaviour link) {
@@ -127,7 +141,8 @@ public final class RopeRenderer {
     }
 
     private static boolean drawsArc(Level level, RopeLinkBehaviour link, RopeGeometry.Wrap wrap) {
-        return link.getPrev() != null && link(level, link.getNext()) != null && wrap.arcLength() > 1e-3;
+        if (link.getPrev() == null || wrap.arcLength() <= 1e-3) return false;
+        return link(level, link.getNext()) != null || RopeChains.detachedNext(level, link) != null;
     }
 
     @Nullable
@@ -189,7 +204,8 @@ public final class RopeRenderer {
             int chunks = Math.max(1, Mth.ceil(length / 4));
             for (int c = 0; c < chunks; c++) {
                 double t0 = (double) c / chunks, t1 = (double) (c + 1) / chunks;
-                int light = LevelRenderer.getLightColor(level, BlockPos.containing(a.lerp(b, (t0 + t1) / 2)));
+                BlockPos lightPos = BlockPos.containing(a.lerp(b, (t0 + t1) / 2));
+                int light = level.isLoaded(lightPos) ? LevelRenderer.getLightColor(level, lightPos) : LightTexture.FULL_SKY;
                 float v0 = v + (float) (t0 * length), v1 = v + (float) (t1 * length);
                 for (int k = 0; k < 4; k++) {
                     int k1 = (k + 1) % 4;

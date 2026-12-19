@@ -36,18 +36,19 @@ import org.jetbrains.annotations.NotNull;
 public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, IWrenchable, DyedBlock {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public static final EnumProperty<GripStyle> STYLE = EnumProperty.create("style", GripStyle.class);
+    public static final BooleanProperty FLIPPED = BooleanProperty.create("flipped");
 
     private final DyeColor color;
 
     public CableGripBlock(DyeColor color, Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(POWERED, false).setValue(STYLE, GripStyle.STANDARD));
+        registerDefaultState(defaultBlockState().setValue(POWERED, false).setValue(STYLE, GripStyle.STANDARD).setValue(FLIPPED, false));
         this.color = color;
     }
 
     @Override
     protected @NotNull VoxelShape getShape(@NotNull BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
-        return state.getValue(STYLE).shape();
+        return state.getValue(STYLE).shape(state.getValue(FLIPPED));
     }
 
     @Override
@@ -57,7 +58,7 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, 
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder.add(POWERED, STYLE));
+        super.createBlockStateDefinition(builder.add(POWERED, STYLE, FLIPPED));
     }
 
     @Override
@@ -84,14 +85,7 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, 
 
     @Override
     public InteractionResult onWrenched(BlockState state, UseOnContext context) {
-        GripStyle next = state.getValue(STYLE).next();
-        if (next == state.getValue(STYLE)) return InteractionResult.PASS;
-        Level level = context.getLevel();
-        if (!level.isClientSide) {
-            level.setBlock(context.getClickedPos(), state.setValue(STYLE, next), Block.UPDATE_ALL);
-            IWrenchable.playRotateSound(level, context.getClickedPos());
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.PASS;
     }
 
     @Override

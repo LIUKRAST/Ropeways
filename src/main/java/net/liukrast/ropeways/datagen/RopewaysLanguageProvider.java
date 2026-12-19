@@ -19,6 +19,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
     @Override
     protected void addTranslations() {
         addReplaced("itemGroup.%s", "Create: Ropeways");
+        addPrefixed("simulated_section.ropeways", "Ropeways");
 
         Ropeways.CONSTANTS.getElementEntries(BuiltInRegistries.ITEM)
                 .forEach(e -> add(e.getValue().getDescriptionId(), autoName(e.getKey())));
@@ -41,8 +42,17 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("cable_car_printer.title", "Cable Car Printer:");
         addPrefixed("cable_car_printer.printed", "%s out of %s printed");
         addPrefixed("cable_car_printer.missing", "Missing materials for the next copy:");
+        addPrefixed("cable_signal_link.title", "Cable Signal Link:");
+        addPrefixed("cable_signal_link.connected", "Connected to a cable line");
+        addPrefixed("cable_signal_link.not_connected", "Not attached to a bullwheel or sheave on a cable line");
         addPrefixed("cable_grip.mode.contraption", "Contraption");
         addPrefixed("cable_grip.mode.physics", "Physics (Aeronautics)");
+        addPrefixed("cable_grip.style.standard", "Standard");
+        addPrefixed("cable_grip.style.large", "Large");
+        add("blocknet.category.ropeways.cable_grip", "Cable Grip");
+        add("blocknet.setting.ropeways.style", "Style");
+        add("blocknet.setting.ropeways.flipped", "Flipped");
+        add("blocknet.setting.ropeways.flipped.description", "Turns the grip around, to the other side of the cable");
         addPrefixed("bullwheel.network", "Network information");
         addPrefixed("bullwheel.cable_length", "of cable");
         addPrefixed("bullwheel.contraption", "contraption");
@@ -74,6 +84,10 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("block.ropeways.cable_car_controls.tooltip.condition1", "Right click");
         add("block.ropeways.cable_car_controls.tooltip.behaviour1", "As a _button_ it sends a short _pulse_; as a _lever_ it stays on until clicked again. Choose with the value box between the two frequency slots.");
 
+        add("block.ropeways.cable_observer.tooltip.summary", "Emits a _redstone signal_ while a _Cable Grip_ passes through it. Place it on a straight _cable_ span, or tangent to a _bullwheel_ like the _Cable Car Printer_: its lights turn on when it is aligned.");
+        add("block.ropeways.cable_signal_link.tooltip.summary", "A _Redstone Link_ that sends its signal along the _cable_ instead of through the air. Attach it to a _bullwheel_ or _sheave_: links on the same line share their frequencies at any distance, even if the chunks in between are not loaded.");
+        add("block.ropeways.cable_signal_link.tooltip.condition1", "Sneak + right click or wrench");
+        add("block.ropeways.cable_signal_link.tooltip.behaviour1", "Switches between _transmitter_ and _receiver_. A transmitter keeps its last signal on the line while its station is unloaded.");
         add("block.ropeways.snow_groomer.tooltip.summary", "Smooths _snow_ when mounted on a moving _contraption_ or on an _Aeronautics_ vehicle. Unlike a _Mechanical Plough_ it only cuts the snow _above its blade_, leaving the layers below untouched.");
         add("block.ropeways.snow_groomer.tooltip.condition1", "When moved");
         add("block.ropeways.snow_groomer.tooltip.behaviour1", "Trims _snow layers_, _snow blocks_ and the snow around _Piste Markers_ down to the _blade height_.");

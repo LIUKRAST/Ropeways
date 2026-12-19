@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
+import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 import net.liukrast.ropeways.RopewaysConfig;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
@@ -29,6 +30,7 @@ public class RopewaySavedData extends SavedData {
     private final Set<BlockPos> pendingForms = new LinkedHashSet<>();
     private final Set<BlockPos> failedForms = new HashSet<>();
     private final Set<UUID> cleared = new HashSet<>();
+    private final CableSignals signals = new CableSignals();
 
     public record RopeHit(RopeCircuit circuit, double s, Vec3 point) {}
 
@@ -43,6 +45,18 @@ public class RopewaySavedData extends SavedData {
 
     public Collection<RopeCircuit> circuits() {
         return Collections.unmodifiableCollection(circuits.values());
+    }
+
+    public void transmitSignal(BlockPos pos, BlockPos node, Frequency first, Frequency last, int power) {
+        if (signals.transmit(pos, node, first, last, power)) setDirty();
+    }
+
+    public void removeSignal(BlockPos pos) {
+        if (signals.remove(pos)) setDirty();
+    }
+
+    public int receivedSignal(BlockPos node, Frequency first, Frequency last) {
+        return signals.received(this, node, first, last);
     }
 
     @Nullable
@@ -111,7 +125,10 @@ public class RopewaySavedData extends SavedData {
         for (RopeCircuit circuit : circuits.values())
             if (circuit.consumeSyncNeeded() || time % RopewaysConfig.syncInterval() == 0)
                 PacketDistributor.sendToPlayersInDimension(level, circuit.syncPayload(time));
-        if (time % 100 == 0) setDirty();
+        if (time % 100 == 0) {
+            signals.prune(level);
+            setDirty();
+        }
     }
 
     private void stowFrozen(ServerLevel level) {
@@ -287,6 +304,7 @@ public class RopewaySavedData extends SavedData {
         ListTag clearedList = new ListTag();
         for (UUID id : cleared) clearedList.add(NbtUtils.createUUID(id));
         tag.put("Cleared", clearedList);
+        tag.put("Signals", signals.write(registries));
         return tag;
     }
 
@@ -298,6 +316,7 @@ public class RopewaySavedData extends SavedData {
             for (RopeNode node : circuit.nodes()) data.byNode.put(node.pos(), circuit.id());
         }
         for (Tag t : tag.getList("Cleared", Tag.TAG_INT_ARRAY)) data.cleared.add(NbtUtils.loadUUID(t));
+        data.signals.read(tag.getList("Signals", Tag.TAG_COMPOUND), registries);
         if (SubLevelCarriers.backend() == null) data.dropSubLevelCarriers();
         return data;
     }

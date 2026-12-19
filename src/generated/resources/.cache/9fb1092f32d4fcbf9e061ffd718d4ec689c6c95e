@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-10T01:41:00.88384714	Recipes
+// 1.21.1	2026-12-18T18:28:37.554607935	Recipes
 b195ac9da1610ca1712dc3aefa66b525526a75d9 data/ropeways/advancement/recipes/decorations/black_iron_seat.json
 2cee5e140d32cb6a5a6861991ba32e0b9cec8338 data/ropeways/advancement/recipes/decorations/black_piste_marker.json
 137c1308c4ba8790f6fa92e0c5fd21abd8cee1a8 data/ropeways/advancement/recipes/decorations/blue_iron_seat.json
@@ -98,6 +98,8 @@ a85884d3520d54c4a7de92bfcd4210fc437125ff data/ropeways/advancement/recipes/decor
 ed776fa380f5971c716dd14f82303ad5eafc7667 data/ropeways/advancement/recipes/misc/snow_cannon.json
 a88c194a56d866a93bf80b9a83191f55a040f3a2 data/ropeways/advancement/recipes/misc/snow_cannon_turret.json
 7a130f28832ac555375eff7beed0b89eddf43cd0 data/ropeways/advancement/recipes/redstone/cable_car_controls.json
+866596a705732ca3e61809fc495c1c5c5a04c9b5 data/ropeways/advancement/recipes/redstone/cable_observer.json
+fac7219d870564a66ce8ca333a2402b4bf79ecb1 data/ropeways/advancement/recipes/redstone/cable_signal_link.json
 083de2c16b78ddb5bf1a237bbaa463b72751a889 data/ropeways/advancement/recipes/transportation/cable.json
 971d20cae34f9c03a94301d93d0c9cae7e118a32 data/ropeways/advancement/recipes/transportation/cable_car_printer.json
 642b5c8d7706ed7c68c325d394b9e5c2afb72764 data/ropeways/advancement/recipes/transportation/cable_grip.json
@@ -113,6 +115,8 @@ b329ddf28b20920675b6f2ff315ef836867df9a5 data/ropeways/recipe/brown_iron_seat.js
 f959b299cfca35e3e6562741a4e7f53c6f7ae595 data/ropeways/recipe/cable_car_controls.json
 c21d1b3856650c5473c8a417b1cc2f3fd3ad3261 data/ropeways/recipe/cable_car_printer.json
 b1b58aa731eb737f9b6f219f90a576b07bfe2b73 data/ropeways/recipe/cable_grip.json
+09293aa313d760c286b8c78894a7f8a8852584ab data/ropeways/recipe/cable_observer.json
+25abf0ae8ca666a4c8ff56bb3086e86e95f80c29 data/ropeways/recipe/cable_signal_link.json
 ab847b1370e1113425021154c33fbf6319c590c7 data/ropeways/recipe/cyan_iron_seat.json
 d94b4923bfcece78f47a8ba32eceb7912c2e62af data/ropeways/recipe/cyan_piste_marker.json
 116a44a2e40cb0f5fb6e47554f664d61d5b44838 data/ropeways/recipe/dyeing/black_bullwheel.json

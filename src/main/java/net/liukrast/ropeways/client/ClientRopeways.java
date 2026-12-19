@@ -159,8 +159,11 @@ public final class ClientRopeways {
     }
 
     public static List<ClientCircuit> circuits() {
+        ClientLevel current = Minecraft.getInstance().level;
+        if (current == null) return List.of();
+        checkLevel(current);
         List<ClientCircuit> list = new ArrayList<>();
-        for (ClientCircuit circuit : CIRCUITS.values()) if (valid(circuit) != null) list.add(circuit);
+        for (ClientCircuit circuit : List.copyOf(CIRCUITS.values())) if (valid(circuit) != null) list.add(circuit);
         return list;
     }
 

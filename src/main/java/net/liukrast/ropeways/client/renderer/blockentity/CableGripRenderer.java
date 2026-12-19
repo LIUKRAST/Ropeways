@@ -4,6 +4,7 @@ import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
 import net.liukrast.ropeways.world.level.block.CableGripBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.content.contraptions.behaviour.MovementContext;
@@ -42,14 +43,26 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
         VertexConsumer vc = buffer.getBuffer(RenderType.cutout());
         SuperByteBuffer arm = CachedBuffers.partial(RopewaysPartialModels.gripArm(be.getBlockState()), be.getBlockState());
         SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.gripClamp(be.getBlockState()), be.getBlockState());
-        CableGripPose pose = subLevelPose(be, partialTicks);
+        boolean flipped = flipped(be.getBlockState());
+        pose(arm, jaw, subLevelPose(be, partialTicks), flipped);
+        separate(jaw, be.getBlockState(), be.getBlockPos());
+        arm.light(light).renderInto(ms, vc);
+        jaw.light(light).renderInto(ms, vc);
+    }
+
+    private static boolean flipped(BlockState state) {
+        return state.hasProperty(CableGripBlock.FLIPPED) && state.getValue(CableGripBlock.FLIPPED);
+    }
+
+    private static void pose(SuperByteBuffer arm, SuperByteBuffer jaw, @Nullable CableGripPose pose, boolean flipped) {
         if (pose != null) {
             arm.rotateAround(pose.arm(), PIVOT_X, PIVOT_Y, PIVOT_Z);
             jaw.rotateAround(pose.jaw(), PIVOT_X, PIVOT_Y, PIVOT_Z);
         }
-        separate(jaw, be.getBlockState(), be.getBlockPos());
-        arm.light(light).renderInto(ms, vc);
-        jaw.light(light).renderInto(ms, vc);
+        if (flipped) {
+            arm.rotateCentered((float) Math.PI, Direction.UP);
+            jaw.rotateCentered((float) Math.PI, Direction.UP);
+        }
     }
 
     private static void separate(SuperByteBuffer jaw, BlockState state, BlockPos pos) {
@@ -69,9 +82,7 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
             rope = rotate(inverse, rope);
             heading = rotate(inverse, heading);
         }
-        Vec3 flat = new Vec3(heading.x, 0, heading.z);
-        if (flat.lengthSqr() < 1e-8) return null;
-        return CableGripPose.of(rope.scale(MODEL_FORWARD), flat.normalize().scale(MODEL_FORWARD));
+        return CableGripPose.of(rope, heading);
     }
 
     private static Vec3 rotate(Quaternionf q, Vec3 v) {
@@ -88,12 +99,8 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
         SuperByteBuffer jaw = CachedBuffers.partial(RopewaysPartialModels.gripClamp(context.state), context.state);
         arm.transform(matrices.getModel());
         jaw.transform(matrices.getModel());
-
-        CableGripPose pose = ropePose(context, pt);
-        if (pose != null) {
-            arm.rotateAround(pose.arm(), PIVOT_X, PIVOT_Y, PIVOT_Z);
-            jaw.rotateAround(pose.jaw(), PIVOT_X, PIVOT_Y, PIVOT_Z);
-        }
+        boolean flipped = flipped(context.state);
+        pose(arm, jaw, ropePose(context, pt), flipped);
         separate(jaw, context.state, context.localPos);
 
         arm.light(light).useLevelLight(context.world, matrices.getWorld()).renderInto(matrices.getViewProjection(), vc);
@@ -105,8 +112,6 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
         if (!(context.contraption.entity instanceof RopewayContraptionEntity carrier)) return null;
         Vec3 world = carrier.getRopeDirection(context.localPos, pt);
         if (world == null) return null;
-        Vec3 rope = carrier.reverseRotation(world, pt).scale(MODEL_FORWARD);
-        Vec3 heading = carrier.getLocalHeading(pt).scale(MODEL_FORWARD);
-        return CableGripPose.of(rope, heading);
+        return CableGripPose.of(carrier.reverseRotation(world, pt), carrier.getLocalHeading(pt));
     }
 }

@@ -41,6 +41,8 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     private final Supplier<RopeNode> nodeFactory;
     @Nullable private BlockPos next;
     @Nullable private BlockPos prev;
+    @Nullable private RopeNode nextNode;
+    @Nullable private RopeNode prevNode;
     private int nextCost;
     private int ropeSize = RopeChains.DEFAULT_ROPE_SIZE;
     private final Map<BlockPos, Direction.Axis> printers = new LinkedHashMap<>();
@@ -48,6 +50,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     public RopeLinkBehaviour(SmartBlockEntity be, Supplier<RopeNode> nodeFactory) {
         super(be);
         this.nodeFactory = nodeFactory;
+        setLazyTickRate(20);
     }
 
     @Nullable
@@ -68,6 +71,31 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     public void initialize() {
         super.initialize();
         if (next != null && getWorld() instanceof ServerLevel level) RopewaySavedData.get(level).queueForm(getPos());
+    }
+
+    @Override
+    public void lazyTick() {
+        super.lazyTick();
+        if (!(getWorld() instanceof ServerLevel level)) return;
+        RopeNode freshNext = loadedNode(level, next);
+        RopeNode freshPrev = loadedNode(level, prev);
+        boolean changed = false;
+        if (freshNext != null && !freshNext.equals(nextNode)) {
+            nextNode = freshNext;
+            changed = true;
+        }
+        if (freshPrev != null && !freshPrev.equals(prevNode)) {
+            prevNode = freshPrev;
+            changed = true;
+        }
+        if (changed) RopeSync.update(blockEntity);
+    }
+
+    @Nullable
+    private static RopeNode loadedNode(Level level, @Nullable BlockPos pos) {
+        if (pos == null || !level.isLoaded(pos)) return null;
+        RopeLinkBehaviour link = get(level, pos);
+        return link == null ? null : link.toNode();
     }
 
     private void forgetFailedForm(@Nullable BlockPos other) {
@@ -94,6 +122,8 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
 
     @Nullable public BlockPos getNext() { return next; }
     @Nullable public BlockPos getPrev() { return prev; }
+    @Nullable public RopeNode getNextNode() { return next == null ? null : nextNode; }
+    @Nullable public RopeNode getPrevNode() { return prev == null ? null : prevNode; }
     public int getRopeSize() { return ropeSize; }
 
     public void setRopeSize(int ropeSize) {
@@ -105,8 +135,10 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     public void linkTo(RopeLinkBehaviour target, int cost) {
         if (!target.getPos().equals(next)) printers.clear();
         next = target.getPos();
+        nextNode = target.toNode();
         nextCost = cost;
         target.prev = getPos();
+        target.prevNode = toNode();
         if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
         forgetFailedForm(target.getPos());
         RopeSync.update(blockEntity);
@@ -131,6 +163,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         RopeLinkBehaviour target = get(level, next);
         if (target != null && getPos().equals(target.prev)) {
             target.prev = null;
+            target.prevNode = null;
             RopeSync.update(target.blockEntity);
         }
         dissolve();
@@ -140,6 +173,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         BlockPos former = next;
         forgetFailedForm(former);
         next = null;
+        nextNode = null;
         printers.clear();
         nextCost = 0;
         RopeSync.update(blockEntity);
@@ -156,6 +190,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         if (prev == null || level == null) return;
         RopeLinkBehaviour source = get(level, prev);
         prev = null;
+        prevNode = null;
         if (source != null) source.unlinkNext(sink);
         else dissolve();
         RopeSync.update(blockEntity);
@@ -183,8 +218,11 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         for (int i = 0; i < chain.size(); i++) {
             RopeLinkBehaviour link = chain.get(i);
             BlockPos oldPrev = link.prev;
+            RopeNode oldPrevNode = link.prevNode;
             link.prev = link.next;
             link.next = oldPrev;
+            link.prevNode = link.nextNode;
+            link.nextNode = oldPrevNode;
             link.nextCost = i > 0 ? costs[i - 1] : 0;
             link.printers.clear();
             if (i > 0) link.printers.putAll(owned.get(i - 1));
@@ -210,6 +248,8 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         super.write(nbt, registries, clientPacket);
         if (next != null) nbt.put("RopeNext", NbtUtils.writeBlockPos(next));
         if (prev != null) nbt.put("RopePrev", NbtUtils.writeBlockPos(prev));
+        if (next != null && nextNode != null) nbt.put("RopeNextNode", nextNode.write());
+        if (prev != null && prevNode != null) nbt.put("RopePrevNode", prevNode.write());
         nbt.putInt("RopeCost", nextCost);
         nbt.putInt("RopeSize", ropeSize);
         ListTag list = new ListTag();
@@ -227,6 +267,8 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         super.read(nbt, registries, clientPacket);
         next = NbtUtils.readBlockPos(nbt, "RopeNext").orElse(null);
         prev = NbtUtils.readBlockPos(nbt, "RopePrev").orElse(null);
+        nextNode = nbt.contains("RopeNextNode", Tag.TAG_COMPOUND) ? RopeNode.read(nbt.getCompound("RopeNextNode")) : null;
+        prevNode = nbt.contains("RopePrevNode", Tag.TAG_COMPOUND) ? RopeNode.read(nbt.getCompound("RopePrevNode")) : null;
         if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
         nextCost = nbt.getInt("RopeCost");
         ropeSize = nbt.contains("RopeSize") ? nbt.getInt("RopeSize") : RopeChains.DEFAULT_ROPE_SIZE;
@@ -242,6 +284,8 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     public void mapPositions(CompoundTag tag, PositionMapper mapper) {
         mapper.pos(tag, "RopeNext");
         mapper.pos(tag, "RopePrev");
+        tag.remove("RopeNextNode");
+        tag.remove("RopePrevNode");
         for (Tag t : tag.getList("RopePrinters", Tag.TAG_COMPOUND)) {
             CompoundTag printer = (CompoundTag) t;
             mapper.pos(printer, "Pos");

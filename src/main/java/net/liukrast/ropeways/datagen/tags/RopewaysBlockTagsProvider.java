@@ -26,7 +26,8 @@ public class RopewaysBlockTagsProvider extends BlockTagsProvider {
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.CABLE_GRIPS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.IRON_SEATS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.SHEAVE.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), RopewaysBlocks.CABLE_CAR_PRINTER.get());
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), RopewaysBlocks.CABLE_CAR_PRINTER.get(),
+                RopewaysBlocks.CABLE_OBSERVER.get(), RopewaysBlocks.CABLE_SIGNAL_LINK.get());
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(RopewaysBlocks.SNOW_GROOMER.get(), RopewaysBlocks.SNOW_CANNON_TURRET.get(), RopewaysBlocks.SNOW_CANNON.get());
         tag(BlockTags.MINEABLE_WITH_AXE).add(RopewaysBlocks.SNOW_GROOMER.get());
         tag(AllTags.AllBlockTags.SEATS.tag).add(RopewaysBlocks.IRON_SEATS.values().stream().map(DeferredBlock::get).toArray(Block[]::new));

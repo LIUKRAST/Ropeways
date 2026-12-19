@@ -1,0 +1,16 @@
+{
+  "colors": {
+    "title": "#444444",
+    "backdrop": "#40000000"
+  },
+  "layout": {
+    "max_width": 192,
+    "max_height": 135,
+    "header": 16,
+    "padding": { "left": 6, "top": 4, "right": 6, "bottom": 4 },
+    "title": { "y": 4, "align": "center", "shadow": false },
+    "footer": { "height": 30, "margin": 7, "margin_right": 6, "inner_margin": 5, "spacing": 2, "button_y": 6, "overhang": 9, "button_size": 18, "icon_margin": 1 },
+    "block": { "size": 64, "x": 3, "y": -15 },
+    "icons": { "button_size": 18, "icon_margin": 1 }
+  }
+}

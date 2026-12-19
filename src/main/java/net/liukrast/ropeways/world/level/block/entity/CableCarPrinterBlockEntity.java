@@ -16,6 +16,7 @@ import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity.Attachment;
+import net.liukrast.ropeways.world.level.ropeway.CableTunnel;
 import net.liukrast.ropeways.world.level.ropeway.CarrierCost;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
@@ -27,9 +28,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.liukrast.ropeways.world.level.block.CableCarPrinterBlock;
-import net.liukrast.ropeways.world.level.ropeway.PrinterPlacement;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.particles.ParticleOptions;
@@ -80,7 +79,7 @@ public class CableCarPrinterBlockEntity extends SmartBlockEntity implements IHav
     private int capacity;
     private int onLine;
     private Status status = Status.NOT_ALIGNED;
-    @Nullable private BlockPos attachedTo;
+    private final CableTunnel tunnel = new CableTunnel(this::setChanged);
     private List<ItemStack> missing = List.of();
     private List<AABB> preview = List.of();
     private boolean previewDirty = true;
@@ -259,37 +258,7 @@ public class CableCarPrinterBlockEntity extends SmartBlockEntity implements IHav
 
     @Nullable
     private RopeCircuit locate(ServerLevel server, RopewaySavedData data) {
-        Direction.Axis axis = getBlockState().getValue(CableCarPrinterBlock.AXIS);
-        if (attachedTo != null) {
-            RopeLinkBehaviour link = RopeLinkBehaviour.get(server, attachedTo);
-            RopeCircuit circuit = data.circuitAt(worldPosition);
-            if (link != null && link.printers().get(worldPosition) == axis && circuit != null) return circuit;
-            detach(server, data);
-        }
-        BlockPos wheel = PrinterPlacement.station(server, data, worldPosition, axis);
-        if (wheel != null) return data.circuitAt(wheel);
-        RopeLinkBehaviour link = PrinterPlacement.span(server, data, worldPosition, axis);
-        if (link == null) return null;
-        link.attachPrinter(worldPosition, axis);
-        if (!data.refreshNode(server, link.getPos()) || data.circuitAt(worldPosition) == null) {
-            link.detachPrinter(worldPosition);
-            data.refreshNode(server, link.getPos());
-            return null;
-        }
-        attachedTo = link.getPos();
-        setChanged();
-        return data.circuitAt(worldPosition);
-    }
-
-    private void detach(ServerLevel server, RopewaySavedData data) {
-        BlockPos owner = attachedTo;
-        attachedTo = null;
-        setChanged();
-        if (owner == null) return;
-        RopeLinkBehaviour link = RopeLinkBehaviour.get(server, owner);
-        if (link == null) return;
-        link.detachPrinter(worldPosition);
-        data.refreshNode(server, owner);
+        return tunnel.locate(server, data, worldPosition, getBlockState().getValue(CableCarPrinterBlock.AXIS));
     }
 
     private void capture(ServerLevel server, RopewaySavedData data, RopeCircuit master, double s) {
@@ -467,7 +436,7 @@ public class CableCarPrinterBlockEntity extends SmartBlockEntity implements IHav
         super.destroy();
         if (!(level instanceof ServerLevel server)) return;
         RopewaySavedData data = RopewaySavedData.get(server);
-        detach(server, data);
+        tunnel.detach(server, data, worldPosition);
         releaseAnywhere(data);
     }
 
@@ -579,7 +548,7 @@ public class CableCarPrinterBlockEntity extends SmartBlockEntity implements IHav
             tag.put("Preview", boxes);
             return;
         }
-        if (attachedTo != null) tag.put("AttachedTo", NbtUtils.writeBlockPos(attachedTo));
+        tunnel.write(tag);
         if (reserved != null) tag.putUUID("Reserved", reserved);
         if (template == null) return;
         CompoundTag model = new CompoundTag();
@@ -629,7 +598,7 @@ public class CableCarPrinterBlockEntity extends SmartBlockEntity implements IHav
             preview = boxes;
             return;
         }
-        attachedTo = NbtUtils.readBlockPos(tag, "AttachedTo").orElse(null);
+        tunnel.read(tag);
         reserved = tag.hasUUID("Reserved") ? tag.getUUID("Reserved") : null;
         if (!tag.contains("Model")) {
             template = null;

@@ -40,6 +40,14 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.liukrast.blocknet.api.client.BlockNetIcon;
+import net.liukrast.blocknet.api.client.RegisterBlockNetVisualsEvent;
+import net.liukrast.ropeways.client.gui.CableGripMenu;
+import net.liukrast.ropeways.client.gui.GripStyleIcon;
+import net.liukrast.ropeways.registry.RopewaysBlocks;
+import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
+import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
+import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
 @Mod(value = "ropeways", dist = Dist.CLIENT)
@@ -48,6 +56,7 @@ public class RopewaysClient {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         bus.register(this);
         bus.addListener(RopewaysBlockEntityTypes::registerRenderers);
+        bus.addListener(RopewaysClient::registerBlockNetVisuals);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::clientTick);
         NeoForge.EVENT_BUS.addListener(VirtualSheaveInteraction::onClickInput);
         NeoForge.EVENT_BUS.addListener(VirtualSheaveInteraction::renderOutline);
@@ -57,6 +66,12 @@ public class RopewaysClient {
         NeoForge.EVENT_BUS.addListener(SnowCannonTargetHandler::onLeftClickBlock);
         RopewaysPartialModels.init();
         PonderIndex.addPlugin(new RopewaysPonderPlugin());
+    }
+
+    private static void registerBlockNetVisuals(RegisterBlockNetVisualsEvent event) {
+        event.registerIcon(CableGripBlockEntity.SETTINGS, BlockNetIcon.item(() -> RopewaysBlocks.CABLE_GRIPS.get(DyeColor.WHITE).get()));
+        event.registerEnumIcons(GripStyle.class, GripStyleIcon::new);
+        event.registerMenu(RopewaysBlockEntityTypes.CABLE_GRIP.get(), grip -> new CableGripMenu());
     }
 
     private void clientTick(ClientTickEvent.Post event) {
@@ -83,6 +98,8 @@ public class RopewaysClient {
     private static void registerTooltips() {
         tooltip(RopewaysBlocks.CABLE_CAR_CONTROLS.get().asItem(), null);
         tooltip(RopewaysBlocks.SNOW_GROOMER.get().asItem(), null);
+        tooltip(RopewaysBlocks.CABLE_OBSERVER.get().asItem(), null);
+        tooltip(RopewaysBlocks.CABLE_SIGNAL_LINK.get().asItem(), null);
         RopewaysBlocks.IRON_SEATS.values().forEach(block -> tooltip(block.get().asItem(), "block.ropeways.iron_seat"));
     }
 

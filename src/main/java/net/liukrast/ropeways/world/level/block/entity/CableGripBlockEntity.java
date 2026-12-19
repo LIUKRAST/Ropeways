@@ -8,6 +8,11 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
+import net.liukrast.blocknet.api.BlockNetConfigurable;
+import net.liukrast.blocknet.api.setting.BlockNetSettings;
+import net.liukrast.blocknet.api.setting.BooleanSetting;
+import net.liukrast.blocknet.api.setting.EnumSetting;
+import net.liukrast.blocknet.api.setting.SettingCategory;
 import net.liukrast.ropeways.Ropeways;
 import net.liukrast.ropeways.world.level.block.state.properties.CableGripMode;
 import net.minecraft.core.Direction;
@@ -23,17 +28,26 @@ import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
 
-public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAssemblyExceptions, IHaveGoggleInformation {
+public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAssemblyExceptions, IHaveGoggleInformation, BlockNetConfigurable {
+    public static final SettingCategory SETTINGS = new SettingCategory(Ropeways.CONSTANTS.id("cable_grip"));
+    private static final String STYLE_KEY = "Style";
+
+    private final BlockNetSettings settings = new BlockNetSettings();
+    private final EnumSetting<GripStyle> style = settings.add("style", new EnumSetting<>(SETTINGS, GripStyle.STANDARD));
+    private final BooleanSetting flipped = settings.add("flipped", new BooleanSetting(SETTINGS, false));
+
     private static final double ROPE_RESYNC = Math.cos(Math.toRadians(0.5));
     private static final double ROPE_BLEND_TICKS = 2;
 
@@ -63,6 +77,31 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
     private boolean inSubLevel() {
         SubLevelCarriers.Backend backend = SubLevelCarriers.backend();
         return backend != null && level != null && backend.isInSubLevel(level, worldPosition);
+    }
+
+    @Override
+    public BlockNetSettings getSettings() {
+        return settings;
+    }
+
+    @Override
+    public ResourceLocation getTheme() {
+        return Ropeways.CONSTANTS.id("ropeways");
+    }
+
+    @Override
+    public boolean hasSidebar() {
+        return false;
+    }
+
+    @Override
+    public void onSettingsChanged() {
+        if (level == null || level.isClientSide) return;
+        BlockState state = getBlockState();
+        BlockState changed = state.setValue(CableGripBlock.STYLE, style.get()).setValue(CableGripBlock.FLIPPED, flipped.get());
+        if (changed != state) level.setBlock(worldPosition, changed, Block.UPDATE_ALL);
+        setChanged();
+        sendData();
     }
 
     public CableGripMode mode() {
@@ -205,7 +244,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
         @Override
         public Vec3 getLocalOffset(LevelAccessor level, BlockPos pos, BlockState state) {
             GripStyle style = state.hasProperty(CableGripBlock.STYLE) ? state.getValue(CableGripBlock.STYLE) : GripStyle.STANDARD;
-            return style.valueBox();
+            return style.valueBox(state.hasProperty(CableGripBlock.FLIPPED) && state.getValue(CableGripBlock.FLIPPED));
         }
 
         @Override
@@ -242,6 +281,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         AssemblyException.write(tag, registries, lastException);
+        settings.save(tag, registries);
         if (clientPacket && rope != null && ropeHeading != null) {
             putVec(tag, "Rope", rope);
             putVec(tag, "RopeHeading", ropeHeading);
@@ -252,6 +292,11 @@ public class CableGripBlockEntity extends SmartBlockEntity implements IDisplayAs
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         lastException = AssemblyException.read(tag, registries);
+        settings.load(tag, registries);
+        if (!clientPacket && !tag.contains(STYLE_KEY) && getBlockState().hasProperty(CableGripBlock.STYLE)) {
+            style.set(getBlockState().getValue(CableGripBlock.STYLE));
+            flipped.set(getBlockState().getValue(CableGripBlock.FLIPPED));
+        }
         if (clientPacket) {
             prevRope = ropeDirection(0);
             prevRopeHeading = ropeHeading(0);

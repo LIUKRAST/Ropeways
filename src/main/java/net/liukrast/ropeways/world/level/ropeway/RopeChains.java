@@ -78,6 +78,38 @@ public final class RopeChains {
         return buildWindow(level, link);
     }
 
+    private static boolean detached(BlockGetter level) {
+        return level instanceof Level world && world.isClientSide;
+    }
+
+    @Nullable
+    public static RopeNode detachedNext(BlockGetter level, RopeLinkBehaviour link) {
+        return detached(level) && link.getNext() != null && link(level, link.getNext()) == null ? link.getNextNode() : null;
+    }
+
+    @Nullable
+    public static RopeNode detachedPrev(BlockGetter level, RopeLinkBehaviour link) {
+        return detached(level) && link.getPrev() != null && link(level, link.getPrev()) == null ? link.getPrevNode() : null;
+    }
+
+    @Nullable
+    public static RopeGeometry.Wrap detachedNextWrap(BlockGetter level, RopeLinkBehaviour link) {
+        if (detachedNext(level, link) == null) return null;
+        Window window = window(level, link);
+        int i = window.index() + 1;
+        if (i >= window.nodes().size()) return null;
+        return RopeGeometry.wrap(window.nodes().get(i - 1), window.nodes().get(i), null, window.windings()[i]);
+    }
+
+    @Nullable
+    public static RopeGeometry.Wrap detachedPrevWrap(BlockGetter level, RopeLinkBehaviour link) {
+        if (detachedPrev(level, link) == null) return null;
+        Window window = window(level, link);
+        int i = window.index() - 1;
+        if (i < 0) return null;
+        return RopeGeometry.wrap(null, window.nodes().get(i), window.nodes().get(i + 1), window.windings()[i]);
+    }
+
     private static Window buildWindow(BlockGetter level, RopeLinkBehaviour link) {
         Deque<RopeNode> nodes = new ArrayDeque<>();
         RopeNode self = link.toNode();
@@ -88,13 +120,17 @@ public final class RopeChains {
         RopeNode currentNode = self;
         while (nodes.size() < RopewaysConfig.maxWheels()) {
             RopeLinkBehaviour prev = link(level, current.getPrev());
-            if (prev == null) break;
+            if (prev == null) {
+                RopeNode ghost = detachedPrev(level, current);
+                if (ghost != null) nodes.addFirst(ghost);
+                break;
+            }
             boolean fresh = seen.add(prev.getPos());
             List<RopeNode> inner = between(level, prev, current);
             for (int i = inner.size() - 1; i >= 0; i--) nodes.addFirst(inner.get(i));
             RopeNode node = prev.toNode();
             nodes.addFirst(node);
-            boolean go = fresh && (!inner.isEmpty() || RopeGeometry.sameTrain(node, currentNode));
+            boolean go = fresh && (!inner.isEmpty() || RopeGeometry.sameTrain(node, currentNode) || node.driver() || currentNode.driver());
             current = prev;
             currentNode = node;
             if (!go) break;
@@ -104,13 +140,17 @@ public final class RopeChains {
         currentNode = self;
         while (nodes.size() < RopewaysConfig.maxWheels() * 2) {
             RopeLinkBehaviour next = link(level, current.getNext());
-            if (next == null) break;
+            if (next == null) {
+                RopeNode ghost = detachedNext(level, current);
+                if (ghost != null) nodes.addLast(ghost);
+                break;
+            }
             boolean fresh = seen.add(next.getPos());
             List<RopeNode> inner = between(level, current, next);
             nodes.addAll(inner);
             RopeNode node = next.toNode();
             nodes.addLast(node);
-            boolean go = fresh && (!inner.isEmpty() || RopeGeometry.sameTrain(currentNode, node));
+            boolean go = fresh && (!inner.isEmpty() || RopeGeometry.sameTrain(currentNode, node) || node.driver() || currentNode.driver());
             current = next;
             currentNode = node;
             if (!go) break;

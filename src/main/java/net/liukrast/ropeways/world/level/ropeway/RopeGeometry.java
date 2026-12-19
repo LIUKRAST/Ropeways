@@ -13,6 +13,7 @@ public final class RopeGeometry {
     private static final double STRAIGHT = 1e-3;
     private static final double LIFT_OFF = Math.PI * 1.5;
     private static final double ARC_STEP = Math.PI / 24;
+    private static final double GUIDE_WRAP = Math.PI * 2 / 3;
 
     private RopeGeometry() {}
 
@@ -126,7 +127,62 @@ public final class RopeGeometry {
             directions.add(new Vec3[]{dirIn, dirOut});
         }
         alignLines(nodes, groups, directions, result, closed);
+        settleDrivers(nodes, result, closed);
         return result;
+    }
+
+    private static void settleDrivers(List<RopeNode> nodes, int[] result, boolean closed) {
+        int n = nodes.size();
+        if (n < 3) return;
+        boolean[] pass = new boolean[n];
+        boolean any = false, all = true;
+        for (int i = 0; i < n; i++) {
+            pass[i] = passThrough(nodes, i, closed);
+            any |= pass[i];
+            all &= pass[i];
+        }
+        if (!any || all) return;
+        int[] settled = result.clone();
+        for (int i = 0; i < n; i++) {
+            if (!pass[i]) continue;
+            int p = i, q = i;
+            do p = Math.floorMod(p - 1, n); while (pass[p]);
+            do q = (q + 1) % n; while (pass[q]);
+            RopeNode node = nodes.get(i);
+            Vec3 a = node.axis();
+            Vec3 from = neighbourWrap(nodes, result, p, closed).out();
+            Vec3 to = neighbourWrap(nodes, result, q, closed).in();
+            Vec3 chord = flatten(to.subtract(from), a);
+            Vec3 toCenter = flatten(node.center().subtract(from), a);
+            double cl = chord.length(), tl = toCenter.length();
+            if (cl < 1e-6 || tl < 1e-6) continue;
+            double side = a.dot(chord.cross(toCenter)) / (cl * tl);
+            if (Math.abs(side) <= STRAIGHT) continue;
+            settled[i] = side > 0 ? 1 : -1;
+        }
+        System.arraycopy(settled, 0, result, 0, n);
+    }
+
+    private static boolean passThrough(List<RopeNode> nodes, int i, boolean closed) {
+        int n = nodes.size();
+        if (!closed && (i == 0 || i == n - 1)) return false;
+        RopeNode node = nodes.get(i);
+        if (!node.driver() || node.radius() <= 0) return false;
+        Vec3 a = node.axis();
+        RopeNode prev = nodes.get(Math.floorMod(i - 1, n)), next = nodes.get((i + 1) % n);
+        Vec3 in = flatten(node.center().subtract(prev.center()), a);
+        Vec3 out = flatten(next.center().subtract(node.center()), a);
+        if (in.lengthSqr() < 1e-8 || out.lengthSqr() < 1e-8 || in.dot(out) <= 0) return false;
+        for (int omega : new int[]{1, -1})
+            if (wrap(prev, node, next, omega).angle() > GUIDE_WRAP) return false;
+        return true;
+    }
+
+    private static Wrap neighbourWrap(List<RopeNode> nodes, int[] result, int j, boolean closed) {
+        int n = nodes.size();
+        RopeNode before = closed || j > 0 ? nodes.get(Math.floorMod(j - 1, n)) : null;
+        RopeNode after = closed || j < n - 1 ? nodes.get((j + 1) % n) : null;
+        return wrap(before, nodes.get(j), after, result[j]);
     }
 
     private static void alignLines(List<RopeNode> nodes, List<int[]> groups, List<Vec3[]> directions, int[] result, boolean closed) {
