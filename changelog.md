@@ -2,6 +2,7 @@ Features
 - Added the Cable Observer: it goes on a cable like the Cable Car Printer and gives a redstone signal while a Cable Grip passes through it
 - Added the Cable Signal Link: a Redstone Link attached to a bullwheel or sheave that sends its signal along the cable line, at any distance and without loading the chunks in between. A transmitter keeps its last signal on the line while its station is unloaded
 - Cable Signal Links also work inside cable cars built with Create Aeronautics: they join the line of the cable the cabin hangs from
+- Cable Car Controls now send their signal along the cable line, like a Cable Signal Link, instead of on a Redstone Link frequency. This works in contraption cabins and in Create Aeronautics cabins. Outside a cable car they must be placed on a bullwheel or sheave to reach the line. Redstone Links that listened to Cable Car Controls must be replaced by Cable Signal Links
 - Factory Gauges can be connected to a Cable Signal Link, as with a Redstone Link. With Deployer installed they can also send and read numbers, used as the signal strength (0 to 15)
 - Using a Wrench on a Bullwheel opens a settings screen with the cable thickness, the size of the wheel, the speed in station and the new cable side. It replaces the value boxes on the wheel; existing settings are kept
 - Cable side chooses which side of the bullwheel the cable passes on. Auto works as before, so existing lines don't change

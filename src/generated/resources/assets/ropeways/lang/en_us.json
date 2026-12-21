@@ -14,7 +14,7 @@
   "block.ropeways.cable_car_controls": "Cable Car Controls",
   "block.ropeways.cable_car_controls.tooltip.behaviour1": "As a _button_ it sends a short _pulse_; as a _lever_ it stays on until clicked again. Choose with the value box between the two frequency slots.",
   "block.ropeways.cable_car_controls.tooltip.condition1": "Right click",
-  "block.ropeways.cable_car_controls.tooltip.summary": "A button or lever for _contraptions_ on a cable that powers the blocks around it and sends its signal on a _Redstone Link_ frequency, even while riding a moving _contraption_.",
+  "block.ropeways.cable_car_controls.tooltip.summary": "A button or lever for _cable cars_ that powers the blocks around it and sends its signal along the _cable line_, like a _Cable Signal Link_, even while riding. Outside a cable car it must be placed on a _bullwheel_ or _sheave_ to reach the line.",
   "block.ropeways.cable_car_printer": "Cable Car Printer",
   "block.ropeways.cable_observer": "Cable Observer",
   "block.ropeways.cable_signal_link": "Cable Signal Link",

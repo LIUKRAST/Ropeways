@@ -25,11 +25,11 @@ public class CableCarControlsMovingInteraction extends MovingInteractionBehaviou
         ControlsMode mode = ControlsMode.of(info.nbt());
         if (mode == ControlsMode.LEVER) {
             setContraptionBlockData(contraptionEntity, localPos, new StructureBlockInfo(info.pos(), state.setValue(CableCarControlsBlock.POWERED, !powered), info.nbt()));
-            if (!powered) ContraptionLinkPulses.hold(level, contraptionEntity, localPos, worldPos, info.nbt());
+            if (!powered) ContraptionLinkPulses.hold(level, contraptionEntity, localPos, info.nbt());
             CableCarControlsBlock.playClick(level, worldPos, !powered, mode);
             return true;
         }
-        ContraptionLinkPulses.press(level, contraptionEntity, localPos, worldPos, info.nbt());
+        ContraptionLinkPulses.press(level, contraptionEntity, localPos, info.nbt());
         if (!powered) {
             setContraptionBlockData(contraptionEntity, localPos, new StructureBlockInfo(info.pos(), state.setValue(CableCarControlsBlock.POWERED, true), info.nbt()));
             CableCarControlsBlock.playClick(level, worldPos, true, mode);

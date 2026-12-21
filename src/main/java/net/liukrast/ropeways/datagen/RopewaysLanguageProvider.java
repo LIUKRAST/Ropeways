@@ -94,7 +94,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("block.ropeways.iron_seat.tooltip.condition2", "When a moving Seat reaches a player");
         add("block.ropeways.iron_seat.tooltip.behaviour2", "The player _boards_ without clicking. _Sneak_ to let it pass by.");
 
-        add("block.ropeways.cable_car_controls.tooltip.summary", "A button or lever for _contraptions_ on a cable that powers the blocks around it and sends its signal on a _Redstone Link_ frequency, even while riding a moving _contraption_.");
+        add("block.ropeways.cable_car_controls.tooltip.summary", "A button or lever for _cable cars_ that powers the blocks around it and sends its signal along the _cable line_, like a _Cable Signal Link_, even while riding. Outside a cable car it must be placed on a _bullwheel_ or _sheave_ to reach the line.");
         add("block.ropeways.cable_car_controls.tooltip.condition1", "Right click");
         add("block.ropeways.cable_car_controls.tooltip.behaviour1", "As a _button_ it sends a short _pulse_; as a _lever_ it stays on until clicked again. Choose with the value box between the two frequency slots.");
 

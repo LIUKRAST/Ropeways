@@ -1,7 +1,6 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
-import net.liukrast.ropeways.world.level.block.entity.CableSignalLinkBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -37,7 +36,20 @@ public final class CableSignals {
         }
     }
 
+    public interface Source {
+        boolean transmitting();
+    }
+
     private final Map<BlockPos, Signal> signals = new HashMap<>();
+    private final Map<Object, Signal> pulses = new HashMap<>();
+
+    public void pulse(Object key, Anchor anchor, Frequency first, Frequency last, int power) {
+        pulses.put(key, new Signal(anchor, first, last, power));
+    }
+
+    public void endPulse(Object key) {
+        pulses.remove(key);
+    }
 
     public boolean transmit(BlockPos pos, Anchor anchor, Frequency first, Frequency last, int power) {
         Signal signal = new Signal(anchor, first, last, power);
@@ -52,8 +64,12 @@ public final class CableSignals {
     public int received(RopewaySavedData data, Anchor anchor, Frequency first, Frequency last) {
         UUID line = anchor.line(data);
         if (line == null) return 0;
-        int power = 0;
-        for (Signal signal : signals.values()) {
+        int power = strongest(data, signals.values(), line, first, last, 0);
+        return strongest(data, pulses.values(), line, first, last, power);
+    }
+
+    private static int strongest(RopewaySavedData data, Iterable<Signal> signals, UUID line, Frequency first, Frequency last, int power) {
+        for (Signal signal : signals) {
             if (signal.power() <= power || !signal.matches(first, last)) continue;
             if (line.equals(signal.anchor().line(data))) power = signal.power();
         }
@@ -73,7 +89,7 @@ public final class CableSignals {
 
     public boolean prune(ServerLevel level) {
         return signals.keySet().removeIf(pos -> level.isLoaded(pos)
-                && !(level.getBlockEntity(pos) instanceof CableSignalLinkBlockEntity link && link.transmitting()));
+                && !(level.getBlockEntity(pos) instanceof Source source && source.transmitting()));
     }
 
     public ListTag write(HolderLookup.Provider registries) {

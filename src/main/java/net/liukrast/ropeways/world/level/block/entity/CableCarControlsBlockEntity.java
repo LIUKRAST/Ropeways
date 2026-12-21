@@ -1,7 +1,6 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.simibubi.create.content.redstone.link.LinkBehaviour;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -14,6 +13,13 @@ import net.createmod.catnip.math.VecHelper;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
 import net.minecraft.core.BlockPos;
+import net.liukrast.ropeways.world.level.block.BullwheelStructuralBlock;
+import net.liukrast.ropeways.world.level.ropeway.CableSignals;
+import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
+import net.liukrast.ropeways.world.level.ropeway.SubLevelCarriers;
+import net.minecraft.server.level.ServerLevel;
+import org.jetbrains.annotations.Nullable;
+import java.util.UUID;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,8 +27,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public class CableCarControlsBlockEntity extends SmartBlockEntity {
-    private LinkBehaviour link;
+public class CableCarControlsBlockEntity extends SmartBlockEntity implements CableSignals.Source {
+    private CableFrequencyBehaviour link;
     private ScrollOptionBehaviour<ControlsMode> mode;
     private long releaseTime;
 
@@ -32,7 +38,7 @@ public class CableCarControlsBlockEntity extends SmartBlockEntity {
 
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
-        behaviours.add(link = LinkBehaviour.transmitter(this, ValueBoxTransform.Dual.makeSlots(FrequencySlot::new), this::signal));
+        behaviours.add(link = new CableFrequencyBehaviour(this, ValueBoxTransform.Dual.makeSlots(FrequencySlot::new)));
         mode = new ScrollOptionBehaviour<>(ControlsMode.class, Ropeways.CONSTANTS.translatable("cable_car_controls.mode"), this, new ModeSlot());
         mode.withCallback(v -> {
             if (level != null && !level.isClientSide && getBlockState().getBlock() instanceof CableCarControlsBlock block) block.modeChanged(level, worldPosition);
@@ -52,12 +58,48 @@ public class CableCarControlsBlockEntity extends SmartBlockEntity {
         this.releaseTime = releaseTime;
     }
 
-    private int signal() {
-        return getBlockState().getValue(CableCarControlsBlock.POWERED) ? 15 : 0;
+    @Override
+    public boolean transmitting() {
+        BlockState state = getBlockState();
+        return !isRemoved() && state.hasProperty(CableCarControlsBlock.POWERED) && state.getValue(CableCarControlsBlock.POWERED);
     }
 
     public void signalChanged() {
-        if (link != null) link.notifySignalChange();
+        if (level instanceof ServerLevel server) transmit(server);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level instanceof ServerLevel server) transmit(server);
+    }
+
+    private void transmit(ServerLevel server) {
+        RopewaySavedData data = RopewaySavedData.get(server);
+        CableSignals.Anchor anchor = transmitting() && link != null ? anchor() : null;
+        if (anchor == null) data.removeSignal(worldPosition);
+        else data.transmitSignal(worldPosition, anchor, link.first(), link.last(), 15);
+    }
+
+    @Nullable
+    private CableSignals.Anchor anchor() {
+        if (level == null) return null;
+        SubLevelCarriers.Backend backend = SubLevelCarriers.backend();
+        UUID circuit = backend == null ? null : backend.carrierCircuit(level, worldPosition);
+        if (circuit != null) return CableSignals.Anchor.cabin(circuit);
+        Direction facing = getBlockState().getValue(CableCarControlsBlock.FACING);
+        for (BlockPos attached : new BlockPos[]{worldPosition.relative(facing.getOpposite()), worldPosition.below()}) {
+            BlockState state = level.getBlockState(attached);
+            if (state.getBlock() instanceof BullwheelStructuralBlock) attached = BullwheelStructuralBlock.getMaster(level, attached, state);
+            if (RopeLinkBehaviour.get(level, attached) != null) return CableSignals.Anchor.wheel(attached);
+        }
+        return null;
+    }
+
+    @Override
+    public void destroy() {
+        super.destroy();
+        if (level instanceof ServerLevel server) RopewaySavedData.get(server).removeSignal(worldPosition);
     }
 
     public static class ModeSlot extends ValueBoxTransform {

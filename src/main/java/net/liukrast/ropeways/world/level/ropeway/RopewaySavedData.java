@@ -55,6 +55,14 @@ public class RopewaySavedData extends SavedData {
         if (signals.remove(pos)) setDirty();
     }
 
+    public void pulseSignal(Object key, CableSignals.Anchor anchor, Frequency first, Frequency last, int power) {
+        signals.pulse(key, anchor, first, last, power);
+    }
+
+    public void endSignalPulse(Object key) {
+        signals.endPulse(key);
+    }
+
     public int receivedSignal(CableSignals.Anchor anchor, Frequency first, Frequency last) {
         return signals.received(this, anchor, first, last);
     }

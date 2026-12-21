@@ -1,11 +1,10 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
 import net.liukrast.ropeways.RopewaysConfig;
-import com.simibubi.create.Create;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
-import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
 import net.createmod.catnip.data.Couple;
+import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
 import net.liukrast.ropeways.world.level.block.CableCarControlsBlock;
 import net.liukrast.ropeways.world.level.block.state.properties.ControlsMode;
 import net.minecraft.core.BlockPos;
@@ -29,71 +28,54 @@ public final class ContraptionLinkPulses {
 
     private ContraptionLinkPulses() {}
 
-    private static final class Pulse implements IRedstoneLinkable {
+    private static final class Pulse {
         private final AbstractContraptionEntity entity;
         private final BlockPos localPos;
-        private BlockPos location;
         private final Couple<Frequency> key;
         private int ticks = RopewaysConfig.controlsPulse();
 
-        private Pulse(AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, Couple<Frequency> key) {
+        private Pulse(AbstractContraptionEntity entity, BlockPos localPos, Couple<Frequency> key) {
             this.entity = entity;
             this.localPos = localPos;
-            this.location = location;
             this.key = key;
         }
 
-        @Override
-        public int getTransmittedStrength() {
-            return isAlive() ? 15 : 0;
-        }
-
-        @Override
-        public void setReceivedStrength(int power) {}
-
-        @Override
-        public boolean isListening() {
-            return false;
-        }
-
-        @Override
-        public boolean isAlive() {
-            return ticks > 0;
-        }
-
-        @Override
-        public Couple<Frequency> getNetworkKey() {
-            return key;
-        }
-
-        @Override
-        public BlockPos getLocation() {
-            return location;
+        @Nullable
+        private CableSignals.Anchor anchor() {
+            if (!(entity instanceof RopewayContraptionEntity cabin) || cabin.getRopeAttachments().isEmpty()) return null;
+            return CableSignals.Anchor.cabin(cabin.getRopeAttachments().getFirst().circuit());
         }
     }
 
-    public static void press(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, @Nullable CompoundTag nbt) {
-        signal(level, entity, localPos, location, nbt, RopewaysConfig.controlsPulse());
+    public static void press(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, @Nullable CompoundTag nbt) {
+        signal(level, entity, localPos, nbt, RopewaysConfig.controlsPulse());
     }
 
-    public static void hold(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, @Nullable CompoundTag nbt) {
-        signal(level, entity, localPos, location, nbt, HOLD_TICKS);
+    public static void hold(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, @Nullable CompoundTag nbt) {
+        signal(level, entity, localPos, nbt, HOLD_TICKS);
     }
 
-    private static void signal(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, BlockPos location, @Nullable CompoundTag nbt, int ticks) {
+    private static void signal(ServerLevel level, AbstractContraptionEntity entity, BlockPos localPos, @Nullable CompoundTag nbt, int ticks) {
         Couple<Frequency> key = frequencies(level, nbt);
         List<Pulse> pulses = PULSES.computeIfAbsent(level, l -> new ArrayList<>());
         for (Pulse pulse : pulses) {
             if (pulse.entity == entity && pulse.localPos.equals(localPos) && pulse.key.equals(key)) {
                 pulse.ticks = Math.max(pulse.ticks, ticks);
-                pulse.location = location;
+                send(level, pulse);
                 return;
             }
         }
-        Pulse pulse = new Pulse(entity, localPos, location, key);
+        Pulse pulse = new Pulse(entity, localPos, key);
         pulse.ticks = ticks;
         pulses.add(pulse);
-        Create.REDSTONE_LINK_NETWORK_HANDLER.addToNetwork(level, pulse);
+        send(level, pulse);
+    }
+
+    private static void send(ServerLevel level, Pulse pulse) {
+        RopewaySavedData data = RopewaySavedData.get(level);
+        CableSignals.Anchor anchor = pulse.anchor();
+        if (anchor == null) data.endSignalPulse(pulse);
+        else data.pulseSignal(pulse, anchor, pulse.key.getFirst(), pulse.key.getSecond(), 15);
     }
 
     public static void tick(ServerLevel level) {
@@ -101,9 +83,12 @@ public final class ContraptionLinkPulses {
         if (pulses == null || pulses.isEmpty()) return;
         for (Iterator<Pulse> iterator = pulses.iterator(); iterator.hasNext(); ) {
             Pulse pulse = iterator.next();
-            if (--pulse.ticks > 0) continue;
+            if (--pulse.ticks > 0 && pulse.entity.isAlive()) {
+                send(level, pulse);
+                continue;
+            }
             iterator.remove();
-            Create.REDSTONE_LINK_NETWORK_HANDLER.removeFromNetwork(level, pulse);
+            RopewaySavedData.get(level).endSignalPulse(pulse);
             release(level, pulse, pulses);
         }
     }

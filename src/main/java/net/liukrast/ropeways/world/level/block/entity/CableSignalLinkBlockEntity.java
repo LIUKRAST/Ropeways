@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
-public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
+public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation, CableSignals.Source {
     private static Function<CableSignalLinkBlockEntity, FactoryPanelSupportBehaviour> panelSupportFactory = CableSignalPanelSupport::new;
 
     private CableFrequencyBehaviour frequencies;
@@ -59,6 +59,7 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
         return receiving() ? received : transmitted;
     }
 
+    @Override
     public boolean transmitting() {
         return !isRemoved() && !receiving();
     }

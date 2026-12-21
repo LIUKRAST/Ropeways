@@ -27,7 +27,6 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
 import com.simibubi.create.content.kinetics.base.RotatedPillarKineticBlock;
 import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
-import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.registry.RopewaysDataComponentTypes;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity;
@@ -60,6 +59,7 @@ import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
 import net.liukrast.ropeways.world.level.ropeway.CableGripPose;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
+import net.liukrast.ropeways.world.level.ropeway.ContraptionLinkPulses;
 import net.liukrast.ropeways.world.level.block.state.properties.CableSide;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
@@ -1410,38 +1410,65 @@ public class RopewaysGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 120)
+    @GameTest(template = "empty", timeoutTicks = 200)
     public static void cableCarControlsSendAPulse(GameTestHelper helper) {
-        BlockPos button = new BlockPos(2, 2, 2), receiver = new BlockPos(5, 2, 2);
-        helper.setBlock(button, RopewaysBlocks.CABLE_CAR_CONTROLS.get().defaultBlockState().setValue(CableCarControlsBlock.FACING, Direction.NORTH));
-        helper.setBlock(receiver.below(), Blocks.STONE);
-        helper.setBlock(receiver, AllBlocks.REDSTONE_LINK.get().defaultBlockState()
-                .setValue(RedstoneLinkBlock.FACING, Direction.UP).setValue(RedstoneLinkBlock.RECEIVER, true));
-        var receiverEntity = helper.getLevel().getBlockEntity(helper.absolutePos(receiver));
-        var registries = helper.getLevel().registryAccess();
-        receiverEntity.loadWithComponents(receiverEntity.saveWithFullMetadata(registries), registries);
-        for (BlockPos pos : new BlockPos[]{button, receiver}) {
-            LinkBehaviour link = BlockEntityBehaviour.get(helper.getLevel(), helper.absolutePos(pos), LinkBehaviour.TYPE);
-            if (link == null) throw new GameTestAssertException("no link at " + pos);
-            link.setFrequency(true, new ItemStack(Items.DRAGON_EGG));
-            link.setFrequency(false, new ItemStack(Items.NETHER_STAR));
-        }
+        BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4);
+        BlockPos button = a.north(), receiver = b.north();
+        bullwheel(helper, a, Direction.Axis.Z);
+        bullwheel(helper, b, Direction.Axis.Z);
         helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    link(helper, a, b);
+                    helper.setBlock(button, RopewaysBlocks.CABLE_CAR_CONTROLS.get().defaultBlockState().setValue(CableCarControlsBlock.FACING, Direction.NORTH));
+                    helper.setBlock(receiver, RopewaysBlocks.CABLE_SIGNAL_LINK.get().defaultBlockState()
+                            .setValue(CableSignalLinkBlock.FACING, Direction.NORTH).setValue(CableSignalLinkBlock.RECEIVER, true));
+                })
                 .thenExecuteAfter(3, () -> {
                     var level = helper.getLevel();
                     BlockPos pos = helper.absolutePos(button);
                     level.getBlockState(pos).useWithoutItem(level, helper.makeMockPlayer(GameType.SURVIVAL),
-                            new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false));
+                            new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false));
                 })
                 .thenExecuteAfter(3, () -> {
-                    if (!helper.getBlockState(receiver).getValue(RedstoneLinkBlock.POWERED))
+                    if (!helper.getBlockState(receiver).getValue(CableSignalLinkBlock.POWERED))
                         throw new GameTestAssertException("receiver not powered by the button");
                 })
                 .thenExecuteAfter(RopewaysConfig.controlsPulse() + 5, () -> {
                     if (helper.getBlockState(button).getValue(CableCarControlsBlock.POWERED))
                         throw new GameTestAssertException("button stayed pressed");
-                    if (helper.getBlockState(receiver).getValue(RedstoneLinkBlock.POWERED))
+                    if (helper.getBlockState(receiver).getValue(CableSignalLinkBlock.POWERED))
                         throw new GameTestAssertException("receiver still powered after the pulse");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 300)
+    public static void cabinControlsSendAPulseAlongTheLine(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4), grip = new BlockPos(10, 3, 4), receiver = b.north();
+        bullwheel(helper, a, Direction.Axis.Z);
+        bullwheel(helper, b, Direction.Axis.Z);
+        carrier(helper, grip);
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    link(helper, a, b);
+                    helper.setBlock(receiver, RopewaysBlocks.CABLE_SIGNAL_LINK.get().defaultBlockState()
+                            .setValue(CableSignalLinkBlock.FACING, Direction.NORTH).setValue(CableSignalLinkBlock.RECEIVER, true));
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("cabin not assembled");
+                })
+                .thenExecuteAfter(5, () -> {
+                    if (helper.getBlockState(receiver).getValue(CableSignalLinkBlock.POWERED)) throw new GameTestAssertException("receiver powered before the press");
+                    ContraptionLinkPulses.press(helper.getLevel(), carriers(helper).getFirst(), BlockPos.ZERO, null);
+                })
+                .thenExecuteAfter(3, () -> {
+                    if (!helper.getBlockState(receiver).getValue(CableSignalLinkBlock.POWERED))
+                        throw new GameTestAssertException("station did not receive the cabin controls");
+                })
+                .thenExecuteAfter(RopewaysConfig.controlsPulse() + 5, () -> {
+                    if (helper.getBlockState(receiver).getValue(CableSignalLinkBlock.POWERED))
+                        throw new GameTestAssertException("station still powered after the pulse");
                 })
                 .thenSucceed();
     }
