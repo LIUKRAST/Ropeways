@@ -126,6 +126,7 @@ dependencies {
 
     compileOnly("net.liukrast:deployer-${minecraft_version}:${deployer_version}") { transitive = false }
     localRuntime("net.liukrast:deployer-${minecraft_version}:${deployer_version}") { transitive = false }
+    localRuntime("net.liukrast:extra_gauges-${minecraft_version}:${extra_gauges_version}") { transitive = false }
 
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
     localRuntime("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")

@@ -55,6 +55,10 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
         return received;
     }
 
+    public int signal() {
+        return receiving() ? received : transmitted;
+    }
+
     public boolean transmitting() {
         return !isRemoved() && !receiving();
     }
@@ -71,11 +75,13 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
 
     private void updateTransmitted() {
         int power = Math.max(wired, panelPower);
-        if (power != transmitted) {
+        boolean changed = power != transmitted;
+        if (changed) {
             transmitted = power;
             setChanged();
         }
         if (level == null || level.isClientSide || receiving()) return;
+        if (changed) sendData();
         BlockState state = getBlockState();
         if (state.getValue(CableSignalLinkBlock.POWERED) != power > 0)
             level.setBlock(worldPosition, state.setValue(CableSignalLinkBlock.POWERED, power > 0), Block.UPDATE_CLIENTS);
@@ -123,6 +129,7 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
         if (power == received) return;
         received = power;
         setChanged();
+        sendData();
         BlockState state = getBlockState();
         if (state.getValue(CableSignalLinkBlock.POWERED) != power > 0)
             level.setBlockAndUpdate(worldPosition, state.setValue(CableSignalLinkBlock.POWERED, power > 0));

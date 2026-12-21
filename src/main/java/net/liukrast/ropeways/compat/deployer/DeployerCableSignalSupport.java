@@ -21,8 +21,8 @@ public class DeployerCableSignalSupport extends AbstractPanelSupportBehaviour im
     public void addConnections(PanelConnectionBuilder builder) {
         builder.registerInput(DeployerPanelConnections.REDSTONE)
                 .registerInput(DeployerPanelConnections.NUMBERS)
-                .registerOutput(DeployerPanelConnections.REDSTONE, () -> link().received() > 0)
-                .registerOutput(DeployerPanelConnections.NUMBERS, () -> (float) link().received());
+                .registerOutput(DeployerPanelConnections.REDSTONE, () -> link().signal() > 0)
+                .registerOutput(DeployerPanelConnections.NUMBERS, () -> (float) link().signal());
     }
 
     @Override

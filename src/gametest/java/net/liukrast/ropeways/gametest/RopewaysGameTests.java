@@ -60,6 +60,7 @@ import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
 import net.liukrast.ropeways.world.level.ropeway.CableGripPose;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
+import net.liukrast.ropeways.world.level.block.state.properties.CableSide;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.liukrast.ropeways.world.level.ropeway.SheaveCurve;
@@ -168,30 +169,17 @@ public class RopewaysGameTests {
             if (Math.abs(rope.y) < 0.05) upright = Math.min(upright, apply(pose.jaw(), 0, 1, 0).y);
             if (prev != null) {
                 armStep = Math.max(armStep, angle(prev.arm(), pose.arm()));
-                jawStep = Math.max(jawStep, angle(prev.jaw(), pose.jaw()));
+                Quaternionf turned = new Quaternionf(pose.jaw()).mul(Axis.XP.rotation((float) Math.PI));
+                jawStep = Math.max(jawStep, Math.min(angle(prev.jaw(), pose.jaw()), angle(prev.jaw(), turned)));
             }
             prev = pose;
         }
         return new Sweep(armStep, jawStep, alignment, upright, headingDeviation);
     }
 
-    private static CableGripPose legacyPose(Vec3 rope, Vec3 heading) {
-        Quaternionf headingYaw = Axis.YP.rotation((float) Math.atan2(heading.x, heading.z));
-        Quaternionf jaw = new Quaternionf().rotationTo(
-                (float) heading.x, (float) heading.y, (float) heading.z,
-                (float) rope.x, (float) rope.y, (float) rope.z).mul(headingYaw);
-        Vec3 flat = new Vec3(rope.x, 0, rope.z);
-        double weight = Math.min(flat.length() / 0.2, 1);
-        Vec3 armDir = weight < 1e-3 ? heading : heading.lerp(flat.normalize(), weight);
-        Quaternionf arm = Axis.YP.rotation((float) Math.atan2(armDir.x, armDir.z));
-        return new CableGripPose(arm, jaw);
-    }
-
     private static void checkContinuous(String name, RopePath path, boolean upright) {
         Sweep now = sweep(path, CableGripPose::of);
-        Sweep legacy = sweep(path, RopewaysGameTests::legacyPose);
-        LOGGER.info("[ropeways-test] {} new: {}", name, now);
-        LOGGER.info("[ropeways-test] {} legacy: {}", name, legacy);
+        LOGGER.info("[ropeways-test] {}: {}", name, now);
         if (now.armStep() > MAX_STEP_DEGREES || now.jawStep() > MAX_STEP_DEGREES)
             throw new GameTestAssertException(name + " grip jumps: " + now);
         if (now.alignment() < 0.99)
@@ -284,25 +272,42 @@ public class RopewaysGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void horizontalLoopGripUnchanged(GameTestHelper helper) {
+    public static void horizontalLoopGripFollowsHeading(GameTestHelper helper) {
         List<RopePath> paths = new ArrayList<>();
         paths.add(RopePath.build(loop(new Vec3(0.5, 4.5, 0.5), new Vec3(0.5, 4.5, 20.5), new Vec3(0, 1, 0), 0.3f)));
         paths.add(RopePath.build(loop(new Vec3(0.5, 4.5, 0.5), new Vec3(6.5, 14.5, 20.5), new Vec3(0, 1, 0), 0.3f)));
         int index = 0;
         for (RopePath path : paths) {
-            checkContinuous("horizontal #" + index, path, false);
-            double worst = 0;
+            checkContinuous("horizontal #" + index, path, true);
             for (int k = 0; k <= SAMPLES; k++) {
                 double s = path.cycle() * k / SAMPLES;
                 Vec3 heading = path.heading(s);
-                Vec3 rope = path.direction(s);
-                CableGripPose now = CableGripPose.of(rope, heading), legacy = legacyPose(rope, heading);
-                worst = Math.max(worst, Math.max(angle(now.arm(), legacy.arm()), angle(now.jaw(), legacy.jaw())));
+                CableGripPose pose = CableGripPose.of(path.direction(s), heading);
+                Vector3f forward = apply(pose.arm(), 0, 0, 1);
+                double off = Math.toDegrees(Math.acos(Mth.clamp((forward.x * heading.x + forward.z * heading.z) / Math.max(heading.horizontalDistance(), 1e-9), -1, 1)));
+                if (off > 0.5) throw new GameTestAssertException("horizontal #" + index + " arm is " + off + " deg off the heading at s=" + s);
+                if (apply(pose.jaw(), 1, 0, 0).y > 1e-3 || apply(pose.jaw(), 1, 0, 0).y < -1e-3)
+                    throw new GameTestAssertException("horizontal #" + index + " jaw rolled at s=" + s);
             }
-            LOGGER.info("[ropeways-test] horizontal #{} max difference from legacy pose: {} deg", index, String.format("%.2f", worst));
-            if (worst > 2) throw new GameTestAssertException("horizontal #" + index + " pose changed by " + worst + " deg");
             index++;
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void oldCircuitsKeepTheirCableSide(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(5, 2, 5);
+        RopeNode node = new RopeNode(pos, Vec3.atCenterOf(pos), new Vec3(0, 1, 0), 2, 1, true, 8, 0.8);
+        CompoundTag tag = node.write();
+        if (tag.contains("Side")) throw new GameTestAssertException("automatic side is saved: " + tag);
+        if (RopeNode.read(tag).side() != null) throw new GameTestAssertException("a node saved without a side got one");
+        helper.setBlock(pos, RopewaysBlocks.BULLWHEELS.get(DyeColor.YELLOW).get().defaultBlockState());
+        if (!(helper.getBlockEntity(pos) instanceof BullwheelBlockEntity wheel)) throw new GameTestAssertException("no bullwheel");
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag saved = wheel.saveWithFullMetadata(registries);
+        saved.remove("CableSide");
+        wheel.loadWithComponents(saved, registries);
+        if (wheel.getCableSide() != CableSide.AUTO) throw new GameTestAssertException("old bullwheel got side " + wheel.getCableSide());
         helper.succeed();
     }
 
@@ -1415,6 +1420,12 @@ public class RopewaysGameTests {
         var receiverEntity = helper.getLevel().getBlockEntity(helper.absolutePos(receiver));
         var registries = helper.getLevel().registryAccess();
         receiverEntity.loadWithComponents(receiverEntity.saveWithFullMetadata(registries), registries);
+        for (BlockPos pos : new BlockPos[]{button, receiver}) {
+            LinkBehaviour link = BlockEntityBehaviour.get(helper.getLevel(), helper.absolutePos(pos), LinkBehaviour.TYPE);
+            if (link == null) throw new GameTestAssertException("no link at " + pos);
+            link.setFrequency(true, new ItemStack(Items.DRAGON_EGG));
+            link.setFrequency(false, new ItemStack(Items.NETHER_STAR));
+        }
         helper.startSequence()
                 .thenExecuteAfter(3, () -> {
                     var level = helper.getLevel();

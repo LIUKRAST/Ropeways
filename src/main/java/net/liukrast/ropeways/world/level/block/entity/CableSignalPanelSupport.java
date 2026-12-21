@@ -4,7 +4,7 @@ import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelSupportBeh
 
 public class CableSignalPanelSupport extends FactoryPanelSupportBehaviour implements CableSignalLinkBlockEntity.PanelInput {
     public CableSignalPanelSupport(CableSignalLinkBlockEntity be) {
-        super(be, be::receiving, () -> be.received() > 0, () -> {});
+        super(be, be::receiving, () -> be.signal() > 0, () -> {});
     }
 
     @Override
