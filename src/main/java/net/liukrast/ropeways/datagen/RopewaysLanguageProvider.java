@@ -97,10 +97,6 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("block.ropeways.cable_car_controls.tooltip.condition1", "Right click");
         add("block.ropeways.cable_car_controls.tooltip.behaviour1", "As a _button_ it sends a short _pulse_; as a _lever_ it stays on until clicked again. Choose with the value box between the two frequency slots.");
 
-        add("block.ropeways.cable_observer.tooltip.summary", "Emits a _redstone signal_ while a _Cable Grip_ passes through it. Place it on a straight _cable_ span, or tangent to a _bullwheel_ like the _Cable Car Printer_: its lights turn on when it is aligned.");
-        add("block.ropeways.cable_signal_link.tooltip.summary", "A _Redstone Link_ that sends its signal along the _cable_ instead of through the air. Attach it to a _bullwheel_ or _sheave_: links on the same line share their frequencies at any distance, even if the chunks in between are not loaded.");
-        add("block.ropeways.cable_signal_link.tooltip.condition1", "Sneak + right click or wrench");
-        add("block.ropeways.cable_signal_link.tooltip.behaviour1", "Switches between _transmitter_ and _receiver_. A transmitter keeps its last signal on the line while its station is unloaded.");
         add("block.ropeways.snow_groomer.tooltip.summary", "Smooths _snow_ when mounted on a moving _contraption_ or on an _Aeronautics_ vehicle. Unlike a _Mechanical Plough_ it only cuts the snow _above its blade_, leaving the layers below untouched.");
         add("block.ropeways.snow_groomer.tooltip.condition1", "When moved");
         add("block.ropeways.snow_groomer.tooltip.behaviour1", "Trims _snow layers_, _snow blocks_ and the snow around _Piste Markers_ down to the _blade height_.");
@@ -146,7 +142,22 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("ropeways.ponder.cable_grip.text_6", "The station speed can be changed in the Bullwheel settings, opened with a Wrench");
         add("ropeways.ponder.cable_grip.text_7", "Contraptions added to the same cable spread out evenly along it on their own");
         add("ropeways.ponder.cable_grip.text_8", "Sneak and right-click the Grip again to set the structure back down");
-        add("ropeways.ponder.cable_grip.text_9", "With Create: Aeronautics installed, the value box on the Grip chooses between a regular contraption and a physics contraption");
+        add("ropeways.ponder.cable_grip.text_9", "Use a Wrench to change grip style settings");
+        add("ropeways.ponder.cable_grip.text_10", "With Create: Aeronautics installed, the value box on the Grip chooses between a regular contraption and a physics contraption");
+        add("ropeways.ponder.cable_observer.header", "Detecting cable cars with the Cable Observer");
+        add("ropeways.ponder.cable_observer.text_1", "The Cable Observer is placed on a cable");
+        add("ropeways.ponder.cable_observer.text_2", "Its lights turn on once it is placed correctly");
+        add("ropeways.ponder.cable_observer.text_3", "It gives a redstone signal while a Cable Grip passes through it");
+        add("ropeways.ponder.cable_signal_link.header", "Sending signals along a line with Cable Signal Links");
+        add("ropeways.ponder.cable_signal_link.text_1", "Cable Signal Links work like Redstone Links, but they send their signal along a cable line");
+        add("ropeways.ponder.cable_signal_link.text_2", "They have to be attached to a Bullwheel or a Sheave");
+        add("ropeways.ponder.cable_signal_link.text_3", "Any part of the Bullwheel works, not only its center");
+        add("ropeways.ponder.cable_signal_link.text_4", "Right-click while sneaking, or with a Wrench, to toggle receive mode");
+        add("ropeways.ponder.cable_signal_link.text_5", "Placing items in the two slots sets a Frequency");
+        add("ropeways.ponder.cable_signal_link.text_6", "Receivers on the same line with the same Frequency give out the transmitted signal");
+        add("ropeways.ponder.cable_signal_link.text_7", "Chunks in between don't need to be loaded");
+        add("ropeways.ponder.cable_signal_link.text_8", "But the links still need to be loaded");
+        add("ropeways.ponder.cable_signal_link.text_9", "If the cable is broken, the line is no longer connected and the signal is lost");
         add("ropeways.ponder.bullwheel_rotation.header", "Transmitting rotation with Bullwheels");
         add("ropeways.ponder.bullwheel_rotation.text_1", "Bullwheels can transfer rotation through cables");
         add("ropeways.ponder.bullwheel_rotation.text_2", "Bullwheels must be at the same height");
@@ -155,7 +166,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("ropeways.ponder.bullwheel_rotation.text_5", "A single circuit can connect more than two Bullwheels");
         add("ropeways.ponder.bullwheel_rotation.text_6", "Every Bullwheel in the circuit receives the rotation...");
         add("ropeways.ponder.bullwheel_rotation.text_7", "...and the stress capacity of the source is shared between them");
-        add("ropeways.ponder.bullwheel_rotation.text_8", "Using a Wrench on a Bullwheel opens its settings, like the thickness of the whole cable");
+        add("ropeways.ponder.bullwheel_rotation.text_8", "Using a Wrench on a Bullwheel opens its settings");
         add("ropeways.ponder.bullwheel_rotation.text_9", "Sneak-click a Bullwheel with a Wrench to remove one of its cables");
         add("ropeways.ponder.bullwheel_rotation.text_10", "Once the circuit is open, rotation is no longer transmitted");
         addPrefixed("cable.second_point", "Select a second wheel to connect");

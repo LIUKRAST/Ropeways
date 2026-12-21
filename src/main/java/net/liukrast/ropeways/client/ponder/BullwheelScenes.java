@@ -152,19 +152,14 @@ public final class BullwheelScenes {
         scene.idle(100);
 
         ItemStack wrench = AllItems.WRENCH.asStack();
-        scene.addKeyframe();
-        for (int size : new int[]{4, 5}) {
-            scene.overlay().showControls(top(second), Pointing.DOWN, 20).rightClick().withItem(wrench);
-            scene.idle(10);
-            for (BlockPos pos : new BlockPos[]{first, second, diagonal})
-                scene.world().modifyBlockEntity(pos, BullwheelBlockEntity.class, be -> be.link.setRopeSize(size));
-            scene.idle(20);
-        }
-        scene.overlay().showText(90)
-                .text("Using a Wrench on a Bullwheel opens its settings, like the thickness of the whole cable")
+        scene.overlay().showControls(top(second), Pointing.DOWN, 40).rightClick().withItem(wrench);
+        scene.idle(10);
+        scene.overlay().showText(80)
+                .text("Using a Wrench on a Bullwheel opens its settings")
+                .attachKeyFrame()
                 .placeNearTarget()
                 .pointAt(top(second));
-        scene.idle(100);
+        scene.idle(90);
 
         scene.overlay().showControls(top(first), Pointing.DOWN, 40).rightClick().whileSneaking().withItem(wrench);
         scene.idle(10);

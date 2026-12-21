@@ -37,6 +37,12 @@ public class RopewaysPonderPlugin implements PonderPlugin {
         helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
                 .forComponents(RopewaysBlocks.SNOW_CANNON.get().asItem(), RopewaysBlocks.SNOW_CANNON_TURRET.get().asItem())
                 .addStoryBoard("snow_cannon", SnowCannonScenes::snowCannon);
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(RopewaysBlocks.CABLE_OBSERVER.get().asItem())
+                .addStoryBoard("cable_car_printer", CableObserverScenes::observing, AllCreatePonderTags.REDSTONE);
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(RopewaysBlocks.CABLE_SIGNAL_LINK.get().asItem())
+                .addStoryBoard("cable_signal_link", CableSignalLinkScenes::signalling, AllCreatePonderTags.REDSTONE);
     }
 
     @Override
@@ -44,6 +50,9 @@ public class RopewaysPonderPlugin implements PonderPlugin {
         var tags = helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey).addToTag(AllCreatePonderTags.KINETIC_RELAYS);
         bullwheels().forEach(tags::add);
         tags.add(RopewaysBlocks.SHEAVE.get().asItem());
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey).addToTag(AllCreatePonderTags.REDSTONE)
+                .add(RopewaysBlocks.CABLE_OBSERVER.get().asItem())
+                .add(RopewaysBlocks.CABLE_SIGNAL_LINK.get().asItem());
     }
 
     private static List<Item> cableGrips() {

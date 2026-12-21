@@ -101,8 +101,6 @@ public class RopewaysClient {
     private static void registerTooltips() {
         tooltip(RopewaysBlocks.CABLE_CAR_CONTROLS.get().asItem(), null);
         tooltip(RopewaysBlocks.SNOW_GROOMER.get().asItem(), null);
-        tooltip(RopewaysBlocks.CABLE_OBSERVER.get().asItem(), null);
-        tooltip(RopewaysBlocks.CABLE_SIGNAL_LINK.get().asItem(), null);
         RopewaysBlocks.IRON_SEATS.values().forEach(block -> tooltip(block.get().asItem(), "block.ropeways.iron_seat"));
     }
 
