@@ -47,6 +47,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         addPrefixed("cable_grip.mode.physics", "Physics (Aeronautics)");
         addPrefixed("cable_grip.style.standard", "Standard");
         addPrefixed("cable_grip.style.large", "Large");
+        addPrefixed("cable_grip.style.huge", "Huge");
         add("blocknet.category.ropeways.cable_grip", "Cable Grip");
         add("blocknet.setting.ropeways.style", "Style");
         add("blocknet.setting.ropeways.flipped", "Flipped");

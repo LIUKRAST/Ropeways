@@ -26,7 +26,13 @@ public enum GripStyle implements StringRepresentable, LabeledEnum {
             Block.box(8, 10, 0, 10, 14, 2),
             Block.box(8, 10, 3, 10, 14, 7),
             Block.box(8, 10, 9, 10, 14, 13),
-            Block.box(8, 10, 14, 10, 14, 16)));
+            Block.box(8, 10, 14, 10, 14, 16))),
+    HUGE("huge", 10, 3, 8, Shapes.or(
+            Block.box(3, 0, 3, 13, 3, 13),
+            Block.box(3, 3, 6, 7, 13, 10),
+            Block.box(5, 9, 0, 7, 16, 16),
+            Block.box(7, 10, 1, 10, 15, 6),
+            Block.box(7, 10, 10, 10, 15, 15)));
 
     private final String name;
     private final Vec3 valueBox;

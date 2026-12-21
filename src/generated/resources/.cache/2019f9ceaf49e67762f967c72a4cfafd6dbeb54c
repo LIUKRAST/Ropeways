@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-10T01:11:16.359687237	Block Models: ropeways
+// 1.21.1	2026-12-21T10:37:45.223645768	Block Models: ropeways
 50ee94de383e5547f593f9fbca174d6dfceb6b30 assets/ropeways/models/block/bullwheel/large_base_black.json
 805599f6a28d67c3560ee251c6bf4be87fdb65f7 assets/ropeways/models/block/bullwheel/large_base_blue.json
 79a970c6bcc1b45df4eaf1f2d276a7407e0feb84 assets/ropeways/models/block/bullwheel/large_base_brown.json
@@ -95,6 +95,38 @@ d924bd128d8615a2374ed4a38724aca27386075e assets/ropeways/models/block/bullwheel/
 cd6389cd32b0b0cff45f75432a3ab5b6c89bf336 assets/ropeways/models/block/bullwheel/small_rotating_red.json
 5ea5ee96d56ce917f258e313b43913878123e83d assets/ropeways/models/block/bullwheel/small_rotating_white.json
 30da64fa5620fadc27d2977154f464578438077c assets/ropeways/models/block/bullwheel/small_rotating_yellow.json
+9f4f66cd102e530dd7861faba3e92f4e7f4bfab7 assets/ropeways/models/block/cable_grip/huge/black_arm.json
+2e51a003a081b8b4ee3193dbcc87aeecdd940a43 assets/ropeways/models/block/cable_grip/huge/black_grip.json
+53303c625d57d0d26ce1218d9c368a020fcdc701 assets/ropeways/models/block/cable_grip/huge/blue_arm.json
+2c2d2fd146c51115b15bf0539bdf8449b2137ef9 assets/ropeways/models/block/cable_grip/huge/blue_grip.json
+65ed884bfca6103d98679cd49438d1459956f7c5 assets/ropeways/models/block/cable_grip/huge/brown_arm.json
+7bce18f1ccf22231ca6cc1e49e848427020548e6 assets/ropeways/models/block/cable_grip/huge/brown_grip.json
+14f6339e908e4af047016afff22d4576b172cabf assets/ropeways/models/block/cable_grip/huge/cyan_arm.json
+9224c567aa0ae16ee9627bf5fdd2b1c0d2bac8da assets/ropeways/models/block/cable_grip/huge/cyan_grip.json
+9341eafcb46f63ab16a5d2fb6af1133a5f62659d assets/ropeways/models/block/cable_grip/huge/gray_arm.json
+b1b3c304591ce998214bed288313173650690995 assets/ropeways/models/block/cable_grip/huge/gray_grip.json
+19471e0ea7a6eead8cd073cf92efca36380002e7 assets/ropeways/models/block/cable_grip/huge/green_arm.json
+896e38408f4aee2107bca81072c6da0f14ff83a9 assets/ropeways/models/block/cable_grip/huge/green_grip.json
+b4a503ae4a069177f99d360653371c95088de5b5 assets/ropeways/models/block/cable_grip/huge/light_blue_arm.json
+91466edd7bcabf55b43352b24a1e0b81e12bcb73 assets/ropeways/models/block/cable_grip/huge/light_blue_grip.json
+57826b89215678644e2f75884fe24a27c9241040 assets/ropeways/models/block/cable_grip/huge/light_gray_arm.json
+2c5b7213c48bce03dd6fc9575f353b7f2f1728cc assets/ropeways/models/block/cable_grip/huge/light_gray_grip.json
+91ee3384226e3a77b37f2d8bb9d686be83f0be8b assets/ropeways/models/block/cable_grip/huge/lime_arm.json
+a17c6da6b4dc1914b609f9fdea82bcc728120879 assets/ropeways/models/block/cable_grip/huge/lime_grip.json
+c89fab1b2014b01d8f1d405c129e36b8f848ca3a assets/ropeways/models/block/cable_grip/huge/magenta_arm.json
+8b5cd883136da7cac664c7f3b0dd84658eaa3c89 assets/ropeways/models/block/cable_grip/huge/magenta_grip.json
+e615b64adbd736ca3b033f5610fbbf8506fae852 assets/ropeways/models/block/cable_grip/huge/orange_arm.json
+b93b42675436e7d818d0739020296dc9cc73c987 assets/ropeways/models/block/cable_grip/huge/orange_grip.json
+8b394cbbb5de649d0a058661d49689e2feba4a38 assets/ropeways/models/block/cable_grip/huge/pink_arm.json
+63e7d6bedcfb5fa31fd5104eb55afe1ffa437c78 assets/ropeways/models/block/cable_grip/huge/pink_grip.json
+9d0356c17e31a0e690007e4aac343fbdf02405e3 assets/ropeways/models/block/cable_grip/huge/purple_arm.json
+09cc5b19ad2ea06a7886a1c6f1d2631c69c297d9 assets/ropeways/models/block/cable_grip/huge/purple_grip.json
+ec9bc49fd636ebeea2524a0ece4d5c1826e5446e assets/ropeways/models/block/cable_grip/huge/red_arm.json
+26dc816e5a5a593733503e4626ec869f3cefb811 assets/ropeways/models/block/cable_grip/huge/red_grip.json
+531cf9e3f5b19da4454f726948b3e3f4475a32f9 assets/ropeways/models/block/cable_grip/huge/white_arm.json
+7e1741c1aaf15327daf411925d69859b52152b94 assets/ropeways/models/block/cable_grip/huge/white_grip.json
+b9558e0939f3076d50d76099da70bbdefefe0a46 assets/ropeways/models/block/cable_grip/huge/yellow_arm.json
+4465e885d4d915e128f6aa94828b96ccaf50d2df assets/ropeways/models/block/cable_grip/huge/yellow_grip.json
 5aeb4ce4130083dd2987dd0290556a53626a565a assets/ropeways/models/block/cable_grip/large/black_arm.json
 cd2da7c70117d9a4d90582373caef4b64e3dd3e0 assets/ropeways/models/block/cable_grip/large/black_grip.json
 38c95ee39aef1d54b7593c8944ab86a87f44f56e assets/ropeways/models/block/cable_grip/large/blue_arm.json

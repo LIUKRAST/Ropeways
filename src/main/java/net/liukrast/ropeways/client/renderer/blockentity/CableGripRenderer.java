@@ -35,6 +35,7 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
     private static final int MODEL_FORWARD = 1;
     private static final float PIVOT_X = 0.5f, PIVOT_Y = 11 / 16f, PIVOT_Z = 0.5f;
     private static final float HEAD_X = 5 / 16f, HEAD_Y = 14 / 16f, NEIGHBOUR_SCALE = 1 + 1 / 32f;
+    private static final float HUGE_HEAD_X = 6 / 16f, HUGE_HEAD_Y = 12.5f / 16f;
 
     public CableGripRenderer(BlockEntityRendererProvider.Context ignored) {}
 
@@ -66,9 +67,11 @@ public class CableGripRenderer extends SafeBlockEntityRenderer<CableGripBlockEnt
     }
 
     private static void separate(SuperByteBuffer jaw, BlockState state, BlockPos pos) {
-        if (!state.hasProperty(CableGripBlock.STYLE) || state.getValue(CableGripBlock.STYLE) != GripStyle.LARGE) return;
-        if (((pos.getX() + pos.getY() + pos.getZ()) & 1) == 0) return;
-        jaw.translate(HEAD_X, HEAD_Y, 0).scale(NEIGHBOUR_SCALE, NEIGHBOUR_SCALE, 1).translate(-HEAD_X, -HEAD_Y, 0);
+        if (!state.hasProperty(CableGripBlock.STYLE)) return;
+        GripStyle style = state.getValue(CableGripBlock.STYLE);
+        if (style == GripStyle.STANDARD || ((pos.getX() + pos.getY() + pos.getZ()) & 1) == 0) return;
+        float x = style == GripStyle.HUGE ? HUGE_HEAD_X : HEAD_X, y = style == GripStyle.HUGE ? HUGE_HEAD_Y : HEAD_Y;
+        jaw.translate(x, y, 0).scale(NEIGHBOUR_SCALE, NEIGHBOUR_SCALE, 1).translate(-x, -y, 0);
     }
 
     @Nullable

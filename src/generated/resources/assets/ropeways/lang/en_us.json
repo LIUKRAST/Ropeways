@@ -149,6 +149,7 @@
   "ropeways.cable_grip.mode": "Contraption type",
   "ropeways.cable_grip.mode.contraption": "Contraption",
   "ropeways.cable_grip.mode.physics": "Physics (Aeronautics)",
+  "ropeways.cable_grip.style.huge": "Huge",
   "ropeways.cable_grip.style.large": "Large",
   "ropeways.cable_grip.style.standard": "Standard",
   "ropeways.cable_signal_link.connected": "Connected to a cable line",

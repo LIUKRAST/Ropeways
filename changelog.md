@@ -6,6 +6,7 @@ Features
 - Using a Wrench on a Bullwheel opens a settings screen with the cable thickness, the size of the wheel, the speed in station and the new cable side. It replaces the value boxes on the wheel; existing settings are kept
 - Cable side chooses which side of the bullwheel the cable passes on. Auto works as before, so existing lines don't change
 - Using a Wrench on a Cable Grip opens a settings screen to change its style and flip it. Before, the wrench cycled through the styles
+- New Huge style for the Cable Grip
 - Cable Grips follow the cable in a simpler way: the arm always faces the direction of travel and the clamp tilts up and down with the cable
 - With Create Aeronautics installed, Ropeways no longer has its own creative tab: its items are in the Aeronautics tab, in a Ropeways section
 - New ponder scenes for the Cable Observer and the Cable Signal Link; the Bullwheel and Cable Grip scenes show the new settings

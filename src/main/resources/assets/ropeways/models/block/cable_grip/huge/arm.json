@@ -1,0 +1,32 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made by LiukRast",
+	"texture_size": [64, 64],
+	"elements": [
+		{
+			"from": [3, 0, 3],
+			"to": [13, 3, 13],
+			"rotation": {"angle": 0, "axis": "y", "origin": [2, 0, 2]},
+			"faces": {
+				"north": {"uv": [0, 5, 2.5, 5.75], "texture": "#0"},
+				"east": {"uv": [0, 5, 2.5, 5.75], "texture": "#0"},
+				"south": {"uv": [0, 5, 2.5, 5.75], "texture": "#0"},
+				"west": {"uv": [0, 5, 2.5, 5.75], "texture": "#0"},
+				"up": {"uv": [2.5, 5.5, 5, 8], "texture": "#0"},
+				"down": {"uv": [0, 5.5, 2.5, 8], "texture": "#0"}
+			}
+		},
+		{
+			"from": [2.999, 2.999, 5.999],
+			"to": [7.001, 13.001, 10.001],
+			"rotation": {"angle": 0, "axis": "y", "origin": [3, 1, 6]},
+			"faces": {
+				"north": {"uv": [6.75, 7.25, 7.75, 9.75], "texture": "#0"},
+				"east": {"uv": [6.75, 7.25, 7.75, 9.75], "texture": "#0"},
+				"south": {"uv": [6.75, 7.25, 7.75, 9.75], "texture": "#0"},
+				"west": {"uv": [6.75, 7.25, 7.75, 9.75], "texture": "#0"},
+				"up": {"uv": [6, 4.75, 7, 5.75], "texture": "#0"}
+			}
+		}
+	]
+}

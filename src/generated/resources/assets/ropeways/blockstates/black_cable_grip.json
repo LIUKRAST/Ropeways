@@ -1,10 +1,16 @@
 {
   "variants": {
+    "flipped=false,powered=false,style=huge": {
+      "model": "ropeways:block/cable_grip/huge/black"
+    },
     "flipped=false,powered=false,style=large": {
       "model": "ropeways:block/cable_grip/large/black"
     },
     "flipped=false,powered=false,style=standard": {
       "model": "ropeways:block/cable_grip/standard/black"
+    },
+    "flipped=false,powered=true,style=huge": {
+      "model": "ropeways:block/cable_grip/huge/black"
     },
     "flipped=false,powered=true,style=large": {
       "model": "ropeways:block/cable_grip/large/black"
@@ -12,11 +18,17 @@
     "flipped=false,powered=true,style=standard": {
       "model": "ropeways:block/cable_grip/standard/black"
     },
+    "flipped=true,powered=false,style=huge": {
+      "model": "ropeways:block/cable_grip/huge/black"
+    },
     "flipped=true,powered=false,style=large": {
       "model": "ropeways:block/cable_grip/large/black"
     },
     "flipped=true,powered=false,style=standard": {
       "model": "ropeways:block/cable_grip/standard/black"
+    },
+    "flipped=true,powered=true,style=huge": {
+      "model": "ropeways:block/cable_grip/huge/black"
     },
     "flipped=true,powered=true,style=large": {
       "model": "ropeways:block/cable_grip/large/black"

@@ -1,0 +1,7 @@
+{
+  "parent": "ropeways:block/cable_grip/huge/grip",
+  "textures": {
+    "0": "ropeways:block/cable_grip/huge/green",
+    "particle": "ropeways:block/cable_grip/huge/green"
+  }
+}
