@@ -113,11 +113,10 @@ public final class CableGripScenes {
                 .pointAt(Vec3.atCenterOf(station).add(0, 0.5, 0));
         scene.idle(100);
 
-        Vec3 stationSpeed = util.vector().of(driver.getX() + 3 / 16d, driver.getY() + 13.25 / 16d, driver.getZ() + 0.5);
-        scene.overlay().showScrollInput(stationSpeed, Direction.UP, 80);
-        scene.overlay().showControls(stationSpeed, Pointing.DOWN, 80).scroll();
+        Vec3 stationSpeed = Vec3.atCenterOf(driver).add(0, 0.5, 0);
+        scene.overlay().showControls(stationSpeed, Pointing.DOWN, 80).rightClick().withItem(AllItems.WRENCH.asStack());
         scene.overlay().showText(80)
-                .text("The station speed can be changed on the Bullwheel")
+                .text("The station speed can be changed in the Bullwheel settings, opened with a Wrench")
                 .placeNearTarget()
                 .pointAt(stationSpeed);
         scene.idle(100);

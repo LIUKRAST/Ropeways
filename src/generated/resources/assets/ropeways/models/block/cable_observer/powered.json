@@ -1,0 +1,8 @@
+{
+  "parent": "ropeways:block/cable_observer/base",
+  "textures": {
+    "front": "ropeways:block/cable_observer/on",
+    "side": "ropeways:block/cable_observer/side_on",
+    "top": "ropeways:block/cable_observer/top"
+  }
+}

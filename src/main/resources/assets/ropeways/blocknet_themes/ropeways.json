@@ -4,8 +4,8 @@
     "backdrop": "#40000000"
   },
   "layout": {
-    "max_width": 192,
-    "max_height": 135,
+    "width": 192,
+    "max_height": 240,
     "header": 16,
     "padding": { "left": 6, "top": 4, "right": 6, "bottom": 4 },
     "title": { "y": 4, "align": "center", "shadow": false },

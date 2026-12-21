@@ -47,16 +47,16 @@ public class RopewaySavedData extends SavedData {
         return Collections.unmodifiableCollection(circuits.values());
     }
 
-    public void transmitSignal(BlockPos pos, BlockPos node, Frequency first, Frequency last, int power) {
-        if (signals.transmit(pos, node, first, last, power)) setDirty();
+    public void transmitSignal(BlockPos pos, CableSignals.Anchor anchor, Frequency first, Frequency last, int power) {
+        if (signals.transmit(pos, anchor, first, last, power)) setDirty();
     }
 
     public void removeSignal(BlockPos pos) {
         if (signals.remove(pos)) setDirty();
     }
 
-    public int receivedSignal(BlockPos node, Frequency first, Frequency last) {
-        return signals.received(this, node, first, last);
+    public int receivedSignal(CableSignals.Anchor anchor, Frequency first, Frequency last) {
+        return signals.received(this, anchor, first, last);
     }
 
     @Nullable

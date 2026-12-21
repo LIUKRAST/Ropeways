@@ -1,7 +1,7 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
-import com.simibubi.create.content.redstone.link.RedstoneLinkFrequencySlot;
+import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelSupportBehaviour;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -10,6 +10,7 @@ import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
 import net.liukrast.ropeways.world.level.block.BullwheelStructuralBlock;
 import net.liukrast.ropeways.world.level.block.CableSignalLinkBlock;
 import net.liukrast.ropeways.world.level.ropeway.CableSignals;
+import net.liukrast.ropeways.world.level.ropeway.SubLevelCarriers;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -17,13 +18,21 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
 
 public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
+    private static Function<CableSignalLinkBlockEntity, FactoryPanelSupportBehaviour> panelSupportFactory = CableSignalPanelSupport::new;
+
     private CableFrequencyBehaviour frequencies;
+    private FactoryPanelSupportBehaviour panelSupport;
+    private int wired;
+    private int panelPower;
     private int transmitted;
     private int received;
     private boolean connected;
@@ -34,7 +43,12 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
 
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
-        behaviours.add(frequencies = new CableFrequencyBehaviour(this, ValueBoxTransform.Dual.makeSlots(RedstoneLinkFrequencySlot::new)));
+        behaviours.add(frequencies = new CableFrequencyBehaviour(this, ValueBoxTransform.Dual.makeSlots(CableSignalLinkFrequencySlot::new)));
+        behaviours.add(panelSupport = panelSupportFactory.apply(this));
+    }
+
+    public static void panelSupport(Function<CableSignalLinkBlockEntity, FactoryPanelSupportBehaviour> factory) {
+        panelSupportFactory = factory;
     }
 
     public int received() {
@@ -42,25 +56,49 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
     }
 
     public boolean transmitting() {
-        return !isRemoved() && !receiver();
+        return !isRemoved() && !receiving();
     }
 
-    private boolean receiver() {
+    public boolean receiving() {
         BlockState state = getBlockState();
         return state.hasProperty(CableSignalLinkBlock.RECEIVER) && state.getValue(CableSignalLinkBlock.RECEIVER);
     }
 
     public void transmit(int power) {
-        transmitted = power;
-        setChanged();
+        wired = power;
+        updateTransmitted();
+    }
+
+    private void updateTransmitted() {
+        int power = Math.max(wired, panelPower);
+        if (power != transmitted) {
+            transmitted = power;
+            setChanged();
+        }
+        if (level == null || level.isClientSide || receiving()) return;
+        BlockState state = getBlockState();
+        if (state.getValue(CableSignalLinkBlock.POWERED) != power > 0)
+            level.setBlock(worldPosition, state.setValue(CableSignalLinkBlock.POWERED, power > 0), Block.UPDATE_CLIENTS);
     }
 
     public void modeChanged() {
+        wired = 0;
+        panelPower = 0;
         transmitted = 0;
         received = 0;
         setChanged();
         if (level instanceof ServerLevel server) RopewaySavedData.get(server).removeSignal(worldPosition);
         notifyAttached();
+        panelSupport.notifyPanels();
+    }
+
+    private void readPanels() {
+        if (panelSupport.getLinkedPanels().isEmpty() && panelPower == 0) return;
+        if (!(panelSupport instanceof PanelInput input)) return;
+        int power = input.panelPower();
+        if (power < 0 || power == panelPower) return;
+        panelPower = power;
+        updateTransmitted();
     }
 
     @Override
@@ -68,19 +106,20 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
         super.tick();
         if (!(level instanceof ServerLevel server)) return;
         RopewaySavedData data = RopewaySavedData.get(server);
-        BlockPos node = node();
-        boolean line = node != null && CableSignals.line(data, node) != null;
+        CableSignals.Anchor anchor = anchor();
+        boolean line = anchor != null && anchor.line(data) != null;
         if (line != connected) {
             connected = line;
             sendData();
         }
-        if (!receiver()) {
-            if (node == null) data.removeSignal(worldPosition);
-            else data.transmitSignal(worldPosition, node, frequencies.first(), frequencies.last(), transmitted);
+        if (!receiving()) {
+            readPanels();
+            if (anchor == null) data.removeSignal(worldPosition);
+            else data.transmitSignal(worldPosition, anchor, frequencies.first(), frequencies.last(), transmitted);
             return;
         }
         data.removeSignal(worldPosition);
-        int power = node == null ? 0 : data.receivedSignal(node, frequencies.first(), frequencies.last());
+        int power = anchor == null ? 0 : data.receivedSignal(anchor, frequencies.first(), frequencies.last());
         if (power == received) return;
         received = power;
         setChanged();
@@ -88,6 +127,16 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
         if (state.getValue(CableSignalLinkBlock.POWERED) != power > 0)
             level.setBlockAndUpdate(worldPosition, state.setValue(CableSignalLinkBlock.POWERED, power > 0));
         notifyAttached();
+        panelSupport.notifyPanels();
+    }
+
+    @Nullable
+    private CableSignals.Anchor anchor() {
+        BlockPos node = node();
+        if (node != null) return CableSignals.Anchor.wheel(node);
+        SubLevelCarriers.Backend backend = SubLevelCarriers.backend();
+        UUID circuit = backend == null || level == null ? null : backend.carrierCircuit(level, worldPosition);
+        return circuit == null ? null : CableSignals.Anchor.cabin(circuit);
     }
 
     @Nullable
@@ -133,6 +182,8 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
         tag.putInt("Transmit", transmitted);
+        tag.putInt("Wired", wired);
+        tag.putInt("PanelPower", panelPower);
         tag.putInt("Receive", received);
         tag.putBoolean("Connected", connected);
     }
@@ -141,7 +192,13 @@ public class CableSignalLinkBlockEntity extends SmartBlockEntity implements IHav
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         transmitted = tag.getInt("Transmit");
+        wired = tag.getInt("Wired");
+        panelPower = tag.getInt("PanelPower");
         received = tag.getInt("Receive");
         connected = tag.getBoolean("Connected");
+    }
+
+    public interface PanelInput {
+        int panelPower();
     }
 }

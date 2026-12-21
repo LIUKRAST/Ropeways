@@ -26,10 +26,8 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         Ropeways.CONSTANTS.getElementEntries(BuiltInRegistries.ENTITY_TYPE)
                 .forEach(e -> add(e.getValue().getDescriptionId(), autoName(e.getKey())));
 
-        addPrefixed("bullwheel.station_speed", "Speed in station");
         addPrefixed("bullwheel.station_speed.too_low", "Too many contraptions on this line for that speed: the lowest is %s%%");
         addPrefixed("bullwheel.station_speed.too_many", "Too many contraptions on this line to slow down in station");
-        addPrefixed("bullwheel.size", "Bullwheel size");
         addPrefixed("cable_grip.mode", "Contraption type");
         addPrefixed("cable_car_controls.mode", "Behaviour");
         addPrefixed("cable_car_controls.mode.button", "Button: short pulse");
@@ -53,6 +51,21 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("blocknet.setting.ropeways.style", "Style");
         add("blocknet.setting.ropeways.flipped", "Flipped");
         add("blocknet.setting.ropeways.flipped.description", "Turns the grip around, to the other side of the cable");
+        add("blocknet.category.ropeways.bullwheel", "Bullwheel");
+        add("blocknet.setting.ropeways.cable_thickness", "Cable thickness");
+        add("blocknet.setting.ropeways.cable_thickness.description", "Thickness of the cable in pixels, for the whole cable line");
+        add("blocknet.setting.ropeways.cable_side", "Cable side");
+        add("blocknet.setting.ropeways.cable_side.description", "Side of the wheel the cable passes on. Auto picks it from the wheels around");
+        add("blocknet.setting.ropeways.bullwheel_size", "Size");
+        add("blocknet.setting.ropeways.station_speed", "Speed in station");
+        add("blocknet.setting.ropeways.station_speed.description", "Speed of the cabins at this wheel, compared to the cable");
+        addPrefixed("bullwheel.cable_side.auto", "Auto");
+        addPrefixed("bullwheel.cable_side.up", "Up");
+        addPrefixed("bullwheel.cable_side.down", "Down");
+        addPrefixed("bullwheel.cable_side.north", "North");
+        addPrefixed("bullwheel.cable_side.south", "South");
+        addPrefixed("bullwheel.cable_side.east", "East");
+        addPrefixed("bullwheel.cable_side.west", "West");
         addPrefixed("bullwheel.network", "Network information");
         addPrefixed("bullwheel.cable_length", "of cable");
         addPrefixed("bullwheel.contraption", "contraption");
@@ -130,7 +143,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("ropeways.ponder.cable_grip.text_3", "Sneak and right-click the Grip to clamp it onto the cable");
         add("ropeways.ponder.cable_grip.text_4", "When the cable moves, the contraption travels along with it");
         add("ropeways.ponder.cable_grip.text_5", "Contraptions slow down while passing through a Bullwheel station");
-        add("ropeways.ponder.cable_grip.text_6", "The station speed can be changed on the Bullwheel");
+        add("ropeways.ponder.cable_grip.text_6", "The station speed can be changed in the Bullwheel settings, opened with a Wrench");
         add("ropeways.ponder.cable_grip.text_7", "Contraptions added to the same cable spread out evenly along it on their own");
         add("ropeways.ponder.cable_grip.text_8", "Sneak and right-click the Grip again to set the structure back down");
         add("ropeways.ponder.cable_grip.text_9", "With Create: Aeronautics installed, the value box on the Grip chooses between a regular contraption and a physics contraption");
@@ -142,7 +155,7 @@ public class RopewaysLanguageProvider extends LanguageProvider implements Langua
         add("ropeways.ponder.bullwheel_rotation.text_5", "A single circuit can connect more than two Bullwheels");
         add("ropeways.ponder.bullwheel_rotation.text_6", "Every Bullwheel in the circuit receives the rotation...");
         add("ropeways.ponder.bullwheel_rotation.text_7", "...and the stress capacity of the source is shared between them");
-        add("ropeways.ponder.bullwheel_rotation.text_8", "Using a Wrench on a Bullwheel changes the thickness of the whole cable");
+        add("ropeways.ponder.bullwheel_rotation.text_8", "Using a Wrench on a Bullwheel opens its settings, like the thickness of the whole cable");
         add("ropeways.ponder.bullwheel_rotation.text_9", "Sneak-click a Bullwheel with a Wrench to remove one of its cables");
         add("ropeways.ponder.bullwheel_rotation.text_10", "Once the circuit is open, rotation is no longer transmitted");
         addPrefixed("cable.second_point", "Select a second wheel to connect");

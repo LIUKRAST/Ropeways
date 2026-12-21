@@ -1,6 +1,5 @@
 package net.liukrast.ropeways.world.level.block;
 
-import com.simibubi.create.AllShapes;
 import com.simibubi.create.foundation.block.IBE;
 import com.simibubi.create.foundation.block.WrenchableDirectionalBlock;
 import net.liukrast.ropeways.registry.RopewaysBlockEntityTypes;
@@ -24,14 +23,33 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 public class CableSignalLinkBlock extends WrenchableDirectionalBlock implements IBE<CableSignalLinkBlockEntity> {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public static final BooleanProperty RECEIVER = BooleanProperty.create("receiver");
+    private static final double[][] BOXES = {{1, 0, 1, 15, 3, 15}, {3, 3, 3, 7, 4, 7}, {9, 3, 3, 13, 4, 7}};
+    private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
+
+    static {
+        for (Direction facing : Direction.values()) {
+            VoxelShape shape = Shapes.empty();
+            for (double[] box : BOXES) {
+                Vec3 a = toWorld(facing, new Vec3(box[0] / 16, box[1] / 16, box[2] / 16));
+                Vec3 b = toWorld(facing, new Vec3(box[3] / 16, box[4] / 16, box[5] / 16));
+                shape = Shapes.or(shape, Shapes.box(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z)));
+            }
+            SHAPES.put(facing, shape.optimize());
+        }
+    }
 
     public CableSignalLinkBlock(Properties properties) {
         super(properties);
@@ -42,6 +60,18 @@ public class CableSignalLinkBlock extends WrenchableDirectionalBlock implements 
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(POWERED, RECEIVER);
         super.createBlockStateDefinition(builder);
+    }
+
+    public static Vec3 toWorld(Direction facing, Vec3 model) {
+        Vec3 c = model.subtract(.5, .5, .5);
+        Vec3 world = switch (facing) {
+            case UP -> c;
+            case DOWN -> new Vec3(c.x, -c.y, -c.z);
+            default -> Vec3.atLowerCornerOf(facing.getClockWise().getNormal()).scale(c.x)
+                    .add(Vec3.atLowerCornerOf(facing.getNormal()).scale(c.y))
+                    .add(0, c.z, 0);
+        };
+        return world.add(.5, .5, .5);
     }
 
     @Override
@@ -88,7 +118,6 @@ public class CableSignalLinkBlock extends WrenchableDirectionalBlock implements 
     public void updateTransmittedSignal(BlockState state, Level level, BlockPos pos) {
         if (level.isClientSide || state.getValue(RECEIVER)) return;
         int power = inputPower(level, state, pos);
-        if (state.getValue(POWERED) != power > 0) level.setBlock(pos, state.setValue(POWERED, power > 0), Block.UPDATE_CLIENTS);
         withBlockEntityDo(level, pos, be -> be.transmit(power));
     }
 
@@ -145,7 +174,7 @@ public class CableSignalLinkBlock extends WrenchableDirectionalBlock implements 
 
     @Override
     protected @NotNull VoxelShape getShape(BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
-        return AllShapes.REDSTONE_BRIDGE.get(state.getValue(FACING));
+        return SHAPES.get(state.getValue(FACING));
     }
 
     @Override

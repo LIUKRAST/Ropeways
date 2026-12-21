@@ -43,7 +43,7 @@ config="${mod_id}.mixins.json"
 [[dependencies."${mod_id}"]]
     modId="blocknet"
     type="required"
-    versionRange="[${blocknet_version},0.3.0)"
+    versionRange="[${blocknet_version},0.4.0)"
     ordering="NONE"
     side="BOTH"
 [[dependencies."${mod_id}"]]
@@ -51,6 +51,12 @@ config="${mod_id}.mixins.json"
     type="required"
     versionRange="[${compat_manager_version},2.0.0)"
     ordering="AFTER"
+    side="BOTH"
+[[dependencies."${mod_id}"]]
+    modId="deployer"
+    type="optional"
+    versionRange="${deployer_version_range}"
+    ordering="NONE"
     side="BOTH"
 [[dependencies."${mod_id}"]]
     modId="sable"

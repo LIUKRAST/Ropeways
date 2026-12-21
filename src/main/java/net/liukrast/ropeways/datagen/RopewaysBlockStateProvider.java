@@ -17,9 +17,13 @@ import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
 import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
+import net.neoforged.neoforge.client.model.generators.ModelBuilder;
 import net.neoforged.neoforge.client.model.generators.ModelFile;
 import net.neoforged.neoforge.client.model.generators.MultiPartBlockStateBuilder;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class RopewaysBlockStateProvider extends BlockStateProvider {
     public RopewaysBlockStateProvider(PackOutput output, ExistingFileHelper existingFileHelper) {
@@ -69,11 +73,28 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
                     .build();
         });
 
+        ModelFile observerBase = models().getBuilder("block/cable_observer/base")
+                .parent(new ModelFile.UncheckedModelFile(mcLoc("block/block")))
+                .texture("particle", "#side")
+                .element()
+                .allFaces((face, builder) -> builder
+                        .texture(face.getAxis() == Direction.Axis.Z ? "#front" : face.getAxis() == Direction.Axis.X ? "#side" : "#top")
+                        .rotation(face.getAxis() == Direction.Axis.Y ? ModelBuilder.FaceRotation.CLOCKWISE_90 : ModelBuilder.FaceRotation.ZERO)
+                        .cullface(face))
+                .end();
+        Map<String, ModelFile> observerModels = new HashMap<>();
+        for (String[] variant : new String[][]{{"off", "off", "side_off"}, {"on", "on", "side_off"}, {"powered", "on", "side_on"}})
+            observerModels.put(variant[0], models().getBuilder("block/cable_observer/" + variant[0])
+                    .parent(observerBase)
+                    .texture("front", modLoc("block/cable_observer/" + variant[1]))
+                    .texture("side", modLoc("block/cable_observer/" + variant[2]))
+                    .texture("top", modLoc("block/cable_observer/top")));
+
         getVariantBuilder(RopewaysBlocks.CABLE_OBSERVER.get()).forAllStates(state -> {
             Direction.Axis axis = state.getValue(CableObserverBlock.AXIS);
             String model = !state.getValue(CableObserverBlock.ACTIVE) ? "off" : state.getValue(CableObserverBlock.POWERED) ? "powered" : "on";
             return ConfiguredModel.builder()
-                    .modelFile(new ModelFile.ExistingModelFile(modLoc("block/cable_observer/" + model), models().existingFileHelper))
+                    .modelFile(observerModels.get(model))
                     .rotationX(axis == Direction.Axis.Y ? 90 : 0)
                     .rotationY(axis == Direction.Axis.X ? 90 : 0)
                     .build();
@@ -82,12 +103,11 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(RopewaysBlocks.CABLE_SIGNAL_LINK.get()).forAllStates(state -> {
             Direction facing = state.getValue(CableSignalLinkBlock.FACING);
             String model = (state.getValue(CableSignalLinkBlock.RECEIVER) ? "receiver" : "transmitter")
-                    + (facing.getAxis().isHorizontal() ? "_vertical" : "")
                     + (state.getValue(CableSignalLinkBlock.POWERED) ? "_powered" : "");
             return ConfiguredModel.builder()
                     .modelFile(new ModelFile.ExistingModelFile(modLoc("block/cable_signal_link/" + model), models().existingFileHelper))
-                    .rotationX(facing == Direction.DOWN ? 180 : facing.getAxis().isHorizontal() ? 270 : 0)
-                    .rotationY(facing.getAxis().isVertical() ? 180 : (int) facing.toYRot())
+                    .rotationX(facing == Direction.DOWN ? 180 : facing.getAxis().isHorizontal() ? 90 : 0)
+                    .rotationY(facing.getAxis().isVertical() ? 0 : ((int) facing.toYRot() + 180) % 360)
                     .build();
         });
 

@@ -1,7 +1,0 @@
-{
-  "parent": "ropeways:block/cable_car_printer/on",
-  "textures": {
-    "1": "minecraft:block/redstone_lamp_on",
-    "particle": "minecraft:block/redstone_lamp_on"
-  }
-}

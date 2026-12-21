@@ -7,7 +7,6 @@ import org.jetbrains.annotations.NotNull;
 import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.chat.Component;
-import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour;
 import com.mojang.authlib.GameProfile;
 import net.liukrast.ropeways.RopewaysConfig;
 import net.minecraft.world.level.biome.Biomes;
@@ -68,6 +67,11 @@ import net.liukrast.ropeways.world.level.ropeway.SheaveCurveHandler;
 import net.liukrast.ropeways.world.level.ropeway.SheaveSupportHandler;
 import net.liukrast.ropeways.world.level.block.entity.SheaveSupportBehaviour;
 import net.minecraft.core.BlockPos;
+import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler.Frequency;
+import net.liukrast.ropeways.world.level.ropeway.CableSignals;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -684,6 +688,31 @@ public class RopewaysGameTests {
                 .thenSucceed();
     }
 
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void cabinSignalsShareTheLine(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4), cabinLink = new BlockPos(20, 2, 20);
+        bullwheel(helper, a, Direction.Axis.Z);
+        bullwheel(helper, b, Direction.Axis.Z);
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    RopeCircuit circuit = link(helper, a, b);
+                    RopewaySavedData data = RopewaySavedData.get(helper.getLevel());
+                    Frequency none = Frequency.EMPTY;
+                    CableSignals.Anchor cabin = CableSignals.Anchor.cabin(circuit.id());
+                    CableSignals.Anchor station = CableSignals.Anchor.wheel(helper.absolutePos(b));
+                    BlockPos cabinPos = helper.absolutePos(cabinLink);
+                    data.transmitSignal(cabinPos, cabin, none, none, 9);
+                    if (data.receivedSignal(station, none, none) != 9) throw new GameTestAssertException("station did not receive the cabin signal");
+                    data.removeSignal(cabinPos);
+                    data.transmitSignal(helper.absolutePos(a.north()), CableSignals.Anchor.wheel(helper.absolutePos(a)), none, none, 6);
+                    if (data.receivedSignal(cabin, none, none) != 6) throw new GameTestAssertException("cabin did not receive the station signal");
+                    if (data.receivedSignal(CableSignals.Anchor.cabin(UUID.randomUUID()), none, none) != 0)
+                        throw new GameTestAssertException("a cabin on another line received the signal");
+                    data.removeSignal(helper.absolutePos(a.north()));
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = "empty", timeoutTicks = 4000)
     public static void printerFillsTheCableToCapacity(GameTestHelper helper) {
         BlockPos a = new BlockPos(4, 6, 4), b = new BlockPos(16, 6, 4), grip = new BlockPos(10, 3, 4);
@@ -890,33 +919,36 @@ public class RopewaysGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void stationBullwheelsGuideTheCableFromBelow(GameTestHelper helper) {
+    public static void guideWheelsFollowTheChosenCableSide(GameTestHelper helper) {
         Vec3 x = new Vec3(1, 0, 0);
-        List<RopeNode> nodes = List.of(
-                stationWheel(new BlockPos(0, 9, 17), 4),
-                stationWheel(new BlockPos(0, 7, 11), 2),
-                stationWheel(new BlockPos(0, 7, 6), 2),
-                new RopeNode(new BlockPos(0, 5, 3), new Vec3(0.5, 5.5, 3.5), x.scale(-1), 0.5, 1, false, 0, 0),
-                new RopeNode(new BlockPos(1, 4, 0), new Vec3(1.5, 4.5, 0.5), new Vec3(-0.9781476, 0, -0.2079117), 0.5, 1, false, 0, 0));
-        int[] windings = RopeGeometry.windings(nodes, false);
-        for (int i = 1; i <= 2; i++) {
-            RopeGeometry.Wrap wrap = RopeGeometry.wrap(nodes.get(i - 1), nodes.get(i), nodes.get(i + 1), windings[i]);
-            double centre = nodes.get(i).center().y;
-            if (wrap.in().y >= centre || wrap.out().y >= centre)
-                throw new GameTestAssertException("cable passes over station bullwheel " + i + " instead of under it");
+        for (Direction side : new Direction[]{Direction.DOWN, Direction.UP}) {
+            List<RopeNode> nodes = List.of(
+                    stationWheel(new BlockPos(0, 9, 17), 4),
+                    stationWheel(new BlockPos(0, 7, 11), 2, side),
+                    stationWheel(new BlockPos(0, 7, 6), 2, side),
+                    new RopeNode(new BlockPos(0, 5, 3), new Vec3(0.5, 5.5, 3.5), x.scale(-1), 0.5, 1, false, 0, 0),
+                    new RopeNode(new BlockPos(1, 4, 0), new Vec3(1.5, 4.5, 0.5), new Vec3(-0.9781476, 0, -0.2079117), 0.5, 1, false, 0, 0));
+            int[] windings = RopeGeometry.windings(nodes, false);
+            for (int i = 1; i <= 2; i++) {
+                RopeGeometry.Wrap wrap = RopeGeometry.wrap(nodes.get(i - 1), nodes.get(i), nodes.get(i + 1), windings[i]);
+                double centre = nodes.get(i).center().y;
+                double mid = wrap.arcPoint(0.5).y - centre;
+                if (side == Direction.DOWN ? mid >= 0 : mid <= 0)
+                    throw new GameTestAssertException("cable is not on the " + side + " side of station bullwheel " + i);
+            }
         }
         helper.succeed();
     }
 
     @GameTest(template = "empty")
-    public static void stationGuideWheelsIgnoreLinkDirection(GameTestHelper helper) {
+    public static void chosenCableSideIgnoresLinkDirection(GameTestHelper helper) {
         Vec3 x = new Vec3(1, 0, 0);
         List<RopeNode> line = List.of(
                 new RopeNode(new BlockPos(0, 9, 30), new Vec3(0.5, 9.5, 30.5), x.scale(-1), 0.3125, 1, false, 0, 0),
                 new RopeNode(new BlockPos(0, 8, 15), new Vec3(0.5, 8.5, 15.5), x.scale(-1), 0.3125, 1, false, 0, 0),
                 stationWheel(new BlockPos(0, 9, 0), 4),
-                stationWheel(new BlockPos(0, 7, 6), 2),
-                stationWheel(new BlockPos(0, 7, 11), 2),
+                stationWheel(new BlockPos(0, 7, 6), 2, Direction.DOWN),
+                stationWheel(new BlockPos(0, 7, 11), 2, Direction.DOWN),
                 new RopeNode(new BlockPos(0, 7, 15), new Vec3(0.5, 7.5, 15.5), x.scale(-1), 0.5, 1, false, 0, 0),
                 new RopeNode(new BlockPos(0, 7, 15), new Vec3(0.825, 6.866, 17.193), new Vec3(-0.9785, 0, -0.2063), 0.5, 1, false, 0, 0, true),
                 new RopeNode(new BlockPos(0, 7, 15), new Vec3(0.379, 7.676, 18.839), new Vec3(-0.9616, 0, -0.2745), 0.5, 1, false, 0, 0, true),
@@ -941,13 +973,13 @@ public class RopewaysGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void returnWheelWithCloseSheavesIsWrapped(GameTestHelper helper) {
+    public static void returnWheelOnTheFarSideIsWrapped(GameTestHelper helper) {
         List<RopeNode> nodes = List.of(
                 new RopeNode(new BlockPos(2, 0, 9), new Vec3(2.5, 0.5, 9.5), new Vec3(-0.707, 0, 0.707), 0.3125, 1, false, 0, 0),
                 new RopeNode(new BlockPos(2, 0, 9), new Vec3(1.265, -0.013, 8.333), new Vec3(-0.677, 0, 0.736), 0.3125, 1, false, 0, 0, true),
                 new RopeNode(new BlockPos(2, 0, 9), new Vec3(0.064, 0.313, 7.134), new Vec3(-0.754, 0, 0.656), 0.3125, 1, false, 0, 0, true),
                 new RopeNode(new BlockPos(-1, 0, 5), new Vec3(-0.929, 0.5, 5.758), new Vec3(-0.857, 0, 0.515), 0.3125, 1, false, 0, 0),
-                new RopeNode(BlockPos.ZERO, new Vec3(0.5, 0.5, 0.5), new Vec3(0, 1, 0), 4, 1, true, 8, 1.6),
+                new RopeNode(BlockPos.ZERO, new Vec3(0.5, 0.5, 0.5), new Vec3(0, 1, 0), 4, 1, true, 8, 1.6, false, Direction.NORTH),
                 new RopeNode(new BlockPos(6, 0, 1), new Vec3(6.5, 0.5, 1.5), new Vec3(0.857, 0, -0.515), 0.3125, 1, false, 0, 0),
                 new RopeNode(new BlockPos(8, 0, 5), new Vec3(7.122, 0.317, 2.866), new Vec3(0.944, 0, -0.33), 0.3125, 1, false, 0, 0, true),
                 new RopeNode(new BlockPos(8, 0, 5), new Vec3(7.640, -0.007, 4.276), new Vec3(0.906, 0, -0.424), 0.3125, 1, false, 0, 0, true),
@@ -965,12 +997,12 @@ public class RopewaysGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void renderedStationGuideWheels(GameTestHelper helper) {
+    public static void renderedChosenCableSide(GameTestHelper helper) {
         stationGuideWheelsRender(helper, false);
     }
 
     @GameTest(template = "empty")
-    public static void renderedStationGuideWheelsReversed(GameTestHelper helper) {
+    public static void renderedChosenCableSideReversed(GameTestHelper helper) {
         stationGuideWheelsRender(helper, true);
     }
 
@@ -987,6 +1019,10 @@ public class RopewaysGameTests {
         helper.startSequence()
                 .thenExecuteAfter(2, () -> {
                     for (int i = 0; i + 1 < chain.size(); i++) linkOneWay(helper, chain.get(i), chain.get(i + 1));
+                    Player player = helper.makeMockPlayer(GameType.CREATIVE);
+                    for (BlockPos pos : List.of(first, second))
+                        ((BullwheelBlockEntity) helper.getBlockEntity(pos)).getSettings()
+                                .applyFromClient(player, "cable_side", StringTag.valueOf("down"), helper.getLevel().registryAccess());
                     RopeChains.invalidate();
                     for (BlockPos pos : List.of(first, second)) {
                         RopeGeometry.Wrap wrap = RopeChains.wrap(helper.getLevel(), RopeLinkBehaviour.get(helper.getLevel(), helper.absolutePos(pos)));
@@ -999,7 +1035,11 @@ public class RopewaysGameTests {
     }
 
     private static RopeNode stationWheel(BlockPos pos, double radius) {
-        return new RopeNode(pos, Vec3.atCenterOf(pos), new Vec3(1, 0, 0), radius, 1, true, 8, radius * 0.4);
+        return stationWheel(pos, radius, null);
+    }
+
+    private static RopeNode stationWheel(BlockPos pos, double radius, @Nullable Direction side) {
+        return new RopeNode(pos, Vec3.atCenterOf(pos), new Vec3(1, 0, 0), radius, 1, true, 8, radius * 0.4, false, side);
     }
 
     @GameTest(template = "empty", timeoutTicks = 100)
@@ -1840,7 +1880,7 @@ public class RopewaysGameTests {
                     int count = circuit.capacity(1);
                     for (int i = 0; i < count; i++) circuit.addCarrier(UUID.randomUUID(), i / (double) count, 1);
                     BullwheelBlockEntity wheel = (BullwheelBlockEntity) helper.getBlockEntity(a);
-                    int before = wheel.stationSpeed.getValue();
+                    int before = wheel.getStationSpeed();
                     if (before <= RopewaysConfig.minStationSpeed()) throw new GameTestAssertException("station speed already at the minimum");
                     Player player = new Player(helper.getLevel(), helper.absolutePos(a), 0, new GameProfile(UUID.randomUUID(), "test")) {
                         @Override
@@ -1858,20 +1898,20 @@ public class RopewaysGameTests {
                             return false;
                         }
                     };
-                    wheel.stationSpeed.setValueSettings(player, new ValueSettingsBehaviour.ValueSettings(0, 0), false);
-                    if (wheel.stationSpeed.getValue() != before)
-                        throw new GameTestAssertException("a full line accepted the lowest station speed: " + wheel.stationSpeed.getValue());
+                    wheel.getSettings().applyFromClient(player, "station_speed", IntTag.valueOf(RopewaysConfig.minStationSpeed()), helper.getLevel().registryAccess());
+                    if (wheel.getStationSpeed() != before)
+                        throw new GameTestAssertException("a full line accepted the lowest station speed: " + wheel.getStationSpeed());
                     if (messages.size() != 1 || !(messages.getFirst().getContents() instanceof TranslatableContents contents)
                             || !contents.getKey().endsWith("station_speed.too_low"))
                         throw new GameTestAssertException("no action bar warning: " + messages);
                     int lowest = ((Number) contents.getArgs()[0]).intValue();
                     if (lowest <= RopewaysConfig.minStationSpeed() || lowest > before)
                         throw new GameTestAssertException("suggested speed " + lowest + " is outside (" + RopewaysConfig.minStationSpeed() + ", " + before + "]");
-                    wheel.stationSpeed.setValueSettings(player, new ValueSettingsBehaviour.ValueSettings(0, lowest - 1 - RopewaysConfig.minStationSpeed()), false);
-                    if (wheel.stationSpeed.getValue() != before)
+                    wheel.getSettings().applyFromClient(player, "station_speed", IntTag.valueOf(lowest - 1), helper.getLevel().registryAccess());
+                    if (wheel.getStationSpeed() != before)
                         throw new GameTestAssertException("a speed below the suggested one was accepted");
-                    wheel.stationSpeed.setValueSettings(player, new ValueSettingsBehaviour.ValueSettings(0, lowest - RopewaysConfig.minStationSpeed()), false);
-                    if (wheel.stationSpeed.getValue() != lowest)
+                    wheel.getSettings().applyFromClient(player, "station_speed", IntTag.valueOf(lowest), helper.getLevel().registryAccess());
+                    if (wheel.getStationSpeed() != lowest)
                         throw new GameTestAssertException("the suggested speed " + lowest + " was refused");
                 })
                 .thenSucceed();

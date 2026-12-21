@@ -42,7 +42,8 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.common.NeoForge;
 import net.liukrast.blocknet.api.client.BlockNetIcon;
 import net.liukrast.blocknet.api.client.RegisterBlockNetVisualsEvent;
-import net.liukrast.ropeways.client.gui.CableGripMenu;
+import net.liukrast.ropeways.client.gui.ConfirmMenu;
+import net.liukrast.ropeways.world.level.block.entity.BullwheelBlockEntity;
 import net.liukrast.ropeways.client.gui.GripStyleIcon;
 import net.liukrast.ropeways.registry.RopewaysBlocks;
 import net.liukrast.ropeways.world.level.block.entity.CableGripBlockEntity;
@@ -71,7 +72,9 @@ public class RopewaysClient {
     private static void registerBlockNetVisuals(RegisterBlockNetVisualsEvent event) {
         event.registerIcon(CableGripBlockEntity.SETTINGS, BlockNetIcon.item(() -> RopewaysBlocks.CABLE_GRIPS.get(DyeColor.WHITE).get()));
         event.registerEnumIcons(GripStyle.class, GripStyleIcon::new);
-        event.registerMenu(RopewaysBlockEntityTypes.CABLE_GRIP.get(), grip -> new CableGripMenu());
+        event.registerMenu(RopewaysBlockEntityTypes.CABLE_GRIP.get(), (grip, settings) -> new ConfirmMenu());
+        event.registerIcon(BullwheelBlockEntity.SETTINGS, BlockNetIcon.item(() -> RopewaysBlocks.BULLWHEELS.get(DyeColor.WHITE).get()));
+        event.registerMenu(RopewaysBlockEntityTypes.BULLWHEEL.get(), (wheel, settings) -> new ConfirmMenu());
     }
 
     private void clientTick(ClientTickEvent.Post event) {

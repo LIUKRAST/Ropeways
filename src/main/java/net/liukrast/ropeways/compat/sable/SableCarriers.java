@@ -311,6 +311,14 @@ public final class SableCarriers implements SubLevelObserver {
         }
 
         @Override
+        public @Nullable UUID carrierCircuit(Level level, BlockPos pos) {
+            SableCarriers carriers = get(level);
+            if (carriers == null || !(Sable.HELPER.getContaining(level, pos) instanceof ServerSubLevel subLevel)) return null;
+            SubLevelCarrier carrier = carriers.carriers.get(subLevel.getUniqueId());
+            return carrier == null ? null : carrier.attachments.getFirst().circuit();
+        }
+
+        @Override
         public boolean disassemble(ServerLevel level, BlockPos pos, @Nullable Player player) {
             SableCarriers carriers = get(level);
             if (carriers == null || !(Sable.HELPER.getContaining(level, pos) instanceof ServerSubLevel subLevel)) return false;

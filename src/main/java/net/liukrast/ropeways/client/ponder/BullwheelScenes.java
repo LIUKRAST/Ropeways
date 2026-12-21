@@ -161,7 +161,7 @@ public final class BullwheelScenes {
             scene.idle(20);
         }
         scene.overlay().showText(90)
-                .text("Using a Wrench on a Bullwheel changes the thickness of the whole cable")
+                .text("Using a Wrench on a Bullwheel opens its settings, like the thickness of the whole cable")
                 .placeNearTarget()
                 .pointAt(top(second));
         scene.idle(100);

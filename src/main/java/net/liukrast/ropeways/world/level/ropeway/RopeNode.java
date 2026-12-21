@@ -1,11 +1,17 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
-public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual) {
+public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual, @Nullable Direction side) {
+
+    public RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual) {
+        this(pos, center, axis, radius, speedFactor, driver, sides, cornerRadius, virtual, null);
+    }
 
     public RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius) {
         this(pos, center, axis, radius, speedFactor, driver, sides, cornerRadius, false);
@@ -26,6 +32,7 @@ public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, floa
         tag.putInt("Sides", sides);
         tag.putDouble("CornerRadius", cornerRadius);
         tag.putBoolean("Virtual", virtual);
+        if (side != null) tag.putString("Side", side.getSerializedName());
         return tag;
     }
 
@@ -42,7 +49,8 @@ public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, floa
                 tag.getBoolean("Driver"),
                 tag.getInt("Sides"),
                 tag.getDouble("CornerRadius"),
-                virtual
+                virtual,
+                tag.contains("Side") ? Direction.byName(tag.getString("Side")) : null
         );
     }
 }

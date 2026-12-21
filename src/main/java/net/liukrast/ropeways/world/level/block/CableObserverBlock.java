@@ -17,25 +17,13 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.EnumMap;
-import java.util.Map;
 
 public class CableObserverBlock extends Block implements IBE<CableObserverBlockEntity>, IWrenchable {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final BooleanProperty ACTIVE = CableCarPrinterBlock.ACTIVE;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    private static final Map<Direction.Axis, VoxelShape> SHAPES = new EnumMap<>(Direction.Axis.class);
-
-    static {
-        SHAPES.put(Direction.Axis.X, Block.box(0, 1, 1, 16, 15, 15));
-        SHAPES.put(Direction.Axis.Y, Block.box(1, 0, 1, 15, 16, 15));
-        SHAPES.put(Direction.Axis.Z, Block.box(1, 1, 0, 15, 15, 16));
-    }
 
     public CableObserverBlock(Properties properties) {
         super(properties);
@@ -57,11 +45,6 @@ public class CableObserverBlock extends Block implements IBE<CableObserverBlockE
         Direction.Axis axis = state.getValue(AXIS);
         if (axis == Direction.Axis.Y || rotation == Rotation.NONE || rotation == Rotation.CLOCKWISE_180) return state;
         return state.setValue(AXIS, axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X);
-    }
-
-    @Override
-    protected @NotNull VoxelShape getShape(BlockState state, @NotNull BlockGetter level, @NotNull BlockPos pos, @NotNull CollisionContext context) {
-        return SHAPES.get(state.getValue(AXIS));
     }
 
     @Override

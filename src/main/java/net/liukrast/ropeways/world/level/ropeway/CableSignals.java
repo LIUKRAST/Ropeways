@@ -16,7 +16,22 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class CableSignals {
-    public record Signal(BlockPos node, Frequency first, Frequency last, int power) {
+    public record Anchor(@Nullable BlockPos node, @Nullable UUID circuit) {
+        public static Anchor wheel(BlockPos node) {
+            return new Anchor(node.immutable(), null);
+        }
+
+        public static Anchor cabin(UUID circuit) {
+            return new Anchor(null, circuit);
+        }
+
+        @Nullable
+        public UUID line(RopewaySavedData data) {
+            return node != null ? CableSignals.line(data, node) : CableSignals.line(data.circuit(circuit));
+        }
+    }
+
+    public record Signal(Anchor anchor, Frequency first, Frequency last, int power) {
         boolean matches(Frequency first, Frequency last) {
             return this.first.equals(first) && this.last.equals(last);
         }
@@ -24,30 +39,34 @@ public final class CableSignals {
 
     private final Map<BlockPos, Signal> signals = new HashMap<>();
 
-    public boolean transmit(BlockPos pos, BlockPos node, Frequency first, Frequency last, int power) {
-        Signal signal = new Signal(node.immutable(), first, last, power);
+    public boolean transmit(BlockPos pos, Anchor anchor, Frequency first, Frequency last, int power) {
+        Signal signal = new Signal(anchor, first, last, power);
         Signal old = signals.put(pos.immutable(), signal);
-        return old == null || !old.node().equals(signal.node()) || !old.matches(first, last) || old.power() != power;
+        return old == null || !old.anchor().equals(anchor) || !old.matches(first, last) || old.power() != power;
     }
 
     public boolean remove(BlockPos pos) {
         return signals.remove(pos) != null;
     }
 
-    public int received(RopewaySavedData data, BlockPos node, Frequency first, Frequency last) {
-        UUID line = line(data, node);
+    public int received(RopewaySavedData data, Anchor anchor, Frequency first, Frequency last) {
+        UUID line = anchor.line(data);
         if (line == null) return 0;
         int power = 0;
         for (Signal signal : signals.values()) {
             if (signal.power() <= power || !signal.matches(first, last)) continue;
-            if (line.equals(line(data, signal.node()))) power = signal.power();
+            if (line.equals(signal.anchor().line(data))) power = signal.power();
         }
         return power;
     }
 
     @Nullable
     public static UUID line(RopewaySavedData data, BlockPos node) {
-        RopeCircuit circuit = data.circuitAt(node);
+        return line(data.circuitAt(node));
+    }
+
+    @Nullable
+    private static UUID line(@Nullable RopeCircuit circuit) {
         if (circuit == null) return null;
         return circuit.linkedTo() == null ? circuit.id() : circuit.linkedTo();
     }
@@ -62,7 +81,9 @@ public final class CableSignals {
         signals.forEach((pos, signal) -> {
             CompoundTag tag = new CompoundTag();
             tag.putLong("Pos", pos.asLong());
-            tag.putLong("Node", signal.node().asLong());
+            Anchor anchor = signal.anchor();
+            if (anchor.node() != null) tag.putLong("Node", anchor.node().asLong());
+            if (anchor.circuit() != null) tag.putUUID("Circuit", anchor.circuit());
             tag.put("First", signal.first().getStack().saveOptional(registries));
             tag.put("Last", signal.last().getStack().saveOptional(registries));
             tag.putInt("Power", signal.power());
@@ -77,8 +98,8 @@ public final class CableSignals {
             CompoundTag tag = (CompoundTag) t;
             Frequency first = Frequency.of(ItemStack.parseOptional(registries, tag.getCompound("First")));
             Frequency last = Frequency.of(ItemStack.parseOptional(registries, tag.getCompound("Last")));
-            signals.put(BlockPos.of(tag.getLong("Pos")), new Signal(BlockPos.of(tag.getLong("Node")),
-                    first, last, tag.getInt("Power")));
+            Anchor anchor = tag.hasUUID("Circuit") ? Anchor.cabin(tag.getUUID("Circuit")) : Anchor.wheel(BlockPos.of(tag.getLong("Node")));
+            signals.put(BlockPos.of(tag.getLong("Pos")), new Signal(anchor, first, last, tag.getInt("Power")));
         }
     }
 }

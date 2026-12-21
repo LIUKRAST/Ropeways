@@ -7,7 +7,7 @@ import net.liukrast.blocknet.api.client.menu.MenuContext;
 import net.liukrast.blocknet.api.client.menu.MenuFooter;
 import net.minecraft.network.chat.Component;
 
-public class CableGripMenu implements BlockNetMenu {
+public class ConfirmMenu implements BlockNetMenu {
     private static final BlockNetIcon CONFIRM = (graphics, context) -> {
         var pose = graphics.pose();
         pose.pushPose();

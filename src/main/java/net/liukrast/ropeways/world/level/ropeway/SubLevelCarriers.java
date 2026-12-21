@@ -26,6 +26,9 @@ public final class SubLevelCarriers {
         Quaternionf orientation(Level level, BlockPos pos, float partialTicks);
 
         Vec3 toWorld(Level level, Vec3 point);
+
+        @Nullable
+        UUID carrierCircuit(Level level, BlockPos pos);
     }
 
     @Nullable private static Backend backend;
