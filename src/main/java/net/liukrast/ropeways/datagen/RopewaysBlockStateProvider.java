@@ -83,12 +83,12 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
                         .cullface(face))
                 .end();
         Map<String, ModelFile> observerModels = new HashMap<>();
-        for (String[] variant : new String[][]{{"off", "off", "side_off"}, {"on", "on", "side_off"}, {"powered", "on", "side_on"}})
+        for (String[] variant : new String[][]{{"off", "top_off", "side_off"}, {"on", "top_on", "side_off"}, {"powered", "top_on", "side_on"}})
             observerModels.put(variant[0], models().getBuilder("block/cable_observer/" + variant[0])
                     .parent(observerBase)
-                    .texture("front", modLoc("block/cable_observer/" + variant[1]))
+                    .texture("front", modLoc("block/cable_observer/face"))
                     .texture("side", modLoc("block/cable_observer/" + variant[2]))
-                    .texture("top", modLoc("block/cable_observer/top")));
+                    .texture("top", modLoc("block/cable_observer/" + variant[1])));
 
         getVariantBuilder(RopewaysBlocks.CABLE_OBSERVER.get()).forAllStates(state -> {
             Direction.Axis axis = state.getValue(CableObserverBlock.AXIS);
