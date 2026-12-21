@@ -1,1 +1,0 @@
-- Large grip: arm/jaw models
