@@ -66,6 +66,11 @@ public record CarrierPlan(List<Attachment> attachments, RopeCircuit primary, @Nu
     }
 
     public static void release(RopewaySavedData data, UUID carrier, List<Attachment> attachments) {
+        TransferRail rail = attachments.isEmpty() ? null : data.rail(attachments.getFirst().circuit());
+        if (rail != null) {
+            rail.removeCabin(data, carrier);
+            return;
+        }
         for (Attachment attachment : attachments) {
             RopeCircuit circuit = data.circuit(attachment.circuit());
             if (circuit != null) circuit.removeCarrier(carrier);

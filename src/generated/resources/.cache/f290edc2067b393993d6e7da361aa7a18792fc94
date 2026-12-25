@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-21T10:37:45.228382586	Block States: ropeways
+// 1.21.1	2026-12-23T15:30:01.881207344	Block States: ropeways
 369a72f18f1cea00a199587a7b60273d7923045b assets/ropeways/blockstates/black_bullwheel.json
 292d7a8ec21c7fa4d45c5c041a972fd7befbd1ec assets/ropeways/blockstates/black_cable_grip.json
 e6f2b0dc5932186fcf8091fc3052a8d37496fe82 assets/ropeways/blockstates/black_iron_seat.json
@@ -15,6 +15,7 @@ d3ed2bbcd29612415fd9489e5f14c5524ba24e4c assets/ropeways/blockstates/cable_car_c
 0f1fb19fd2b493df2334cfc00ce309e2de774dbc assets/ropeways/blockstates/cable_car_printer.json
 5704d487eeac98df9fa26125c431edee08ee961e assets/ropeways/blockstates/cable_observer.json
 51d83d44730a1d622c02c03605bff70234bc4ed9 assets/ropeways/blockstates/cable_signal_link.json
+b5e8ad3a31e82682ac6ecf9e167537ffe685d57b assets/ropeways/blockstates/cable_switch.json
 fe249be92b083ad5f4e52c9956f030ad056c3177 assets/ropeways/blockstates/cyan_bullwheel.json
 80d018419f44bedeb3270e193af56c0ccd97c92e assets/ropeways/blockstates/cyan_cable_grip.json
 b9e5cc627548a4e834bdf806bbe1ea4ed1d1ced6 assets/ropeways/blockstates/cyan_iron_seat.json
@@ -62,6 +63,7 @@ db9b3d2b67ed5d999fd829ebdfeb010b9496c5d0 assets/ropeways/blockstates/red_iron_se
 d631cc225cb2434ac25fce56daac441b30e662cb assets/ropeways/blockstates/snow_cannon.json
 11f5a0850913f0b0e6d78d5d2de76b9a00179726 assets/ropeways/blockstates/snow_cannon_turret.json
 e56e4ce45418b0a6c84893de34c64bdff0450ca4 assets/ropeways/blockstates/snow_groomer.json
+0f5937e3e1ca2553ca6d611e27b774394bba3659 assets/ropeways/blockstates/transfer_wheel.json
 6ee24862372348a402b1befe7c6f024abcdf878b assets/ropeways/blockstates/white_bullwheel.json
 0effbabcec6029caba8387cf9a28a5eb13264e44 assets/ropeways/blockstates/white_cable_grip.json
 90bb9ada5bba61d620f98a78ad050943574587c4 assets/ropeways/blockstates/white_iron_seat.json
@@ -122,3 +124,7 @@ c8f3e1075102ec00bb2d402a0d40f00cc3ee9968 assets/ropeways/models/block/cable_grip
 1b3d638d3d6f1b54de8cdaf9b7b239ccb4ee8b89 assets/ropeways/models/block/cable_observer/off.json
 4b44d4b24b55bb7f1442c78a07fba1f9894fc13d assets/ropeways/models/block/cable_observer/on.json
 977f377625247542898367cdc7229f8dd552fcdf assets/ropeways/models/block/cable_observer/powered.json
+6eecdfe091ff5fe96521980579ce1f338b85fd62 assets/ropeways/models/block/cable_switch/off.json
+b9ad1eb0835d2f490211a6f9216de8608eac7bc5 assets/ropeways/models/block/cable_switch/on.json
+8c1b7bc3a85dec192e9ee95f32ac7452c8cb41f0 assets/ropeways/models/block/cable_switch/powered.json
+1200e9e9e36e9aae7d0f3c9cd67346c1a192f9a9 assets/ropeways/models/block/transfer_wheel.json

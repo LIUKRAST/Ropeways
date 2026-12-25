@@ -1,5 +1,7 @@
 package net.liukrast.ropeways;
 
+import net.liukrast.ropeways.client.TransferRailPreview;
+import net.liukrast.ropeways.client.renderer.TransferRailRenderer;
 import net.liukrast.ropeways.client.PrinterPreview;
 import net.liukrast.ropeways.client.SnowCannonTargetHandler;
 import net.liukrast.ropeways.client.particle.SnowShotParticle;
@@ -17,6 +19,7 @@ import net.liukrast.ropeways.client.BullwheelStructureClientExtensions;
 import net.liukrast.ropeways.client.ClientRopeways;
 import net.liukrast.ropeways.client.IronSeatClient;
 import net.liukrast.ropeways.client.RopewayAmbience;
+import net.liukrast.ropeways.client.renderer.blockentity.RopeRenderer;
 import net.liukrast.ropeways.client.PisteMarkerOutline;
 import net.liukrast.ropeways.client.RopePlacementPreview;
 import net.liukrast.ropeways.client.SheaveCurvePreview;
@@ -63,6 +66,8 @@ public class RopewaysClient {
         NeoForge.EVENT_BUS.addListener(VirtualSheaveInteraction::renderOutline);
         NeoForge.EVENT_BUS.addListener(VirtualSheaveInteraction::renderDiagonalOutline);
         NeoForge.EVENT_BUS.addListener(PisteMarkerOutline::render);
+        NeoForge.EVENT_BUS.addListener(RopeRenderer::renderUnloaded);
+        NeoForge.EVENT_BUS.addListener(TransferRailRenderer::render);
         NeoForge.EVENT_BUS.addListener(SnowCannonTargetHandler::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(SnowCannonTargetHandler::onLeftClickBlock);
         RopewaysPartialModels.init();
@@ -81,6 +86,7 @@ public class RopewaysClient {
         ClientRopeways.tick();
         PrinterPreview.tick();
         RopePlacementPreview.tick();
+        TransferRailPreview.tick();
         SheaveCurvePreview.tick();
         SheaveSupportPreview.tick();
         IronSeatClient.tick();

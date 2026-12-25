@@ -55,6 +55,8 @@ public class RopewaysItemModelProvider extends ItemModelProvider {
         getBuilder("cable_car_controls").parent(unchecked("block/cable_car_controls/block"));
         getBuilder("cable_car_printer").parent(unchecked("block/cable_car_printer/off"));
         getBuilder("cable_observer").parent(unchecked("block/cable_observer/off"));
+        getBuilder("cable_switch").parent(unchecked("block/cable_switch/off"));
+        getBuilder("transfer_wheel").parent(unchecked("block/transfer_wheel"));
         getBuilder("cable_signal_link").parent(unchecked("block/cable_signal_link/transmitter"));
         getBuilder("snow_groomer").parent(unchecked("block/snow_groomer/item"));
         getBuilder("snow_cannon").parent(unchecked("block/snow_cannon/block"));

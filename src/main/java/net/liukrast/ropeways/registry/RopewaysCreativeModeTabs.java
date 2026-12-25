@@ -36,6 +36,8 @@ public class RopewaysCreativeModeTabs {
         out.accept(RopewaysBlocks.CABLE_CAR_PRINTER, true);
         out.accept(RopewaysBlocks.CABLE_OBSERVER, true);
         out.accept(RopewaysBlocks.CABLE_SIGNAL_LINK, true);
+        out.accept(RopewaysBlocks.CABLE_SWITCH, true);
+        out.accept(RopewaysBlocks.TRANSFER_WHEEL, true);
         out.accept(RopewaysBlocks.SNOW_GROOMER, true);
         out.accept(RopewaysBlocks.SNOW_CANNON, true);
         out.accept(RopewaysBlocks.SNOW_CANNON_TURRET, true);

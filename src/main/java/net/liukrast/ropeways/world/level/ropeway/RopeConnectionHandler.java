@@ -36,8 +36,10 @@ public final class RopeConnectionHandler {
         boolean apply(int cost) {
             if (reverse != null && !reverse.reverseChain()) return false;
             int size = source.getPrev() != null || target.getNext() == null ? source.getRopeSize() : target.getRopeSize();
+            int slack = source.getPrev() != null || target.getNext() == null ? source.getSlack() : target.getSlack();
             source.linkTo(target, cost);
             RopeChains.setRopeSize(source.getWorld(), source, size);
+            RopeChains.setSlack(source.getWorld(), source, slack);
             return true;
         }
 

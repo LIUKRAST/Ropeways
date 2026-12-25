@@ -29,6 +29,8 @@ public class RopewaysBlockLootProvider extends BlockLootSubProvider {
         blocks.add(RopewaysBlocks.CABLE_CAR_CONTROLS.get());
         blocks.add(RopewaysBlocks.CABLE_CAR_PRINTER.get());
         blocks.add(RopewaysBlocks.CABLE_OBSERVER.get());
+        blocks.add(RopewaysBlocks.CABLE_SWITCH.get());
+        blocks.add(RopewaysBlocks.TRANSFER_WHEEL.get());
         blocks.add(RopewaysBlocks.CABLE_SIGNAL_LINK.get());
         blocks.add(RopewaysBlocks.SNOW_GROOMER.get());
         blocks.add(RopewaysBlocks.SNOW_CANNON_TURRET.get());

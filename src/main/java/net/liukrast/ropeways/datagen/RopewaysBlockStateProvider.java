@@ -1,5 +1,8 @@
 package net.liukrast.ropeways.datagen;
 
+import net.minecraft.resources.ResourceLocation;
+import net.liukrast.ropeways.world.level.block.TransferWheelBlock;
+import net.liukrast.ropeways.world.level.block.CableSwitchBlock;
 import net.liukrast.ropeways.world.level.block.CableObserverBlock;
 import net.liukrast.ropeways.world.level.block.CableSignalLinkBlock;
 import net.liukrast.ropeways.world.level.block.state.properties.GripStyle;
@@ -99,6 +102,37 @@ public class RopewaysBlockStateProvider extends BlockStateProvider {
                     .rotationY(axis == Direction.Axis.X ? 90 : 0)
                     .build();
         });
+
+        Map<String, ModelFile> switchModels = new HashMap<>();
+        for (String[] variant : new String[][]{{"off", "andesite_casing"}, {"on", "brass_casing"}, {"powered", "railway_casing"}}) {
+            ResourceLocation casing = ResourceLocation.fromNamespaceAndPath("create", "block/" + variant[1]);
+            switchModels.put(variant[0], models().getBuilder("block/cable_switch/" + variant[0])
+                    .parent(observerBase)
+                    .texture("front", modLoc("block/cable_observer/face"))
+                    .texture("side", casing)
+                    .texture("top", casing));
+        }
+        getVariantBuilder(RopewaysBlocks.CABLE_SWITCH.get()).forAllStates(state -> {
+            Direction.Axis axis = state.getValue(CableSwitchBlock.AXIS);
+            String model = !state.getValue(CableSwitchBlock.ACTIVE) ? "off" : state.getValue(CableSwitchBlock.POWERED) ? "powered" : "on";
+            return ConfiguredModel.builder()
+                    .modelFile(switchModels.get(model))
+                    .rotationX(axis == Direction.Axis.Y ? 90 : 0)
+                    .rotationY(axis == Direction.Axis.X ? 90 : 0)
+                    .build();
+        });
+
+        ModelFile wheelFrame = models().getBuilder("block/transfer_wheel")
+                .parent(new ModelFile.UncheckedModelFile(mcLoc("block/block")))
+                .texture("particle", "#casing")
+                .texture("casing", ResourceLocation.fromNamespaceAndPath("create", "block/andesite_casing"))
+                .element().from(0, 13, 0).to(16, 16, 16).allFaces((face, builder) -> builder.texture("#casing").cullface(face == Direction.DOWN ? null : face)).end()
+                .element().from(2, 5, 1).to(14, 13, 3).allFaces((face, builder) -> builder.texture("#casing")).end()
+                .element().from(2, 5, 13).to(14, 13, 15).allFaces((face, builder) -> builder.texture("#casing")).end();
+        getVariantBuilder(RopewaysBlocks.TRANSFER_WHEEL.get()).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(wheelFrame)
+                .rotationY(state.getValue(TransferWheelBlock.HORIZONTAL_AXIS) == Direction.Axis.X ? 90 : 0)
+                .build());
 
         getVariantBuilder(RopewaysBlocks.CABLE_SIGNAL_LINK.get()).forAllStates(state -> {
             Direction facing = state.getValue(CableSignalLinkBlock.FACING);

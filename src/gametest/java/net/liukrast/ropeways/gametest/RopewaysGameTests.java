@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.gametest;
 
+import net.liukrast.ropeways.world.entity.RopewayContraption;
 import net.liukrast.ropeways.world.level.block.BullwheelBlock;
 
 import java.util.UUID;
@@ -74,6 +75,7 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -102,6 +104,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -113,6 +116,7 @@ import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.BiFunction;
 
 @GameTestHolder("ropeways")
@@ -126,6 +130,8 @@ public class RopewaysGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(RopewaysGameTests.class);
+        event.register(TransferRailGameTests.class);
+        if (ModList.get().isLoaded("sable")) event.register(SableRailGameTests.class);
     }
 
     private record Sweep(double armStep, double jawStep, double alignment, double upright, double headingDeviation) {
@@ -2180,6 +2186,245 @@ public class RopewaysGameTests {
                     if (Math.abs(be.getOffset().dot(be.axis()) + 0.25) > 1e-6) throw new GameTestAssertException("shift lost when turning back " + be.getOffset());
                     be.offsetAdjust.setValue(0);
                     if (be.isFree() || helper.getBlockState(pos).getValue(SheaveBlock.FREE)) throw new GameTestAssertException("sheave still free at zero");
+                })
+                .thenSucceed();
+    }
+
+    private static void force(ServerLevel level, BlockPos pos, boolean forced) {
+        for (int x = -1; x <= 1; x++)
+            for (int z = -1; z <= 1; z++) level.setChunkForced((pos.getX() >> 4) + x, (pos.getZ() >> 4) + z, forced);
+    }
+
+    private static boolean loaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+    }
+
+    private static void remoteWheel(ServerLevel level, BlockPos pos) {
+        level.setBlockAndUpdate(pos, RopewaysBlocks.BULLWHEELS.get(DyeColor.RED).get().defaultBlockState().setValue(RotatedPillarKineticBlock.AXIS, Direction.Axis.Z));
+    }
+
+    private static RopeCircuit linkAbsolute(ServerLevel level, BlockPos a, BlockPos b) {
+        RopeLinkBehaviour la = RopeLinkBehaviour.get(level, a), lb = RopeLinkBehaviour.get(level, b);
+        if (la == null || lb == null) throw new GameTestAssertException("bullwheel without rope link");
+        la.linkTo(lb, 0);
+        lb.linkTo(la, 0);
+        RopeCircuit circuit = RopewaySavedData.get(level).tryForm(level, a);
+        if (circuit == null) throw new GameTestAssertException("circuit did not form");
+        return circuit;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 1200)
+    public static void cableCarsComeBackAfterTheirChunksUnload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos a = helper.absolutePos(BlockPos.ZERO).offset(3000, 20, 3000), b = a.offset(12, 0, 0), grip = a.offset(6, -3, 0);
+        UUID[] id = new UUID[1];
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        force(level, a, true);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (!level.isPositionEntityTicking(a) || !level.isPositionEntityTicking(b)) throw new GameTestAssertException("remote chunks not loaded");
+                })
+                .thenExecute(() -> {
+                    remoteWheel(level, a);
+                    remoteWheel(level, b);
+                })
+                .thenExecuteAfter(3, () -> {
+                    circuit[0] = linkAbsolute(level, a, b);
+                    level.setBlockAndUpdate(grip.below(), Blocks.OAK_PLANKS.defaultBlockState());
+                    level.setBlockAndUpdate(grip, RopewaysBlocks.CABLE_GRIPS.get(DyeColor.RED).get().defaultBlockState());
+                    ((CableGripBlockEntity) level.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (circuit[0].carriers().size() != 1) throw new GameTestAssertException("carrier not assembled");
+                })
+                .thenExecuteAfter(5, () -> {
+                    id[0] = circuit[0].carriers().keySet().iterator().next();
+                    if (level.getEntity(id[0]) == null) throw new GameTestAssertException("no entity");
+                    force(level, a, false);
+                })
+                .thenWaitUntil(() -> {
+                    if (loaded(level, a) || !circuit[0].parked().containsKey(id[0])) throw new GameTestAssertException("carrier not parked");
+                })
+                .thenExecuteAfter(20, () -> force(level, a, true))
+                .thenWaitUntil(() -> {
+                    if (!(level.getEntity(id[0]) instanceof RopewayContraptionEntity)) throw new GameTestAssertException("carrier did not come back");
+                })
+                .thenExecuteAfter(10, () -> {
+                    if (!(level.getEntity(id[0]) instanceof RopewayContraptionEntity entity)) throw new GameTestAssertException("carrier vanished again");
+                    if (!circuit[0].parked().isEmpty()) throw new GameTestAssertException("carrier both parked and in the world");
+                    if (!entity.shouldBeSaved()) throw new GameTestAssertException("carrier would not be saved");
+                    RopewaySavedData.get(level).clear(level, circuit[0]);
+                    RopewaySavedData.get(level).dissolveAt(level, a);
+                    force(level, a, false);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 1200)
+    public static void cableObserversDoNotLoadTheLine(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos near = new BlockPos(4, 8, 4), a = helper.absolutePos(near), b = a.offset(480, 0, 0);
+        BlockPos idle = new BlockPos(20, 2, 20), inline = new BlockPos(16, 0, 4);
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        BlockPos[] observer = new BlockPos[1];
+        force(level, b, true);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (!level.isPositionEntityTicking(b)) throw new GameTestAssertException("far end not loaded");
+                })
+                .thenExecute(() -> {
+                    remoteWheel(level, a);
+                    remoteWheel(level, b);
+                })
+                .thenExecuteAfter(3, () -> {
+                    circuit[0] = linkAbsolute(level, a, b);
+                    force(level, b, false);
+                })
+                .thenWaitUntil(() -> {
+                    if (loaded(level, b)) throw new GameTestAssertException("far end still loaded");
+                })
+                .thenExecute(() -> {
+                    Vec3 target = Vec3.atLowerCornerOf(helper.absolutePos(inline)).add(0.5, 6, 0.5);
+                    BlockPos on = BlockPos.containing(circuit[0].path().point(circuit[0].path().closest(target, 4)));
+                    observer[0] = on.subtract(helper.absolutePos(BlockPos.ZERO));
+                    helper.setBlock(idle, RopewaysBlocks.CABLE_OBSERVER.get().defaultBlockState());
+                    helper.setBlock(observer[0], RopewaysBlocks.CABLE_OBSERVER.get().defaultBlockState().setValue(CableObserverBlock.AXIS, Direction.Axis.X));
+                })
+                .thenExecuteFor(80, () -> {
+                    if (loaded(level, b)) throw new GameTestAssertException("an observer loaded the far end of the line");
+                })
+                .thenExecute(() -> {
+                    if (!helper.getBlockState(observer[0]).getValue(CableObserverBlock.ACTIVE)) throw new GameTestAssertException("observer not aligned");
+                    if (pointNodes(circuit[0]) != 2) throw new GameTestAssertException("cable not pulled through the observer");
+                    helper.setBlock(observer[0], Blocks.AIR);
+                })
+                .thenExecuteFor(5, () -> {
+                    if (loaded(level, b)) throw new GameTestAssertException("breaking an observer loaded the far end of the line");
+                })
+                .thenExecute(() -> {
+                    if (pointNodes(circuit[0]) != 0) throw new GameTestAssertException("cable still bent");
+                    RopewaySavedData.get(level).dissolveAt(level, a);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 1200)
+    public static void slackCableHangsAndKeepsItsTunnels(GameTestHelper helper) {
+        BlockPos a = new BlockPos(4, 10, 4), b = new BlockPos(20, 10, 4), grip = new BlockPos(12, 9, 2);
+        bullwheel(helper, a, Direction.Axis.Y);
+        bullwheel(helper, b, Direction.Axis.Y);
+        helper.setBlock(a.above(), AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, Direction.DOWN));
+        carrier(helper, grip);
+        RopeCircuit[] circuit = new RopeCircuit[1];
+        double[] taut = new double[1], tautY = new double[1], lowest = {Double.MAX_VALUE};
+        BlockPos[] observer = {BlockPos.ZERO};
+        boolean[] powered = new boolean[1];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    ((CreativeMotorBlockEntity) helper.getBlockEntity(a.above())).generatedSpeed.setValue(32);
+                    circuit[0] = link(helper, a, b);
+                    taut[0] = circuit[0].path().length();
+                    CompoundTag tag = circuit[0].nodes().getFirst().write();
+                    if (tag.contains("Slack")) throw new GameTestAssertException("taut cables must be saved as before");
+                    ((CableGripBlockEntity) helper.getBlockEntity(grip)).queueAssembly(null);
+                })
+                .thenWaitUntil(() -> {
+                    if (carriers(helper).size() != 1) throw new GameTestAssertException("carrier not assembled");
+                })
+                .thenExecuteAfter(5, () -> {
+                    tautY[0] = carriers(helper).getFirst().getY();
+                    BullwheelBlockEntity wheel = (BullwheelBlockEntity) helper.getBlockEntity(a);
+                    setSlack(wheel, 10);
+                    for (RopeNode node : circuit[0].nodes()) if (node.slack() != 10) throw new GameTestAssertException("slack not on the whole line");
+                    if (!circuit[0].nodes().equals(circuit[0].nodes().stream().map(node -> RopeNode.read(node.write())).toList())) throw new GameTestAssertException("slack lost when saved");
+                    RopePath path = circuit[0].path();
+                    if (path.length() <= taut[0]) throw new GameTestAssertException("slack cable is not longer");
+                    double y = Double.MAX_VALUE;
+                    Vec3 low = Vec3.ZERO;
+                    for (double s = 0; s < path.cycle(); s += 0.1) if (path.point(s).y < y) {
+                        low = path.point(s);
+                        y = low.y;
+                    }
+                    double sag = helper.absolutePos(a).getY() + 0.5 - y;
+                    if (Math.abs(sag - 1.48) > 0.05) throw new GameTestAssertException("cable hangs by " + sag);
+                    observer[0] = BlockPos.containing(low).subtract(helper.absolutePos(BlockPos.ZERO));
+                    helper.setBlock(observer[0], RopewaysBlocks.CABLE_OBSERVER.get().defaultBlockState().setValue(CableObserverBlock.AXIS, Direction.Axis.X));
+                })
+                .thenWaitUntil(() -> {
+                    if (!helper.getBlockState(observer[0]).getOptionalValue(CableObserverBlock.ACTIVE).orElse(false)) throw new GameTestAssertException("observer not aligned with the hanging cable");
+                })
+                .thenWaitUntil(() -> {
+                    powered[0] |= helper.getBlockState(observer[0]).getValue(CableObserverBlock.POWERED);
+                    for (RopewayContraptionEntity entity : carriers(helper)) lowest[0] = Math.min(lowest[0], entity.getY());
+                    if (!powered[0]) throw new GameTestAssertException("cable car never passed the observer");
+                })
+                .thenExecute(() -> {
+                    double drop = tautY[0] - lowest[0];
+                    if (drop < 1) throw new GameTestAssertException("cable car did not follow the hanging cable: " + drop);
+                    helper.setBlock(observer[0], Blocks.AIR);
+                    setSlack((BullwheelBlockEntity) helper.getBlockEntity(b), 0);
+                    if (Math.abs(circuit[0].path().length() - taut[0]) > 1e-6) throw new GameTestAssertException("cable not taut again");
+                })
+                .thenSucceed();
+    }
+
+    private static void setSlack(BullwheelBlockEntity wheel, int slack) {
+        var level = wheel.getLevel();
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft((ServerLevel) level);
+        if (!wheel.getSettings().applyFromClient(player, "cable_slack", IntTag.valueOf(slack), level.registryAccess())) throw new GameTestAssertException("slack setting refused");
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 2400)
+    public static void settingDownBesideAFlatBullwheelKeepsIt(GameTestHelper helper) {
+        setDownAround(helper, new BlockPos(6, 6, 6), new BlockPos(16, 6, 6), Direction.Axis.Y, new BlockPos(11, 5, 4));
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 2400)
+    public static void settingDownBesideAnUprightBullwheelKeepsIt(GameTestHelper helper) {
+        setDownAround(helper, new BlockPos(6, 8, 6), new BlockPos(16, 8, 6), Direction.Axis.Z, new BlockPos(11, 5, 6));
+    }
+
+    private static void setDownAround(GameTestHelper helper, BlockPos a, BlockPos b, Direction.Axis axis, BlockPos grip) {
+        BlockPos motor = axis == Direction.Axis.Y ? a.above() : a.north();
+        bullwheel(helper, a, axis);
+        bullwheel(helper, b, axis);
+        helper.setBlock(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState().setValue(DirectionalKineticBlock.FACING, axis == Direction.Axis.Y ? Direction.DOWN : Direction.SOUTH));
+        carrier(helper, grip);
+        int[] tries = new int[4];
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    ((CreativeMotorBlockEntity) helper.getBlockEntity(motor)).generatedSpeed.setValue(48);
+                    link(helper, a, b);
+                })
+                .thenExecuteFor(2200, () -> {
+                    for (BlockPos wheel : List.of(a, b))
+                        if (!(helper.getBlockState(wheel).getBlock() instanceof BullwheelBlock)) throw new GameTestAssertException("bullwheel broken after " + tries[0] + " tries");
+                    List<RopewayContraptionEntity> cars = carriers(helper);
+                    if (cars.isEmpty()) {
+                        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(23, 15, 23)))
+                            if (helper.getBlockState(pos).getBlock() instanceof CableGripBlock && helper.getBlockEntity(pos) instanceof CableGripBlockEntity be) be.queueAssembly(null);
+                        return;
+                    }
+                    if (++tries[3] < 5 + tries[0] % 9 * 8) return;
+                    tries[3] = 0;
+                    RopewayContraptionEntity car = cars.getFirst();
+                    Vec3 center = car.position();
+                    double near = Math.min(center.distanceTo(Vec3.atCenterOf(helper.absolutePos(a))), center.distanceTo(Vec3.atCenterOf(helper.absolutePos(b))));
+                    if (near > 4) return;
+                    tries[0]++;
+                    boolean hits = ((RopewayContraption) car.getContraption()).hitsLine(helper.getLevel(), car.structureTransform());
+                    car.disassemble();
+                    if (!hits) {
+                        tries[2]++;
+                        return;
+                    }
+                    tries[1]++;
+                    carrier(helper, grip);
+                })
+                .thenExecute(() -> {
+                    com.mojang.logging.LogUtils.getLogger().info("[ropeways-test] {} tries {} blocked {} set down {}", axis, tries[0], tries[1], tries[2]);
+                    if (tries[1] == 0) throw new GameTestAssertException("never set down against the bullwheel");
+                    if (tries[2] < 5) throw new GameTestAssertException("set down only " + tries[2] + " times");
                 })
                 .thenSucceed();
     }

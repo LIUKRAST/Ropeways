@@ -1,5 +1,8 @@
 package net.liukrast.ropeways.client;
 
+import net.liukrast.ropeways.network.protocol.RailPathPayload;
+import net.liukrast.ropeways.network.protocol.RailSyncPayload;
+import net.liukrast.ropeways.network.protocol.RopeCircuitPathPayload;
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
@@ -12,21 +15,29 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 public final class ClientRopeways {
     private static final long EXPIRY = 60;
     private static final double CORRECTION_TICKS = 10;
+    private static final long RAIL_CORRECTION_TICKS = 15;
+    private static final long RAIL_COAST_TICKS = 5;
 
     private static final Map<UUID, ClientCircuit> CIRCUITS = new HashMap<>();
     private static final Map<BlockPos, UUID> BY_NODE = new HashMap<>();
+    private static final Map<UUID, ClientRail> RAILS = new HashMap<>();
+    private static final Map<UUID, CircuitPath> PATHS = new HashMap<>();
     @Nullable private static ClientLevel level;
     private static long ticks;
 
     private ClientRopeways() {}
+
+    public record CircuitPath(List<RopeNode> nodes, RopePath path, int ropeSize) {}
 
     public static final class ClientCircuit {
         private RopeCircuitSyncPayload state;
@@ -73,8 +84,7 @@ public final class ClientRopeways {
         public double carrierU(UUID carrier, double time) {
             RopeCircuitSyncPayload.CarrierSync c = carriers.get(carrier);
             if (c == null) return Double.NaN;
-            double p = RopeCircuit.glideProgress(odometerAt(time) - state.glideStart(), state.glideLength());
-            double u = c.from() + c.shift() * p;
+            double u = RopeCircuit.glided(c.from(), c.shift(), c.slip(), odometerAt(time) - state.glideStart(), state.glideLength());
             return u - Math.floor(u);
         }
 
@@ -146,6 +156,110 @@ public final class ClientRopeways {
         });
     }
 
+    public static void handle(RopeCircuitPathPayload payload) {
+        ClientLevel current = Minecraft.getInstance().level;
+        if (current == null) return;
+        checkLevel(current);
+        PATHS.put(payload.id(), new CircuitPath(payload.nodes(), RopePath.build(payload.nodes()), payload.ropeSize()));
+    }
+
+    public static final class ClientRail {
+        private final RopePath path;
+        private final List<BlockPos> nodes;
+        private final List<Double> nodeS;
+        private final Map<UUID, RailSyncPayload.CabinSync> cabins = new HashMap<>();
+        private final Map<UUID, Double> corrections = new HashMap<>();
+        private long receivedAt;
+
+        private ClientRail(RopePath path, List<BlockPos> nodes, List<Double> nodeS) {
+            this.path = path;
+            this.nodes = nodes;
+            this.nodeS = nodeS;
+        }
+
+        public List<BlockPos> nodes() {
+            return nodes;
+        }
+
+        public List<Double> nodeS() {
+            return nodeS;
+        }
+
+        public RopePath path() {
+            return path;
+        }
+
+        private double sOf(UUID carrier, long now) {
+            RailSyncPayload.CabinSync cabin = cabins.get(carrier);
+            if (cabin == null) return Double.NaN;
+            long age = now - receivedAt;
+            double fade = Math.max(0, 1 - age / (double) RAIL_CORRECTION_TICKS);
+            double s = cabin.s() + cabin.v() * Math.min(age, RAIL_COAST_TICKS) + corrections.getOrDefault(carrier, 0d) * fade;
+            return s > path.length() ? Double.NaN : Math.max(0, s);
+        }
+
+        private void update(RailSyncPayload next, long now) {
+            Map<UUID, Double> before = new HashMap<>();
+            for (RailSyncPayload.CabinSync cabin : next.cabins()) before.put(cabin.id(), sOf(cabin.id(), now));
+            cabins.clear();
+            corrections.clear();
+            receivedAt = now;
+            for (RailSyncPayload.CabinSync cabin : next.cabins()) {
+                cabins.put(cabin.id(), cabin);
+                double error = before.get(cabin.id()) - cabin.s();
+                if (Math.abs(error) < 2) corrections.put(cabin.id(), error);
+            }
+        }
+    }
+
+    public static void handle(RailPathPayload payload) {
+        ClientLevel current = Minecraft.getInstance().level;
+        if (current == null) return;
+        checkLevel(current);
+        ClientRail old = RAILS.remove(payload.id());
+        if (payload.points().size() < 2) return;
+        ClientRail rail = new ClientRail(RopePath.open(payload.points()), payload.nodes(), payload.nodeS());
+        if (old != null) {
+            rail.cabins.putAll(old.cabins);
+            rail.receivedAt = old.receivedAt;
+        }
+        RAILS.put(payload.id(), rail);
+    }
+
+    public static void handle(RailSyncPayload payload) {
+        ClientRail rail = RAILS.get(payload.id());
+        if (rail != null) rail.update(payload, ticks);
+    }
+
+    public static Collection<ClientRail> rails() {
+        ClientLevel current = Minecraft.getInstance().level;
+        if (current == null) return List.of();
+        checkLevel(current);
+        return RAILS.values();
+    }
+
+    @Nullable
+    public static RopePath railPath(UUID id) {
+        ClientRail rail = RAILS.get(id);
+        return rail == null ? null : rail.path;
+    }
+
+    public static double railS(UUID id, UUID carrier) {
+        ClientRail rail = RAILS.get(id);
+        return rail == null ? Double.NaN : rail.sOf(carrier, ticks);
+    }
+
+    public static void forEachPath(BiConsumer<ClientCircuit, CircuitPath> action) {
+        PATHS.forEach((id, path) -> {
+            ClientCircuit circuit = circuit(id);
+            if (circuit != null) action.accept(circuit, path);
+        });
+    }
+
+    public static boolean isOn(UUID line, UUID carrier) {
+        return !Double.isNaN(railS(line, carrier)) || !Double.isNaN(carrierU(line, carrier, Double.NaN));
+    }
+
     public static double carrierU(UUID circuitId, UUID carrier, double fallback) {
         ClientCircuit circuit = circuit(circuitId);
         if (circuit == null) return fallback;
@@ -193,5 +307,7 @@ public final class ClientRopeways {
         level = current;
         CIRCUITS.clear();
         BY_NODE.clear();
+        PATHS.clear();
+        RAILS.clear();
     }
 }

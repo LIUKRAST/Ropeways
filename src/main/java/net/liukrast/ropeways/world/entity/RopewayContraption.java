@@ -2,12 +2,18 @@ package net.liukrast.ropeways.world.entity;
 
 import com.simibubi.create.api.contraption.ContraptionType;
 import com.simibubi.create.content.contraptions.AssemblyException;
+import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.content.contraptions.TranslatingContraption;
 import net.liukrast.ropeways.registry.RopewaysContraptionTypes;
+import net.liukrast.ropeways.world.level.block.CableGripBlock;
+import net.liukrast.ropeways.world.level.ropeway.LineBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Map;
@@ -28,6 +34,18 @@ public class RopewayContraption extends TranslatingContraption {
 
     @Override
     protected boolean isAnchoringBlockAt(BlockPos pos) {
+        return false;
+    }
+
+    @Override
+    protected boolean customBlockPlacement(LevelAccessor world, BlockPos pos, BlockState state) {
+        if (!LineBlocks.contains(world.getBlockState(pos)) || state.hasBlockEntity() && !(state.getBlock() instanceof CableGripBlock)) return false;
+        Block.dropResources(state, world, pos, null);
+        return true;
+    }
+
+    public boolean hitsLine(Level level, StructureTransform transform) {
+        for (BlockPos pos : blocks.keySet()) if (LineBlocks.contains(level.getBlockState(transform.apply(pos)))) return true;
         return false;
     }
 

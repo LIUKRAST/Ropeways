@@ -162,7 +162,7 @@ public final class RopeChains {
     public static List<RopeNode> between(BlockGetter level, RopeLinkBehaviour from, RopeLinkBehaviour to) {
         List<RopeNode> curve = SheaveCurveBehaviour.between(level, from.getPos(), to.getPos());
         if (!curve.isEmpty() || from.printers().isEmpty() || !to.getPos().equals(from.getNext())) return curve;
-        return PrinterPlacement.nodes(from.toNode().center(), to.toNode().center(), from.printers());
+        return PrinterPlacement.nodes(from.toNode().center(), to.toNode().center(), from.printers(), from.getSlack());
     }
 
     @Nullable
@@ -209,6 +209,10 @@ public final class RopeChains {
 
     public static void setRopeSize(BlockGetter level, RopeLinkBehaviour link, int size) {
         for (RopeLinkBehaviour member : chain(level, link)) member.setRopeSize(size);
+    }
+
+    public static void setSlack(BlockGetter level, RopeLinkBehaviour link, int slack) {
+        for (RopeLinkBehaviour member : chain(level, link)) member.setSlack(slack);
     }
 
     public static int nextRopeSize(int size) {

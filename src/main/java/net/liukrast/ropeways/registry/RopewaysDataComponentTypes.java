@@ -18,6 +18,11 @@ public class RopewaysDataComponentTypes {
             .networkSynchronized(BlockPos.STREAM_CODEC)
             .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> TRANSFER_RAIL_FROM = REGISTER.register("transfer_rail_from", () -> DataComponentType.<BlockPos>builder()
+            .persistent(BlockPos.CODEC)
+            .networkSynchronized(BlockPos.STREAM_CODEC)
+            .build());
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<BlockPos>> SHEAVE_CURVE_FROM = REGISTER.register("sheave_curve_from", () -> DataComponentType.<BlockPos>builder()
             .persistent(BlockPos.CODEC)
             .networkSynchronized(BlockPos.STREAM_CODEC)

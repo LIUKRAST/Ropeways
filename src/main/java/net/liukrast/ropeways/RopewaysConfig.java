@@ -37,6 +37,11 @@ public final class RopewaysConfig {
     private static final ModConfigSpec.DoubleValue SNOW_CANNON_STRESS;
     private static final ModConfigSpec.DoubleValue SNOW_CANNON_TURRET_STRESS;
 
+    private static final ModConfigSpec.DoubleValue MAX_RAIL_SPAN;
+    private static final ModConfigSpec.IntValue MAX_RAIL_WHEELS;
+    private static final ModConfigSpec.DoubleValue TRANSFER_ACCELERATION;
+    private static final ModConfigSpec.DoubleValue TRANSFER_WHEEL_STRESS;
+
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
@@ -117,6 +122,21 @@ public final class RopewaysConfig {
                 .defineInRange("stationRamp", 6.0, 0.5, 64);
         builder.pop();
 
+        builder.translation(key("rails")).push("rails");
+        MAX_RAIL_SPAN = builder
+                .comment("Longest Transfer Rail between two wheels or switches, in blocks")
+                .translation(key("max_rail_span"))
+                .defineInRange("maxRailSpan", 24.0, 2, 64);
+        MAX_RAIL_WHEELS = builder
+                .comment("Most Transfer Wheels on one rail")
+                .translation(key("max_rail_wheels"))
+                .defineInRange("maxRailWheels", 32, 1, 128);
+        TRANSFER_ACCELERATION = builder
+                .comment("How fast cable cars speed up and slow down on a Transfer Rail, in blocks per tick, per tick")
+                .translation(key("transfer_acceleration"))
+                .defineInRange("acceleration", 0.005, 0.0005, 0.1);
+        builder.pop();
+
         builder.translation(key("curves")).push("curves");
         MAX_CURVE_LENGTH = builder
                 .comment("Longest sheave curve, in blocks")
@@ -186,6 +206,10 @@ public final class RopewaysConfig {
                 .comment("Stress impact of a Snow Cannon Turret, per RPM")
                 .translation(key("snow_cannon_turret_stress"))
                 .defineInRange("snowCannonTurret", 4.0, 0, 1024);
+        TRANSFER_WHEEL_STRESS = builder
+                .comment("Stress impact of a Transfer Wheel, per RPM")
+                .translation(key("transfer_wheel_stress"))
+                .defineInRange("transferWheel", 1.0, 0, 1024);
         builder.pop();
 
         SPEC = builder.build();
@@ -323,5 +347,21 @@ public final class RopewaysConfig {
 
     public static double snowCannonTurretStress() {
         return get(SNOW_CANNON_TURRET_STRESS);
+    }
+
+    public static double maxRailSpan() {
+        return get(MAX_RAIL_SPAN);
+    }
+
+    public static int maxRailWheels() {
+        return get(MAX_RAIL_WHEELS);
+    }
+
+    public static double transferAcceleration() {
+        return get(TRANSFER_ACCELERATION);
+    }
+
+    public static double transferWheelStress() {
+        return get(TRANSFER_WHEEL_STRESS);
     }
 }

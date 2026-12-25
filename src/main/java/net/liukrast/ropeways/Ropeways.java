@@ -18,6 +18,9 @@ import net.liukrast.ropeways.network.protocol.IronSeatSitPayload;
 import net.liukrast.ropeways.network.protocol.SnowCannonPlacedPayload;
 import net.liukrast.ropeways.network.protocol.SnowCannonTargetPayload;
 import net.liukrast.ropeways.network.protocol.VirtualSheaveActionPayload;
+import net.liukrast.ropeways.network.protocol.RailPathPayload;
+import net.liukrast.ropeways.network.protocol.RailSyncPayload;
+import net.liukrast.ropeways.network.protocol.RopeCircuitPathPayload;
 import net.liukrast.ropeways.network.protocol.RopeCircuitSyncPayload;
 import net.liukrast.ropeways.registry.*;
 import net.liukrast.ropeways.world.entity.IronSeatInteractionBehaviour;
@@ -26,6 +29,7 @@ import net.liukrast.ropeways.world.entity.CableCarControlsMovingInteraction;
 import net.liukrast.ropeways.world.level.ropeway.ContraptionLinkPulses;
 import net.liukrast.ropeways.world.entity.CableGripMovementBehaviour;
 import net.liukrast.ropeways.world.entity.SnowGroomerMovementBehaviour;
+import net.liukrast.ropeways.world.level.ropeway.RailConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopeConnectionHandler;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
 import net.liukrast.ropeways.world.level.ropeway.SheaveSupportHandler;
@@ -83,6 +87,12 @@ public class Ropeways {
         event.registrar(Ropeways.CONSTANTS.getModId())
                 .playToClient(RopeCircuitSyncPayload.TYPE, RopeCircuitSyncPayload.STREAM_CODEC,
                         (payload, context) -> ClientRopeways.handle(payload))
+                .playToClient(RailPathPayload.TYPE, RailPathPayload.STREAM_CODEC,
+                        (payload, context) -> ClientRopeways.handle(payload))
+                .playToClient(RailSyncPayload.TYPE, RailSyncPayload.STREAM_CODEC,
+                        (payload, context) -> ClientRopeways.handle(payload))
+                .playToClient(RopeCircuitPathPayload.TYPE, RopeCircuitPathPayload.STREAM_CODEC,
+                        (payload, context) -> ClientRopeways.handle(payload))
                 .playToServer(IronSeatSitPayload.TYPE, IronSeatSitPayload.STREAM_CODEC, IronSeatSitPayload::handle)
                 .playToServer(VirtualSheaveActionPayload.TYPE, VirtualSheaveActionPayload.STREAM_CODEC, VirtualSheaveActionPayload::handle)
                 .playToServer(SnowCannonTargetPayload.TYPE, SnowCannonTargetPayload.STREAM_CODEC, SnowCannonTargetPayload::handle)
@@ -105,6 +115,7 @@ public class Ropeways {
         MovementBehaviour.REGISTRY.register(RopewaysBlocks.CABLE_CAR_CONTROLS.get(), new CableCarControlsMovementBehaviour());
         MovementBehaviour.REGISTRY.register(RopewaysBlocks.SNOW_GROOMER.get(), new SnowGroomerMovementBehaviour());
         BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON_TURRET.get(), RopewaysConfig::snowCannonTurretStress);
+        BlockStressValues.IMPACTS.register(RopewaysBlocks.TRANSFER_WHEEL.get(), RopewaysConfig::transferWheelStress);
         BlockStressValues.IMPACTS.register(RopewaysBlocks.SNOW_CANNON.get(), RopewaysConfig::snowCannonStress);
     }
 
@@ -132,6 +143,12 @@ public class Ropeways {
 
     private void rightClickItem(PlayerInteractEvent.RightClickItem event) {
         Player player = event.getEntity();
+        if (player.isShiftKeyDown() && RailConnectionHandler.selection(event.getItemStack()) != null) {
+            RailConnectionHandler.clearSelection(event.getLevel(), player, event.getItemStack());
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
         if (!player.isShiftKeyDown() || !SheaveSupportHandler.handles(player, event.getHand())) return;
         if (SheaveSupportHandler.selection(event.getItemStack()) == null) return;
         SheaveSupportHandler.clearSelection(player, event.getLevel(), event.getItemStack());
@@ -142,6 +159,11 @@ public class Ropeways {
     private void rightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (SheaveSupportHandler.handles(event.getEntity(), event.getHand())) {
             if (!SheaveSupportHandler.use(event.getLevel(), event.getEntity(), event.getHand(), event.getPos())) return;
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
+        if (RailConnectionHandler.use(event.getLevel(), event.getEntity(), event.getPos(), event.getItemStack())) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
             return;

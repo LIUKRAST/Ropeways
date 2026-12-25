@@ -6,13 +6,22 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class RopePath {
     public static final double HEADING_WINDOW = 1.5;
     public static final double DIRECTION_WINDOW = 0.75;
     private static final double MIN_HORIZONTAL = 0.25;
     private static final double HEADING_STEP = 0.25;
+    private static final int CACHE_SIZE = 64;
+    private static final Map<Key, RopePath> CACHE = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Key, RopePath> eldest) {
+            return size() > CACHE_SIZE;
+        }
+    };
 
     private final List<Piece> pieces = new ArrayList<>();
     private final List<RopeGeometry.Wrap> wraps = new ArrayList<>();
@@ -26,6 +35,9 @@ public class RopePath {
     private double spacingFactor = 1;
     @Nullable private Vec3[] headings = new Vec3[0];
     private double headingStep = 1;
+    private boolean open;
+
+    private record Key(List<RopeNode> nodes, double stationRamp) {}
 
     public interface Piece {
         double length();
@@ -47,6 +59,36 @@ public class RopePath {
     }
 
     public static RopePath build(List<RopeNode> nodes) {
+        Key key = new Key(List.copyOf(nodes), RopewaysConfig.stationRamp());
+        synchronized (CACHE) {
+            return CACHE.computeIfAbsent(key, k -> compute(k.nodes()));
+        }
+    }
+
+    public static RopePath open(List<Vec3> points) {
+        RopePath path = new RopePath();
+        path.open = true;
+        for (int i = 0; i + 1 < points.size(); i++) path.pieces.add(new Line(points.get(i), points.get(i + 1), 1));
+        path.bake();
+        path.bakeHeadings();
+        return path;
+    }
+
+    public boolean horizontallyClear(Vec3 pos, double radius) {
+        double limit = radius * radius;
+        for (Piece piece : pieces) {
+            int steps = piece instanceof Line ? 1 : 8;
+            for (int k = 0; k < steps; k++) {
+                Vec3 a = piece.point((double) k / steps), b = piece.point((double) (k + 1) / steps);
+                double dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+                double t = l2 < 1e-9 ? 0 : Mth.clamp(((pos.x - a.x) * dx + (pos.z - a.z) * dz) / l2, 0, 1);
+                if (Mth.square(a.x + dx * t - pos.x) + Mth.square(a.z + dz * t - pos.z) < limit) return false;
+            }
+        }
+        return true;
+    }
+
+    private static RopePath compute(List<RopeNode> nodes) {
         RopePath path = new RopePath();
         int n = nodes.size();
         if (n < 2) return path;
@@ -67,26 +109,28 @@ public class RopePath {
             path.nodePieces[i] = path.pieces.size();
             path.nodeArcs[i] = wrap.arcLength() > 1e-4;
             if (path.nodeArcs[i]) path.pieces.add(new Arc(wrap, node.speedFactor()));
-            path.addSpan(wrap.out(), path.wraps.get((i + 1) % n).in(), node.speedFactor(), next.speedFactor());
+            Vec3 out = wrap.out(), in = path.wraps.get((i + 1) % n).in();
+            path.addSpan(out, in, node.speedFactor(), next.speedFactor(), RopeSag.depth(node, next, out, in));
         }
         path.bake();
         path.bakeHeadings();
         return path;
     }
 
-    private void addSpan(Vec3 a, Vec3 b, float fromFactor, float toFactor) {
+    private void addSpan(Vec3 a, Vec3 b, float fromFactor, float toFactor, double sag) {
         double len = a.distanceTo(b);
         if (len < 1e-4) return;
-        if (fromFactor >= 1 && toFactor >= 1) {
+        boolean even = fromFactor >= 1 && toFactor >= 1, flat = sag <= 1e-4;
+        if (even && flat) {
             pieces.add(new Line(a, b, 1));
             return;
         }
-        int steps = Math.max(1, Mth.ceil(len * 2));
+        int steps = even ? RopeSag.steps(a, b) : Math.max(1, Mth.ceil(len * 2));
         for (int k = 0; k < steps; k++) {
             double t0 = (double) k / steps, t1 = (double) (k + 1) / steps;
             double mid = (t0 + t1) / 2 * len;
             float f = Math.min(ramp(fromFactor, mid), ramp(toFactor, len - mid));
-            pieces.add(new Line(a.lerp(b, t0), a.lerp(b, t1), f));
+            pieces.add(flat ? new Line(a.lerp(b, t0), a.lerp(b, t1), f) : new Line(RopeSag.point(a, b, sag, t0), RopeSag.point(a, b, sag, t1), f));
         }
     }
 
@@ -148,6 +192,7 @@ public class RopePath {
     }
 
     public double wrapS(double s) {
+        if (open) return Mth.clamp(s, 0, cycle);
         return cycle <= 0 ? 0 : ((s % cycle) + cycle) % cycle;
     }
 

@@ -56,6 +56,13 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
         IntSetting thickness = settings.add("cable_thickness", new IntSetting(SETTINGS, RopeChains.DEFAULT_ROPE_SIZE,
                 RopeChains.ROPE_SIZES[0], RopeChains.ROPE_SIZES[RopeChains.ROPE_SIZES.length - 1]));
         thickness.bind(() -> link == null ? RopeChains.DEFAULT_ROPE_SIZE : link.getRopeSize(), this::setCableThickness);
+        IntSetting slack = settings.add("cable_slack", new IntSetting(SETTINGS, 0, 0, RopeNode.MAX_SLACK) {
+            @Override
+            public String format(Integer value) {
+                return value + "%";
+            }
+        });
+        slack.bind(() -> link == null ? 0 : link.getSlack(), this::setCableSlack);
         EnumSetting<CableSide> side = settings.add("cable_side", new EnumSetting<>(SETTINGS, CableSide.AUTO) {
             @Override
             public List<CableSide> values() {
@@ -103,7 +110,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
     }
 
     private boolean accepts(RopeNode node) {
-        return !(level instanceof ServerLevel server) || RopewaySavedData.get(server).acceptsNode(server, node);
+        return !(level instanceof ServerLevel server) || RopewaySavedData.get(server).acceptsNode(server, link == null ? node : node.withSlack(link.getSlack()));
     }
 
     @Override
@@ -157,6 +164,15 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
     private void setCableThickness(int size) {
         if (level == null || size == link.getRopeSize()) return;
         RopeChains.setRopeSize(level, link, size);
+    }
+
+    private void setCableSlack(int slack) {
+        if (level == null || slack == link.getSlack()) return;
+        int previous = link.getSlack();
+        RopeChains.setSlack(level, link, slack);
+        if (refresh()) return;
+        RopeChains.setSlack(level, link, previous);
+        refresh();
     }
 
     private boolean refresh() {
@@ -240,7 +256,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
     }
 
     private boolean poweredByCircuit(RopeCircuit circuit) {
-        return network != null && circuit.contains(BlockPos.of(network));
+        return network != null && circuit.containsPacked(network);
     }
 
     private void setGenerated(float speed, float capacity) {

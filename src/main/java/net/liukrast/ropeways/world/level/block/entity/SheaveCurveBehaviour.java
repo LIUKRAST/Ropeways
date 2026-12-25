@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import net.liukrast.ropeways.world.level.ropeway.CubicChunks;
 import net.liukrast.ropeways.RopewaysConfig;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
@@ -17,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
@@ -46,6 +48,7 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
 
     @Nullable
     public static SheaveCurveBehaviour get(BlockGetter level, BlockPos pos) {
+        CubicChunks.load(level, pos);
         return BlockEntityBehaviour.get(level, pos, TYPE);
     }
 
@@ -220,8 +223,8 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
         });
         nbt.put("SheaveCurves", curves);
         ListTag sources = new ListTag();
-        for (BlockPos pos : incoming) sources.add(LongTag.valueOf(pos.asLong()));
-        nbt.put("SheaveCurveSources", sources);
+        for (BlockPos pos : incoming) sources.add(NbtUtils.writeBlockPos(pos));
+        nbt.put("SheaveCurveSourcePositions", sources);
     }
 
     @Override
@@ -247,7 +250,13 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
         }
         for (Tag t : nbt.getList("SheaveCurveSources", Tag.TAG_LONG))
             incoming.add(BlockPos.of(((LongTag) t).getAsLong()));
+        for (Tag t : nbt.getList("SheaveCurveSourcePositions", Tag.TAG_INT_ARRAY))
+            if (((IntArrayTag) t).size() == 3) incoming.add(posOf((IntArrayTag) t));
         track();
+    }
+
+    private static BlockPos posOf(IntArrayTag tag) {
+        return new BlockPos(tag.get(0).getAsInt(), tag.get(1).getAsInt(), tag.get(2).getAsInt());
     }
 
     @Override
@@ -263,5 +272,8 @@ public class SheaveCurveBehaviour extends BlockEntityBehaviour implements Struct
         ListTag sources = tag.getList("SheaveCurveSources", Tag.TAG_LONG);
         for (int i = 0; i < sources.size(); i++)
             sources.set(i, LongTag.valueOf(mapper.pos(((LongTag) sources.get(i)).getAsLong())));
+        ListTag positions = tag.getList("SheaveCurveSourcePositions", Tag.TAG_INT_ARRAY);
+        for (int i = 0; i < positions.size(); i++)
+            if (((IntArrayTag) positions.get(i)).size() == 3) positions.set(i, NbtUtils.writeBlockPos(mapper.pos(posOf((IntArrayTag) positions.get(i)))));
     }
 }

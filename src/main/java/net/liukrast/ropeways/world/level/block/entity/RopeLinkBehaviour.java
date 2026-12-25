@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.world.level.block.entity;
 
+import net.liukrast.ropeways.world.level.ropeway.CubicChunks;
 import net.liukrast.ropeways.RopewaysConfig;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
@@ -44,6 +45,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     @Nullable private RopeNode nextNode;
     @Nullable private RopeNode prevNode;
     private int nextCost;
+    private int slack;
     private int ropeSize = RopeChains.DEFAULT_ROPE_SIZE;
     private final Map<BlockPos, Direction.Axis> printers = new LinkedHashMap<>();
 
@@ -55,6 +57,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
 
     @Nullable
     public static RopeLinkBehaviour get(BlockGetter level, BlockPos pos) {
+        CubicChunks.load(level, pos);
         return BlockEntityBehaviour.get(level, pos, TYPE);
     }
 
@@ -64,7 +67,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     }
 
     public RopeNode toNode() {
-        return nodeFactory.get();
+        return nodeFactory.get().withSlack(slack);
     }
 
     @Override
@@ -77,6 +80,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     public void lazyTick() {
         super.lazyTick();
         if (!(getWorld() instanceof ServerLevel level)) return;
+        RopewaySavedData.get(level).ropeSize(getPos(), ropeSize);
         RopeNode freshNext = loadedNode(level, next);
         RopeNode freshPrev = loadedNode(level, prev);
         boolean changed = false;
@@ -129,6 +133,17 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
     public void setRopeSize(int ropeSize) {
         if (this.ropeSize == ropeSize) return;
         this.ropeSize = ropeSize;
+        if (getWorld() instanceof ServerLevel level) RopewaySavedData.get(level).ropeSize(getPos(), ropeSize);
+        RopeSync.update(blockEntity);
+    }
+
+    public int getSlack() {
+        return slack;
+    }
+
+    public void setSlack(int slack) {
+        if (this.slack == slack) return;
+        this.slack = slack;
         RopeSync.update(blockEntity);
     }
 
@@ -252,6 +267,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         if (prev != null && prevNode != null) nbt.put("RopePrevNode", prevNode.write());
         nbt.putInt("RopeCost", nextCost);
         nbt.putInt("RopeSize", ropeSize);
+        if (slack > 0) nbt.putInt("RopeSlack", slack);
         ListTag list = new ListTag();
         printers.forEach((pos, axis) -> {
             CompoundTag tag = new CompoundTag();
@@ -272,6 +288,7 @@ public class RopeLinkBehaviour extends BlockEntityBehaviour implements Structure
         if (getWorld() != null && getWorld().isClientSide) RopeChains.invalidate();
         nextCost = nbt.getInt("RopeCost");
         ropeSize = nbt.contains("RopeSize") ? nbt.getInt("RopeSize") : RopeChains.DEFAULT_ROPE_SIZE;
+        slack = Math.clamp(nbt.getInt("RopeSlack"), 0, RopeNode.MAX_SLACK);
         printers.clear();
         for (Tag t : nbt.getList("RopePrinters", Tag.TAG_COMPOUND)) {
             CompoundTag tag = (CompoundTag) t;

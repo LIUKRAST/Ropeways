@@ -1,9 +1,7 @@
 package net.liukrast.ropeways.world.level.ropeway;
 
-import net.liukrast.ropeways.world.level.block.entity.RopeLinkBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,7 +23,7 @@ public final class PrinterPlacement {
         return Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
     }
 
-    public static List<RopeNode> nodes(Vec3 from, Vec3 to, Map<BlockPos, Direction.Axis> printers) {
+    public static List<RopeNode> nodes(Vec3 from, Vec3 to, Map<BlockPos, Direction.Axis> printers, int slack) {
         Vec3 dir = to.subtract(from);
         List<BlockPos> order = new ArrayList<>(printers.keySet());
         order.sort(Comparator.comparingDouble(pos -> Vec3.atCenterOf(pos).subtract(from).dot(dir)));
@@ -34,8 +32,8 @@ public final class PrinterPlacement {
             Vec3 center = Vec3.atCenterOf(pos);
             Vec3 along = vector(printers.get(pos));
             if (along.dot(dir) < 0) along = along.reverse();
-            nodes.add(point(pos, center.subtract(along.scale(0.5))));
-            nodes.add(point(pos, center.add(along.scale(0.5))));
+            nodes.add(point(pos, center.subtract(along.scale(0.5))).withSlack(slack));
+            nodes.add(point(pos, center.add(along.scale(0.5))).withSlack(slack));
         }
         return nodes;
     }
@@ -45,48 +43,51 @@ public final class PrinterPlacement {
     }
 
     @Nullable
-    public static RopeLinkBehaviour span(Level level, RopewaySavedData data, BlockPos pos, Direction.Axis axis) {
+    public static BlockPos span(RopewaySavedData data, BlockPos pos, Direction.Axis axis) {
         if (axis == Direction.Axis.Y) return null;
         Vec3 center = Vec3.atCenterOf(pos);
         Vec3 along = vector(axis);
-        RopeLinkBehaviour best = null;
+        BlockPos best = null;
         double bestDistance = REACH;
         for (RopeCircuit circuit : data.circuits()) {
-            for (RopeNode node : circuit.nodes()) {
-                if (node.radius() <= 0 || node.virtual()) continue;
-                RopeLinkBehaviour link = RopeLinkBehaviour.get(level, node.pos());
-                RopeLinkBehaviour next = link == null || link.getNext() == null ? null : RopeLinkBehaviour.get(level, link.getNext());
-                if (next == null || !RopeChains.between(level, link, next).stream().allMatch(n -> n.radius() <= 0)) continue;
-                RopeGeometry.Wrap out = RopeChains.wrap(level, link), in = RopeChains.wrap(level, next);
-                if (out == null || in == null) continue;
-                double distance = distance(center, out.out(), in.in(), along);
+            List<RopeNode> nodes = circuit.nodes();
+            List<RopeGeometry.Wrap> wraps = circuit.path().wraps();
+            int n = wraps.size();
+            for (int i = 0; i < n; i++) {
+                if (!nodes.get(i).wheel()) continue;
+                int next = (i + 1) % n;
+                while (next != i && nodes.get(next).radius() <= 0) next = (next + 1) % n;
+                if (next == i || !nodes.get(next).wheel()) continue;
+                double distance = distance(center, wraps.get(i).out(), wraps.get(next).in(), along, RopeSag.depth(nodes.get(i), nodes.get(next), wraps.get(i).out(), wraps.get(next).in()));
                 if (distance < bestDistance) {
                     bestDistance = distance;
-                    best = link;
+                    best = nodes.get(i).pos();
                 }
             }
         }
         return best;
     }
 
-    private static double distance(Vec3 point, Vec3 a, Vec3 b, Vec3 along) {
+    private static double distance(Vec3 point, Vec3 a, Vec3 b, Vec3 along, double sag) {
         Vec3 ab = b.subtract(a);
         double length = ab.length();
         if (length < END_CLEARANCE * 2 + 1) return Double.MAX_VALUE;
         Vec3 dir = ab.scale(1 / length);
         double horizontal = Math.hypot(dir.x, dir.z);
         if (horizontal < 1e-6 || Math.abs(dir.x * along.x + dir.z * along.z) / horizontal < ALIGNMENT) return Double.MAX_VALUE;
-        double t = point.subtract(a).dot(dir);
+        double t = sag <= 0 ? point.subtract(a).dot(dir) : ((point.x - a.x) * dir.x + (point.z - a.z) * dir.z) / (horizontal * horizontal);
         if (t < END_CLEARANCE || t > length - END_CLEARANCE) return Double.MAX_VALUE;
-        return a.add(dir.scale(t)).distanceTo(point);
+        return RopeSag.point(a, b, sag, t / length).distanceTo(point);
     }
 
     @Nullable
-    public static BlockPos station(Level level, RopewaySavedData data, BlockPos pos, Direction.Axis axis) {
+    public static BlockPos station(RopewaySavedData data, BlockPos pos, Direction.Axis axis) {
         Vec3 center = Vec3.atCenterOf(pos);
         Vec3 along = vector(axis);
         for (RopeCircuit circuit : data.circuits()) {
-            for (RopeNode node : circuit.nodes()) {
+            List<RopeGeometry.Wrap> wraps = circuit.path().wraps();
+            for (int i = 0; i < wraps.size(); i++) {
+                RopeNode node = circuit.nodes().get(i);
                 if (!node.driver() || node.sides() <= 0) continue;
                 Vec3 d = center.subtract(node.center());
                 Vec3 wheelAxis = node.axis().normalize();
@@ -97,9 +98,7 @@ public final class PrinterPlacement {
                 Direction facing = Direction.getNearest(radial.x, radial.y, radial.z);
                 if (radial.normalize().dot(Vec3.atLowerCornerOf(facing.getNormal())) < 0.999) continue;
                 if (Math.abs(wheelAxis.cross(Vec3.atLowerCornerOf(facing.getNormal())).dot(along)) < 0.999) continue;
-                RopeLinkBehaviour link = RopeLinkBehaviour.get(level, node.pos());
-                RopeGeometry.Wrap wrap = link == null ? null : RopeChains.wrap(level, link);
-                if (wrap != null && touches(wrap, center)) return node.pos();
+                if (touches(wraps.get(i), center)) return node.pos();
             }
         }
         return null;

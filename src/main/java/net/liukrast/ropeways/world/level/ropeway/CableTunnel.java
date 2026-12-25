@@ -9,8 +9,11 @@ import net.minecraft.server.level.ServerLevel;
 import org.jetbrains.annotations.Nullable;
 
 public final class CableTunnel {
+    private static final int RETRY_DELAY = 200;
+
     private final Runnable changed;
     @Nullable private BlockPos attachedTo;
+    private long retryAt;
 
     public CableTunnel(Runnable changed) {
         this.changed = changed;
@@ -19,19 +22,23 @@ public final class CableTunnel {
     @Nullable
     public RopeCircuit locate(ServerLevel server, RopewaySavedData data, BlockPos pos, Direction.Axis axis) {
         if (attachedTo != null) {
-            RopeLinkBehaviour link = RopeLinkBehaviour.get(server, attachedTo);
             RopeCircuit circuit = data.circuitAt(pos);
+            if (!server.isLoaded(attachedTo)) return circuit;
+            RopeLinkBehaviour link = RopeLinkBehaviour.get(server, attachedTo);
             if (link != null && link.printers().get(pos) == axis && circuit != null) return circuit;
             detach(server, data, pos);
         }
-        BlockPos wheel = PrinterPlacement.station(server, data, pos, axis);
+        BlockPos wheel = PrinterPlacement.station(data, pos, axis);
         if (wheel != null) return data.circuitAt(wheel);
-        RopeLinkBehaviour link = PrinterPlacement.span(server, data, pos, axis);
-        if (link == null) return null;
+        if (server.getGameTime() < retryAt) return null;
+        BlockPos span = PrinterPlacement.span(data, pos, axis);
+        RopeLinkBehaviour link = span == null ? null : RopeLinkBehaviour.get(server, span);
+        if (link == null || link.getNext() == null) return null;
         link.attachPrinter(pos, axis);
         if (!data.refreshNode(server, link.getPos()) || data.circuitAt(pos) == null) {
             link.detachPrinter(pos);
             data.refreshNode(server, link.getPos());
+            retryAt = server.getGameTime() + RETRY_DELAY;
             return null;
         }
         attachedTo = link.getPos();

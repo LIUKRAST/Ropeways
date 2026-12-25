@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "ropeways:block/transfer_wheel",
+      "y": 90
+    },
+    "axis=z": {
+      "model": "ropeways:block/transfer_wheel"
+    }
+  }
+}

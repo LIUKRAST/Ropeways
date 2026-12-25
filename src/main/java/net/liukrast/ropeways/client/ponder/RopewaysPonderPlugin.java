@@ -43,6 +43,16 @@ public class RopewaysPonderPlugin implements PonderPlugin {
         helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
                 .forComponents(RopewaysBlocks.CABLE_SIGNAL_LINK.get().asItem())
                 .addStoryBoard("cable_signal_link", CableSignalLinkScenes::signalling, AllCreatePonderTags.REDSTONE);
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(RopewaysBlocks.CABLE_SWITCH.get().asItem())
+                .addStoryBoard("cable_switch", TransferRailScenes::switching, AllCreatePonderTags.REDSTONE)
+                .addStoryBoard("cable_switch_lines", TransferRailScenes::changingCable)
+                .addStoryBoard("transfer_wheel", TransferRailScenes::holding, AllCreatePonderTags.KINETIC_APPLIANCES);
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey)
+                .forComponents(RopewaysBlocks.TRANSFER_WHEEL.get().asItem())
+                .addStoryBoard("transfer_wheel", TransferRailScenes::holding, AllCreatePonderTags.KINETIC_APPLIANCES)
+                .addStoryBoard("cable_switch", TransferRailScenes::switching, AllCreatePonderTags.REDSTONE)
+                .addStoryBoard("cable_switch_lines", TransferRailScenes::changingCable);
     }
 
     @Override
@@ -52,7 +62,10 @@ public class RopewaysPonderPlugin implements PonderPlugin {
         tags.add(RopewaysBlocks.SHEAVE.get().asItem());
         helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey).addToTag(AllCreatePonderTags.REDSTONE)
                 .add(RopewaysBlocks.CABLE_OBSERVER.get().asItem())
-                .add(RopewaysBlocks.CABLE_SIGNAL_LINK.get().asItem());
+                .add(RopewaysBlocks.CABLE_SIGNAL_LINK.get().asItem())
+                .add(RopewaysBlocks.CABLE_SWITCH.get().asItem());
+        helper.<Item>withKeyFunction(BuiltInRegistries.ITEM::getKey).addToTag(AllCreatePonderTags.KINETIC_APPLIANCES)
+                .add(RopewaysBlocks.TRANSFER_WHEEL.get().asItem());
     }
 
     private static List<Item> cableGrips() {

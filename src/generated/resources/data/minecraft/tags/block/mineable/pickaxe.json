@@ -53,6 +53,8 @@
     "ropeways:cable_car_printer",
     "ropeways:cable_observer",
     "ropeways:cable_signal_link",
+    "ropeways:cable_switch",
+    "ropeways:transfer_wheel",
     "ropeways:snow_groomer",
     "ropeways:snow_cannon_turret",
     "ropeways:snow_cannon"

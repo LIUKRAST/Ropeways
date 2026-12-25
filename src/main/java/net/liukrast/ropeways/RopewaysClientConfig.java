@@ -15,7 +15,7 @@ public final class RopewaysClientConfig {
 
         builder.translation(key("rendering")).push("rendering");
         CABLE_VIEW_DISTANCE = builder
-                .comment("Cables are drawn while the camera is within this many blocks of them. Chunks at both ends of a span must still be loaded")
+                .comment("Cables are drawn while the camera is within this many blocks of them")
                 .translation(key("cable_view_distance"))
                 .defineInRange("cableViewDistance", 128, 32, 1024);
         SHEAVE_WOBBLE_RANGE = builder

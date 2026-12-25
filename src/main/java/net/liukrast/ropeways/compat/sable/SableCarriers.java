@@ -119,11 +119,7 @@ public final class SableCarriers implements SubLevelObserver {
             }
             updateGrips(data, carrier);
             keepLoaded(subLevel, carrier, true);
-            RopeCircuit primary = data.circuit(carrier.attachments.getFirst().circuit());
-            if (primary != null && primary.nodes() != carrier.nodes) {
-                if (carrier.nodes != null) keepHeadingContinuous(subLevel, carrier, primary);
-                carrier.nodes = primary.nodes();
-            }
+            keepHeadingContinuous(subLevel, carrier, data);
         }
     }
 
@@ -150,12 +146,11 @@ public final class SableCarriers implements SubLevelObserver {
 
     private void updateGrips(RopewaySavedData data, SubLevelCarrier carrier) {
         for (Attachment attachment : carrier.attachments) {
-            RopeCircuit circuit = data.circuit(attachment.circuit());
-            RopeCircuit.Carrier entry = circuit == null ? null : circuit.carrier(carrier.id);
-            if (entry == null || !(level.getBlockEntity(BlockPos.containing(attachment.clamp())) instanceof CableGripBlockEntity grip)) continue;
-            double s = circuit.sOf(entry);
-            Vec3 heading = circuit.path().heading(s);
-            if (heading != null) grip.setRope(circuit.path().direction(s), heading);
+            RopePath path = data.linePath(attachment.circuit());
+            double s = data.lineS(attachment.circuit(), carrier.id, 0);
+            if (path == null || Double.isNaN(s) || !(level.getBlockEntity(BlockPos.containing(attachment.clamp())) instanceof CableGripBlockEntity grip)) continue;
+            Vec3 heading = path.heading(s);
+            if (heading != null) grip.setRope(path.direction(s), heading);
         }
     }
 
@@ -178,16 +173,21 @@ public final class SableCarriers implements SubLevelObserver {
 
     private static boolean onRope(RopewaySavedData data, SubLevelCarrier carrier) {
         for (Attachment attachment : carrier.attachments) {
-            RopeCircuit circuit = data.circuit(attachment.circuit());
-            if (circuit == null || circuit.carrier(carrier.id) == null || !circuit.path().isValid()) return false;
+            RopePath path = data.linePath(attachment.circuit());
+            if (path == null || !path.isValid() || Double.isNaN(data.lineS(attachment.circuit(), carrier.id, 0))) return false;
         }
         return true;
     }
 
-    private void keepHeadingContinuous(ServerSubLevel subLevel, SubLevelCarrier carrier, RopeCircuit primary) {
-        RopeCircuit.Carrier entry = primary.carrier(carrier.id);
-        if (entry == null) return;
-        Vec3 heading = primary.path().heading(primary.sOf(entry));
+    private void keepHeadingContinuous(ServerSubLevel subLevel, SubLevelCarrier carrier, RopewaySavedData data) {
+        UUID line = carrier.attachments.getFirst().circuit();
+        RopePath path = data.linePath(line);
+        if (path == null || path == carrier.path) return;
+        boolean fresh = carrier.path == null;
+        carrier.path = path;
+        double s = data.lineS(line, carrier.id, 0);
+        if (fresh || Double.isNaN(s)) return;
+        Vec3 heading = path.heading(s);
         if (heading == null) return;
         if (Math.abs(Mth.wrapDegrees(RopewayContraptionEntity.headingDegrees(heading) - carrier.initialHeading - carrier.yaw)) <= 90) return;
         carrier.initialHeading = Mth.wrapDegrees(carrier.initialHeading + 180);
@@ -206,9 +206,8 @@ public final class SableCarriers implements SubLevelObserver {
             Vec3 target = Vec3.ZERO;
             Vec3 heading = null;
             for (Attachment attachment : carrier.attachments) {
-                RopeCircuit circuit = Objects.requireNonNull(data.circuit(attachment.circuit()));
-                RopePath path = circuit.path();
-                double s = circuit.sOf(Objects.requireNonNull(circuit.carrier(carrier.id)), partial);
+                RopePath path = Objects.requireNonNull(data.linePath(attachment.circuit()));
+                double s = data.lineS(attachment.circuit(), carrier.id, partial);
                 target = target.add(path.point(s));
                 if (heading == null) heading = path.heading(s);
             }
@@ -391,6 +390,24 @@ public final class SableCarriers implements SubLevelObserver {
             Quaterniond to = new Quaterniond(subLevel.logicalPose().orientation());
             Quaterniond mixed = from.slerp(to, partialTicks);
             return new Quaternionf((float) mixed.x, (float) mixed.y, (float) mixed.z, (float) mixed.w);
+        }
+
+        @Override
+        public boolean canTransfer(ServerLevel level, UUID id) {
+            SableCarriers carriers = get(level);
+            SubLevelCarrier carrier = carriers == null ? null : carriers.carriers.get(id);
+            return carrier != null && carrier.attachments.size() == 1 && carriers.subLevel(id) != null;
+        }
+
+        @Override
+        public void transfer(ServerLevel level, UUID id, UUID line, double u) {
+            SableCarriers carriers = get(level);
+            SubLevelCarrier carrier = carriers == null ? null : carriers.carriers.get(id);
+            ServerSubLevel subLevel = carrier == null ? null : carriers.subLevel(id);
+            if (subLevel == null) return;
+            carrier.attachments = List.of(new Attachment(line, u, carrier.attachments.getFirst().clamp()));
+            carriers.keepHeadingContinuous(subLevel, carrier, RopewaySavedData.get(level));
+            store(subLevel, carrier);
         }
 
         @Override

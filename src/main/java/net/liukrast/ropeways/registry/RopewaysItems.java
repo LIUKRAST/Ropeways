@@ -12,6 +12,7 @@ public class RopewaysItems {
 
     public static final DeferredItem<CableItem> CABLE = REGISTER.register("cable", () -> new CableItem(new Item.Properties()));
 
+
     private RopewaysItems() {}
 
     public static void register(IEventBus bus) {

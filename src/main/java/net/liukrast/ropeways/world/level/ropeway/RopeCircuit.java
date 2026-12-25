@@ -35,12 +35,25 @@ public class RopeCircuit {
     private double odometer;
     private double glideStart;
     private double glideLength;
+    private boolean uneven;
+    private int away;
+    private double awayHalf;
+    private float wantedSpeed;
+    private double limit = -1;
+    private boolean throttled;
+    private int ropeSize = RopeChains.DEFAULT_ROPE_SIZE;
 
-    public record Carrier(double from, double shift, double halfLength) {
-        public double u(double progress) {
-            return from + shift * progress;
+    public record Carrier(double from, double shift, double halfLength, double slip) {
+        public Carrier(double from, double shift, double halfLength) {
+            this(from, shift, halfLength, 0);
         }
     }
+
+    public record Place(double distance, Carrier carrier) {}
+
+    public record Glide(Map<UUID, double[]> moves, double length) {}
+
+    private record Arrival(double y, Carrier carrier) {}
 
     public record Parked(CompoundTag entity, Vec3 offset) {}
 
@@ -71,12 +84,19 @@ public class RopeCircuit {
     public RopePath path() { return path; }
     public float speed() { return speed; }
     public boolean jammed() { return jammed; }
+    public int ropeSize() { return ropeSize; }
+    public void setRopeSize(int ropeSize) { this.ropeSize = ropeSize; }
     public Map<UUID, Carrier> carriers() { return Collections.unmodifiableMap(carriers); }
     @Nullable public UUID linkedTo() { return linkedTo; }
     public void setLinkedTo(@Nullable UUID linkedTo) { this.linkedTo = linkedTo; }
 
     public boolean contains(BlockPos pos) {
         for (RopeNode node : nodes) if (node.pos().equals(pos)) return true;
+        return false;
+    }
+
+    public boolean containsPacked(long pos) {
+        for (RopeNode node : nodes) if (node.pos().asLong() == pos) return true;
         return false;
     }
 
@@ -118,12 +138,42 @@ public class RopeCircuit {
             power = 0;
         } else {
             resolveDrivers(gameTime);
+            throttle(oldSpeed);
             lastDelta = path.cycle() > 0 ? speed / path.cycle() : 0;
         }
         phase = frac(phase + lastDelta);
         odometer += Math.abs(lastDelta);
         travel += speed;
         if (oldSpeed != speed || oldJammed != jammed) syncNeeded = true;
+    }
+
+    private void throttle(float oldSpeed) {
+        wantedSpeed = speed;
+        if (limit < 0 && !throttled) return;
+        double allowed = Math.abs(oldSpeed) + RopewaysConfig.transferAcceleration();
+        if (limit >= 0) allowed = Math.min(allowed, limit);
+        if (allowed < 1e-5) allowed = 0;
+        limit = -1;
+        throttled = allowed < Math.abs(wantedSpeed);
+        if (throttled) speed = (float) Math.copySign(allowed, wantedSpeed);
+    }
+
+    void limit(double speed) {
+        limit = limit < 0 ? speed : Math.min(limit, speed);
+    }
+
+    public float wantedSpeed() {
+        return wantedSpeed;
+    }
+
+    public double ahead(Carrier carrier, double s, int direction) {
+        return frac(direction * (s - sOf(carrier)) / path.cycle()) * path.cycle();
+    }
+
+    void take(UUID slot, UUID carrier, double halfLength, boolean subLevel) {
+        replaceCarrier(slot, carrier);
+        carriers.computeIfPresent(carrier, (id, c) -> new Carrier(c.from(), c.shift(), halfLength, c.slip()));
+        if (subLevel) subLevelCarriers.add(carrier);
     }
 
     private void resolveDrivers(long gameTime) {
@@ -157,7 +207,7 @@ public class RopeCircuit {
         List<BlockPos> positions = new ArrayList<>();
         for (RopeNode node : nodes) positions.add(node.pos());
         List<RopeCircuitSyncPayload.CarrierSync> list = new ArrayList<>();
-        carriers.forEach((uuid, c) -> list.add(new RopeCircuitSyncPayload.CarrierSync(uuid, c.from(), c.shift(), reservedCarriers.contains(uuid))));
+        carriers.forEach((uuid, c) -> list.add(new RopeCircuitSyncPayload.CarrierSync(uuid, c.from(), c.shift(), c.slip(), reservedCarriers.contains(uuid))));
         return new RopeCircuitSyncPayload(id, positions, phase, lastDelta, travel, speed, jammed, gameTime,
                 odometer, glideStart, glideLength, list);
     }
@@ -175,13 +225,152 @@ public class RopeCircuit {
     }
 
     public double uOf(Carrier carrier) {
-        return frac(carrier.u(glideProgress(odometer - glideStart, glideLength)));
+        return frac(glided(carrier.from(), carrier.shift(), carrier.slip(), odometer - glideStart, glideLength));
     }
 
-    public static double glideProgress(double travelled, double length) {
-        if (length <= 0) return 1;
-        double p = Math.clamp(travelled / length, 0, 1);
-        return p * p * (3 - 2 * p);
+    public static double glided(double from, double shift, double slip, double travelled, double length) {
+        double t = length <= 0 ? 1 : Math.clamp(travelled / length, 0, 1);
+        return from + shift * eased(t) + slip * length * coasted(t);
+    }
+
+    private static double eased(double t) {
+        return t * t * (3 - 2 * t);
+    }
+
+    private static double coasted(double t) {
+        return t * (1 - t) * (1 - t);
+    }
+
+    private double glideTime() {
+        return glideLength <= 0 ? 1 : Math.clamp((odometer - glideStart) / glideLength, 0, 1);
+    }
+
+    private double slipOf(Carrier carrier) {
+        double t = glideTime();
+        return t >= 1 ? 0 : carrier.shift() / glideLength * 6 * t * (1 - t) + carrier.slip() * (1 - t) * (1 - 3 * t);
+    }
+
+    double rateOf(Carrier carrier) {
+        return 1 + (lastDelta < 0 ? -1 : 1) * slipOf(carrier);
+    }
+
+    private static double smallestGap(double now, double shift, double coast, double from) {
+        double smallest = now;
+        double a = 3 * coast - 6 * shift, b = 6 * shift - 4 * coast, root = b * b - 4 * a * coast;
+        double[] times = {1, 1, 1};
+        if (Math.abs(a) < 1e-12) {
+            if (Math.abs(b) > 1e-12) times[1] = -coast / b;
+        } else if (root >= 0) {
+            times[1] = (-b - Math.sqrt(root)) / (2 * a);
+            times[2] = (-b + Math.sqrt(root)) / (2 * a);
+        }
+        for (double t : times)
+            if (t > from && t <= 1) smallest = Math.min(smallest, now + shift * (eased(t) - eased(from)) + coast * (coasted(t) - coasted(from)));
+        return smallest;
+    }
+
+    private double needed(Carrier a, Carrier b) {
+        return (a.halfLength() + b.halfLength() + RopewaysConfig.carrierSpacing()) / (path.cycle() * spacingFactor());
+    }
+
+    boolean glidesClear() {
+        List<Carrier> sorted = new ArrayList<>(carriers.values());
+        boolean coasting = false;
+        for (Carrier carrier : sorted) coasting |= carrier.slip() != 0;
+        if (!coasting || !gliding() || sorted.size() < 2) return true;
+        sorted.sort(Comparator.comparingDouble(this::uOf));
+        for (int i = 0; i < sorted.size(); i++) {
+            Carrier a = sorted.get(i), b = sorted.get((i + 1) % sorted.size());
+            double now = frac(uOf(b) - uOf(a));
+            if (smallestGap(now, b.shift() - a.shift(), (b.slip() - a.slip()) * glideLength, glideTime()) < Math.min(now, needed(a, b)) - 1e-9) return false;
+        }
+        return true;
+    }
+
+    private List<Arrival> arrivals(@Nullable UUID ignored, double s, int direction) {
+        List<Arrival> list = new ArrayList<>();
+        for (Map.Entry<UUID, Carrier> entry : carriers.entrySet())
+            if (!entry.getKey().equals(ignored)) list.add(new Arrival(ahead(entry.getValue(), s, direction) / path.cycle(), entry.getValue()));
+        list.sort(Comparator.comparingDouble(Arrival::y));
+        return list;
+    }
+
+    private double gapAhead(Arrival front, Arrival back, int direction) {
+        return smallestGap(back.y() - front.y(), direction * (front.carrier().shift() - back.carrier().shift()),
+                direction * (front.carrier().slip() - back.carrier().slip()) * glideLength, glideTime());
+    }
+
+    private Place between(Arrival front, Arrival back, double share, double halfLength, double s, int direction) {
+        double base = s / path.cycle() - phase, t = glideTime();
+        Carrier a = front.carrier(), b = back.carrier();
+        double fromA = base - direction * front.y() - a.shift() * eased(t) - a.slip() * glideLength * coasted(t);
+        double fromB = base - direction * back.y() - b.shift() * eased(t) - b.slip() * glideLength * coasted(t);
+        return new Place((front.y() + (back.y() - front.y()) * share) * path.cycle(),
+                new Carrier(fromA + (fromB - fromA) * share, a.shift() + (b.shift() - a.shift()) * share, halfLength, a.slip() + (b.slip() - a.slip()) * share));
+    }
+
+    private static List<Arrival> around(List<Arrival> arrivals) {
+        List<Arrival> around = new ArrayList<>(arrivals);
+        around.addFirst(new Arrival(arrivals.getLast().y() - 1, arrivals.getLast().carrier()));
+        around.add(new Arrival(arrivals.getFirst().y() + 1, arrivals.getFirst().carrier()));
+        return around;
+    }
+
+    @Nullable
+    Place findPlace(@Nullable UUID ignored, double halfLength, double s, int direction, double soonest) {
+        List<Arrival> arrivals = arrivals(ignored, s, direction);
+        Carrier wanted = new Carrier(0, 0, halfLength);
+        double from = soonest / path.cycle();
+        if (from >= 1) return null;
+        if (arrivals.isEmpty()) return new Place(soonest, new Carrier(uAt(path.wrapS(s - direction * soonest)), 0, halfLength));
+        List<Arrival> around = around(arrivals);
+        for (int i = 0; i + 1 < around.size(); i++) {
+            Arrival front = around.get(i), back = around.get(i + 1);
+            double width = back.y() - front.y(), smallest = gapAhead(front, back, direction);
+            if (back.y() < from || width <= 0 || smallest <= 0) continue;
+            double first = Math.max(needed(front.carrier(), wanted) / smallest, (from - front.y()) / width), last = 1 - needed(back.carrier(), wanted) / smallest;
+            if (first <= last) return between(front, back, first, halfLength, s, direction);
+        }
+        return null;
+    }
+
+    Place widestPlace(double halfLength, double s, int direction, double soonest) {
+        if (carriers.isEmpty()) return new Place(soonest, new Carrier(uAt(path.wrapS(s - direction * soonest)), 0, halfLength));
+        List<Arrival> around = around(arrivals(null, s, direction));
+        double widest = 0, from = soonest / path.cycle() + 3d / carriers.size();
+        for (int i = 0; i + 1 < around.size(); i++) widest = Math.max(widest, around.get(i + 1).y() - around.get(i).y());
+        Place best = null;
+        for (int i = 0; i + 1 < around.size(); i++) {
+            Arrival front = around.get(i), back = around.get(i + 1);
+            if (back.y() - front.y() < widest / 2) continue;
+            best = between(front, back, 0.5, halfLength, s, direction);
+            if ((front.y() + back.y()) / 2 >= from) break;
+        }
+        return Objects.requireNonNull(best);
+    }
+
+    void place(UUID slot, Place place) {
+        carriers.put(slot, place.carrier());
+        reservedCarriers.add(slot);
+        uneven = true;
+        syncNeeded = true;
+    }
+
+    int away() {
+        return away;
+    }
+
+    void markUneven() {
+        uneven = true;
+    }
+
+    boolean uneven() {
+        return uneven;
+    }
+
+    void setAway(int count, double halfLength) {
+        away = count;
+        awayHalf = halfLength;
     }
 
     @Nullable
@@ -199,24 +388,26 @@ public class RopeCircuit {
             if (gap(u, uOf(other)) * path.cycle() * spacingFactor() < radius + other.halfLength() + RopewaysConfig.carrierSpacing())
                 return Ropeways.CONSTANTS.translatable("assembly.too_close");
         }
-        double largest = radius;
-        for (Carrier other : carriers.values()) largest = Math.max(largest, other.halfLength());
-        if (!fitsEvenly(path, carriers.size() + 1, largest))
+        if (!hasRoomFor(radius))
             return Ropeways.CONSTANTS.translatable("assembly.rope_full");
         return null;
     }
 
     public boolean fits(RopePath newPath) {
-        double largest = 0;
+        double largest = away > 0 ? awayHalf : 0;
         for (Carrier c : carriers.values()) largest = Math.max(largest, c.halfLength());
-        if (carriers.size() < 2) return true;
-        return fitsEvenly(newPath, carriers.size(), largest) && fitsNow(newPath);
+        if (carriers.size() + away < 2) return true;
+        return fitsEvenly(newPath, carriers.size() + away, largest) && fitsNow(newPath);
     }
 
     public boolean hasRoomFor(double halfLength) {
+        return away > 0 ? hasRoomFor(Math.max(halfLength, awayHalf), away) : hasRoomFor(halfLength, 0);
+    }
+
+    boolean hasRoomFor(double halfLength, int others) {
         double largest = halfLength;
         for (Carrier other : carriers.values()) largest = Math.max(largest, other.halfLength());
-        return fitsEvenly(path, carriers.size() + 1, largest);
+        return fitsEvenly(path, carriers.size() + others + 1, largest);
     }
 
     public boolean gliding() {
@@ -255,6 +446,7 @@ public class RopeCircuit {
         if (carrier == null) return;
         carriers.put(to, carrier);
         reservedCarriers.remove(from);
+        subLevelCarriers.remove(from);
         syncNeeded = true;
     }
 
@@ -290,10 +482,6 @@ public class RopeCircuit {
         if (moved < -cycle / 2) moved += cycle;
         if (moved >= 0) return frac((s - before) / cycle) * cycle <= moved;
         return frac((before - s) / cycle) * cycle <= -moved;
-    }
-
-    public void park(UUID carrier, CompoundTag entity, Vec3 offset) {
-        parked.put(carrier, new Parked(entity, offset));
     }
 
     public Map<UUID, Parked> parked() {
@@ -337,61 +525,62 @@ public class RopeCircuit {
         return true;
     }
 
-    public Map<UUID, Double> spreadEvenly() {
-        List<Map.Entry<UUID, Double>> current = new ArrayList<>();
-        for (Map.Entry<UUID, Carrier> e : carriers.entrySet()) current.add(Map.entry(e.getKey(), uOf(e.getValue())));
-        current.sort(Map.Entry.comparingByValue());
+    @Nullable
+    Glide spreadEvenly(boolean force) {
+        List<Map.Entry<UUID, Carrier>> current = new ArrayList<>(carriers.entrySet());
+        Map<UUID, Double> us = new HashMap<>();
+        for (Map.Entry<UUID, Carrier> entry : current) us.put(entry.getKey(), uOf(entry.getValue()));
+        current.sort(Comparator.comparingDouble(entry -> us.get(entry.getKey())));
         int n = current.size();
-        Map<UUID, Double> shifts = new HashMap<>();
-        if (n == 0) {
-            glideLength = 0;
-            return shifts;
-        }
-
-        double[] d = new double[n];
-        double bestRange = Double.MAX_VALUE, bestCenter = 0;
-        int bestStart = 0;
-        for (int start = 0; start < n; start++) {
-            double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
-            for (int i = 0; i < n; i++) {
-                int k = (start + i) % n;
-                double u = current.get(k).getValue() + (k < start ? 1 : 0);
-                double dev = u - (double) i / n;
-                min = Math.min(min, dev);
-                max = Math.max(max, dev);
-            }
-            if (max - min < bestRange) {
-                bestRange = max - min;
-                bestCenter = (min + max) / 2;
-                bestStart = start;
-            }
-        }
-
-        double largest = 0;
+        double[] u = new double[n], d = new double[n], slip = new double[n];
+        double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
         for (int i = 0; i < n; i++) {
-            int k = (bestStart + i) % n;
-            double u = current.get(k).getValue() + (k < bestStart ? 1 : 0);
-            d[i] = bestCenter + (double) i / n - u;
-            largest = Math.max(largest, Math.abs(d[i]));
-            shifts.put(current.get(k).getKey(), d[i]);
+            u[i] = us.get(current.get(i).getKey());
+            slip[i] = slipOf(current.get(i).getValue());
+            min = Math.min(min, u[i] - (double) i / n);
+            max = Math.max(max, u[i] - (double) i / n);
         }
-        startGlide(shifts, largest / RopewaysConfig.maxSlip());
-        return shifts;
+        double largest = 0;
+        boolean coasting = false;
+        for (int i = 0; i < n; i++) {
+            d[i] = (min + max) / 2 + (double) i / n - u[i];
+            largest = Math.max(largest, Math.abs(d[i]));
+            coasting |= Math.abs(slip[i]) > 1e-9;
+        }
+        double length = largest / RopewaysConfig.maxSlip();
+        if (uneven && largest > 1e-9) {
+            double moved = Math.abs(lastDelta) * path.cycle(), softness = RopewaysConfig.transferAcceleration() * path.cycle(), fastest = 0;
+            for (double s : slip) fastest = Math.max(fastest, Math.abs(s));
+            length = Math.max(length, Math.max(moved * Math.sqrt(3 * largest / softness), 2 * moved * moved * fastest / softness));
+        }
+        if (coasting) {
+            double smooth = Math.max(length, glideLength - (odometer - glideStart));
+            for (int i = 0; i < n && coasting; i++) {
+                int k = (i + 1) % n;
+                double now = n == 1 ? 1 : frac(u[k] - u[i]);
+                coasting = smallestGap(now, d[k] - d[i], (slip[k] - slip[i]) * smooth, 0)
+                        >= Math.min(now, needed(current.get(i).getValue(), current.get(k).getValue())) - 1e-9;
+            }
+            if (coasting) length = smooth;
+            else if (!force) return null;
+        }
+        Map<UUID, double[]> moves = new HashMap<>();
+        for (int i = 0; i < n; i++) moves.put(current.get(i).getKey(), new double[]{d[i], coasting ? slip[i] : 0});
+        Glide glide = new Glide(moves, length < 1e-6 ? 0 : length);
+        follow(glide);
+        return glide;
     }
 
-    public void follow(Map<UUID, Double> shifts, double length) {
-        startGlide(shifts, length);
-    }
-
-    private void startGlide(Map<UUID, Double> shifts, double length) {
-        carriers.replaceAll((uuid, c) -> new Carrier(uOf(c), shifts.getOrDefault(uuid, 0d), c.halfLength()));
+    void follow(Glide glide) {
+        double[] still = new double[2];
+        carriers.replaceAll((uuid, c) -> {
+            double[] move = glide.moves().getOrDefault(uuid, still);
+            return new Carrier(uOf(c), move[0], c.halfLength(), move[1]);
+        });
         glideStart = odometer;
-        glideLength = length < 1e-6 ? 0 : length;
+        glideLength = glide.length();
+        uneven = false;
         syncNeeded = true;
-    }
-
-    public double glideLength() {
-        return glideLength;
     }
 
     public boolean accepts(List<RopeNode> newNodes) {
@@ -402,6 +591,7 @@ public class RopeCircuit {
     public boolean setNodes(List<RopeNode> newNodes) {
         RopePath newPath = RopePath.build(newNodes);
         if (!newPath.isValid() || !fits(newPath)) return false;
+        if (newPath == path && newNodes.equals(nodes)) return true;
         this.nodes = List.copyOf(newNodes);
         this.path = newPath;
         syncNeeded = true;
@@ -431,17 +621,19 @@ public class RopeCircuit {
         ListTag nodeList = new ListTag();
         for (RopeNode node : nodes) nodeList.add(node.write());
         tag.put("Nodes", nodeList);
+        tag.putInt("RopeSize", ropeSize);
         tag.putDouble("Phase", phase);
         tag.putDouble("Travel", travel);
         tag.putFloat("Speed", speed);
         tag.putDouble("Odometer", odometer);
         tag.putDouble("GlideStart", glideStart);
         tag.putDouble("GlideLength", glideLength);
+        if (uneven) tag.putBoolean("Uneven", true);
         if (linkedTo != null) tag.putUUID("LinkedTo", linkedTo);
         ListTag driverList = new ListTag();
         drivers.forEach((pos, driver) -> {
             CompoundTag dt = new CompoundTag();
-            dt.putLong("Pos", pos.asLong());
+            CubicChunks.writePos(dt, "Pos", pos);
             dt.putFloat("Speed", driver.ropeSpeed);
             driverList.add(dt);
         });
@@ -453,11 +645,17 @@ public class RopeCircuit {
             ct.putDouble("U", c.from());
             ct.putDouble("Shift", c.shift());
             ct.putDouble("Half", c.halfLength());
+            if (c.slip() != 0) ct.putDouble("Slip", c.slip());
             if (subLevelCarriers.contains(uuid)) ct.putBoolean("SubLevel", true);
             if (reservedCarriers.contains(uuid)) ct.putBoolean("Reserved", true);
             carrierList.add(ct);
         });
         tag.put("Carriers", carrierList);
+        tag.put("Parked", writeParked(parked));
+        return tag;
+    }
+
+    static ListTag writeParked(Map<UUID, Parked> parked) {
         ListTag parkedList = new ListTag();
         parked.forEach((uuid, p) -> {
             CompoundTag pt = new CompoundTag();
@@ -468,35 +666,40 @@ public class RopeCircuit {
             pt.putDouble("OZ", p.offset().z);
             parkedList.add(pt);
         });
-        tag.put("Parked", parkedList);
-        return tag;
+        return parkedList;
     }
 
     public static RopeCircuit read(CompoundTag tag) {
         RopeCircuit circuit = new RopeCircuit(tag.getUUID("Id"), readNodes(tag.getList("Nodes", Tag.TAG_COMPOUND)));
+        if (tag.contains("RopeSize")) circuit.ropeSize = tag.getInt("RopeSize");
         circuit.phase = tag.getDouble("Phase");
         circuit.travel = tag.getDouble("Travel");
         circuit.speed = tag.getFloat("Speed");
         circuit.odometer = tag.getDouble("Odometer");
         circuit.glideStart = tag.getDouble("GlideStart");
         circuit.glideLength = tag.getDouble("GlideLength");
+        circuit.uneven = tag.getBoolean("Uneven");
         if (tag.hasUUID("LinkedTo")) circuit.linkedTo = tag.getUUID("LinkedTo");
         for (Tag t : tag.getList("Drivers", Tag.TAG_COMPOUND)) {
             CompoundTag dt = (CompoundTag) t;
-            circuit.drivers.put(BlockPos.of(dt.getLong("Pos")), new Driver(dt.getFloat("Speed"), 0, Long.MIN_VALUE / 2));
+            circuit.drivers.put(CubicChunks.readPos(dt, "Pos"), new Driver(dt.getFloat("Speed"), 0, Long.MIN_VALUE / 2));
         }
         for (Tag t : tag.getList("Carriers", Tag.TAG_COMPOUND)) {
             CompoundTag ct = (CompoundTag) t;
-            circuit.carriers.put(ct.getUUID("Id"), new Carrier(ct.getDouble("U"), ct.getDouble("Shift"), ct.getDouble("Half")));
+            circuit.carriers.put(ct.getUUID("Id"), new Carrier(ct.getDouble("U"), ct.getDouble("Shift"), ct.getDouble("Half"), ct.getDouble("Slip")));
             if (ct.getBoolean("SubLevel")) circuit.subLevelCarriers.add(ct.getUUID("Id"));
             if (ct.getBoolean("Reserved")) circuit.reservedCarriers.add(ct.getUUID("Id"));
         }
-        for (Tag t : tag.getList("Parked", Tag.TAG_COMPOUND)) {
+        readParked(tag.getList("Parked", Tag.TAG_COMPOUND), circuit.parked);
+        return circuit;
+    }
+
+    static void readParked(ListTag list, Map<UUID, Parked> parked) {
+        for (Tag t : list) {
             CompoundTag pt = (CompoundTag) t;
-            circuit.parked.put(pt.getUUID("Id"), new Parked(pt.getCompound("Entity"),
+            parked.put(pt.getUUID("Id"), new Parked(pt.getCompound("Entity"),
                     new Vec3(pt.getDouble("OX"), pt.getDouble("OY"), pt.getDouble("OZ"))));
         }
-        return circuit;
     }
 
     public static List<RopeNode> readNodes(ListTag list) {

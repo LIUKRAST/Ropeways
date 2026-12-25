@@ -1,5 +1,6 @@
 package net.liukrast.ropeways.compat.sable;
 
+import net.liukrast.ropeways.world.level.ropeway.CubicChunks;
 import com.simibubi.create.AllSoundEvents;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
@@ -14,6 +15,7 @@ import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.plot.ServerLevelPlot;
 import net.liukrast.ropeways.Ropeways;
+import net.liukrast.ropeways.world.level.ropeway.LineBlocks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -76,11 +78,15 @@ final class SubLevelDisassembly {
     @Nullable
     static String problem(ServerLevel level, ServerSubLevel subLevel) {
         BoundingBox3dc bounds = subLevel.boundingBox();
-        if (bounds.maxY() > level.getMaxBuildHeight() || bounds.minY() < level.getMinBuildHeight()) return "out_of_world";
+        BlockPos center = BlockPos.containing((bounds.minX() + bounds.maxX()) / 2, (bounds.minY() + bounds.maxY()) / 2, (bounds.minZ() + bounds.maxZ()) / 2);
+        boolean cubic = CubicChunks.covers(level, center);
+        if (cubic ? !level.isInWorldBounds(center.atY(Mth.floor(bounds.minY()))) || !level.isInWorldBounds(center.atY(Mth.floor(bounds.maxY())))
+                : bounds.maxY() > level.getMaxBuildHeight() || bounds.minY() < level.getMinBuildHeight()) return "out_of_world";
         RigidBodyHandle handle = RigidBodyHandle.of(subLevel);
         if (handle != null && (handle.getLinearVelocity(new Vector3d()).lengthSquared() > MAX_VELOCITY * MAX_VELOCITY
                 || handle.getAngularVelocity(new Vector3d()).lengthSquared() > MAX_ANGULAR_VELOCITY * MAX_ANGULAR_VELOCITY))
             return "too_fast";
+        if (cubic) return null;
         int minX = (Mth.floor(bounds.minX()) >> 4) - 1, maxX = (Mth.floor(bounds.maxX()) >> 4) + 1;
         int minY = (Mth.floor(bounds.minY()) >> 4) - 1, maxY = (Mth.floor(bounds.maxY()) >> 4) + 1;
         int minZ = (Mth.floor(bounds.minZ()) >> 4) - 1, maxZ = (Mth.floor(bounds.maxZ()) >> 4) + 1;
@@ -130,6 +136,7 @@ final class SubLevelDisassembly {
         else ready = 0;
         if (ready <= READY_TICKS) return false;
         String problem = problem(level, subLevel);
+        if (problem == null && hitsLine(level, subLevel)) problem = "blocked";
         if (problem != null) {
             tell(level, player, problem);
             failed = true;
@@ -141,8 +148,24 @@ final class SubLevelDisassembly {
         return true;
     }
 
+    private boolean hitsLine(ServerLevel level, ServerSubLevel subLevel) {
+        SubLevelAssemblyHelper.AssemblyTransform transform = transform(level, goal(subLevel), rotation(turns));
+        BoundingBox3ic bounds = subLevel.getPlot().getBoundingBox();
+        for (BlockPos pos : BlockPos.betweenClosed(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ()))
+            if (!level.getBlockState(pos).isAir() && LineBlocks.contains(level.getBlockState(transform.apply(pos.immutable())))) return true;
+        return false;
+    }
+
+    private BlockPos goal(ServerSubLevel subLevel) {
+        return BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(anchor)));
+    }
+
+    private SubLevelAssemblyHelper.AssemblyTransform transform(ServerLevel level, BlockPos goal, Rotation rotation) {
+        return new SubLevelAssemblyHelper.AssemblyTransform(anchor, goal, rotation == Rotation.NONE ? 0 : 4 - rotation.ordinal(), rotation, level);
+    }
+
     private void place(ServerLevel level, ServerSubLevel subLevel) {
-        BlockPos goal = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(anchor)));
+        BlockPos goal = goal(subLevel);
         Rotation rotation = rotation(turns);
         if (ModList.get().isLoaded("simulated")) {
             SimulatedDisassembly.place(level, subLevel, anchor, goal, rotation);
@@ -150,8 +173,7 @@ final class SubLevelDisassembly {
         }
         BoundingBox3ic bounds = subLevel.getPlot().getBoundingBox();
         BoundingBox3i plotBounds = new BoundingBox3i(bounds);
-        SubLevelAssemblyHelper.AssemblyTransform transform = new SubLevelAssemblyHelper.AssemblyTransform(anchor, goal,
-                rotation == Rotation.NONE ? 0 : 4 - rotation.ordinal(), rotation, level);
+        SubLevelAssemblyHelper.AssemblyTransform transform = transform(level, goal, rotation);
         List<BlockPos> blocks = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ()))
             if (!level.getBlockState(p).isAir()) blocks.add(p.immutable());

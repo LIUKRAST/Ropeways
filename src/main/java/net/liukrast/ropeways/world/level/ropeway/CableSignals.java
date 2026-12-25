@@ -26,7 +26,7 @@ public final class CableSignals {
 
         @Nullable
         public UUID line(RopewaySavedData data) {
-            return node != null ? CableSignals.line(data, node) : CableSignals.line(data.circuit(circuit));
+            return node != null ? CableSignals.line(data, node) : CableSignals.line(data.signalCircuit(circuit));
         }
     }
 
@@ -96,9 +96,9 @@ public final class CableSignals {
         ListTag list = new ListTag();
         signals.forEach((pos, signal) -> {
             CompoundTag tag = new CompoundTag();
-            tag.putLong("Pos", pos.asLong());
+            CubicChunks.writePos(tag, "Pos", pos);
             Anchor anchor = signal.anchor();
-            if (anchor.node() != null) tag.putLong("Node", anchor.node().asLong());
+            if (anchor.node() != null) CubicChunks.writePos(tag, "Node", anchor.node());
             if (anchor.circuit() != null) tag.putUUID("Circuit", anchor.circuit());
             tag.put("First", signal.first().getStack().saveOptional(registries));
             tag.put("Last", signal.last().getStack().saveOptional(registries));
@@ -114,8 +114,8 @@ public final class CableSignals {
             CompoundTag tag = (CompoundTag) t;
             Frequency first = Frequency.of(ItemStack.parseOptional(registries, tag.getCompound("First")));
             Frequency last = Frequency.of(ItemStack.parseOptional(registries, tag.getCompound("Last")));
-            Anchor anchor = tag.hasUUID("Circuit") ? Anchor.cabin(tag.getUUID("Circuit")) : Anchor.wheel(BlockPos.of(tag.getLong("Node")));
-            signals.put(BlockPos.of(tag.getLong("Pos")), new Signal(anchor, first, last, tag.getInt("Power")));
+            Anchor anchor = tag.hasUUID("Circuit") ? Anchor.cabin(tag.getUUID("Circuit")) : Anchor.wheel(CubicChunks.readPos(tag, "Node"));
+            signals.put(CubicChunks.readPos(tag, "Pos"), new Signal(anchor, first, last, tag.getInt("Power")));
         }
     }
 }

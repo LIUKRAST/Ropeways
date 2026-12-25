@@ -25,6 +25,10 @@ public final class SubLevelCarriers {
         @Nullable
         Quaternionf orientation(Level level, BlockPos pos, float partialTicks);
 
+        boolean canTransfer(ServerLevel level, UUID carrier);
+
+        void transfer(ServerLevel level, UUID carrier, UUID line, double u);
+
         Vec3 toWorld(Level level, Vec3 point);
 
         @Nullable

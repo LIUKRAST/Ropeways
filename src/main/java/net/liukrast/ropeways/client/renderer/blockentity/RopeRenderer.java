@@ -12,18 +12,22 @@ import net.liukrast.ropeways.world.level.block.entity.SheaveCurveBehaviour;
 import net.liukrast.ropeways.world.level.ropeway.RopeChains;
 import net.liukrast.ropeways.world.level.ropeway.RopeGeometry;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
+import net.liukrast.ropeways.world.level.ropeway.RopeSag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
@@ -89,20 +93,25 @@ public final class RopeRenderer {
         if (nextWrap != null) {
             List<RopeGeometry.Wrap> inner = RopeChains.innerWraps(level, link);
             List<RopeNode> innerNodes = RopeChains.between(level, link, nextLink);
+            RopeNode from = link.toNode();
             for (int i = 0; i < inner.size(); i++) {
                 RopeGeometry.Wrap innerWrap = inner.get(i);
+                hang(points, refs, from, innerNodes.get(i), innerWrap.in());
+                from = innerNodes.get(i);
                 if (innerWrap.arcLength() > 1e-3) points.addAll(innerWrap.arcSamples());
                 else points.add(innerWrap.in());
                 while (refs.size() < points.size()) refs.add(innerNodes.get(i).axis());
             }
+            hang(points, refs, from, nextLink.toNode(), nextWrap.in());
             points.add(nextWrap.in());
             refs.add(nextLink.toNode().axis());
         } else if (ghostNext != null) {
+            hang(points, refs, link.toNode(), RopeChains.detachedNext(level, link), ghostNext.in());
             points.add(ghostNext.in());
             refs.add(RopeChains.detachedNext(level, link).axis());
         }
 
-        Vec3 before = ghostPrev != null ? unit(wrap.in().subtract(ghostPrev.out())) : entryDirection(level, link, wrap);
+        Vec3 before = ghostPrev != null ? arriving(RopeChains.detachedPrev(level, link), link.toNode(), ghostPrev.out(), wrap.in()) : entryDirection(level, link, wrap);
         Vec3 after = nextWrap == null ? null : exitDirection(level, nextLink, nextWrap);
 
         ClientRopeways.ClientCircuit circuit = ClientRopeways.circuitAt(level, origin);
@@ -114,11 +123,102 @@ public final class RopeRenderer {
         Vec3 corner = Vec3.atLowerCornerOf(origin);
         if (points.size() >= 2) tube(level, vc, ms, strip, corner, points, refs, before, after, scroll);
         if (ghostPrev != null) {
-            double length = ghostPrev.out().distanceTo(wrap.in());
+            RopeNode ghost = RopeChains.detachedPrev(level, link);
+            List<Vec3> incomingPoints = new ArrayList<>(List.of(ghostPrev.out()));
+            List<Vec3> incomingRefs = new ArrayList<>(List.of(ghost.axis()));
+            hang(incomingPoints, incomingRefs, ghost, link.toNode(), wrap.in());
+            incomingPoints.add(wrap.in());
+            incomingRefs.add(axis);
+            double length = 0;
+            for (int i = 1; i < incomingPoints.size(); i++) length += incomingPoints.get(i).distanceTo(incomingPoints.get(i - 1));
             float incoming = scroll - (float) (length - Math.floor(length));
-            tube(level, vc, ms, strip, corner, List.of(ghostPrev.out(), wrap.in()),
-                    List.of(RopeChains.detachedPrev(level, link).axis(), axis), null, before, incoming);
+            tube(level, vc, ms, strip, corner, incomingPoints, incomingRefs, null, before, incoming);
         }
+    }
+
+    private static void hang(List<Vec3> points, List<Vec3> refs, RopeNode from, RopeNode to, Vec3 end) {
+        Vec3 start = points.getLast();
+        List<Vec3> inner = RopeSag.inner(start, end, RopeSag.depth(from, to, start, end));
+        Vec3 a = refs.getLast(), b = a.dot(to.axis()) < 0 ? to.axis().reverse() : to.axis();
+        for (int k = 0; k < inner.size(); k++) refs.add(a.lerp(b, (k + 1d) / (inner.size() + 1)));
+        points.addAll(inner);
+    }
+
+    @Nullable
+    private static Vec3 arriving(RopeNode from, RopeNode to, Vec3 a, Vec3 b) {
+        return unit(RopeSag.arriving(a, b, RopeSag.depth(from, to, a, b)));
+    }
+
+    @Nullable
+    private static Vec3 leaving(RopeNode from, RopeNode to, Vec3 a, Vec3 b) {
+        return unit(RopeSag.leaving(a, b, RopeSag.depth(from, to, a, b)));
+    }
+
+    public static void renderUnloaded(RenderLevelStageEvent event) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
+        Vec3 camera = event.getCamera().getPosition();
+        float partialTicks = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        BlockPos origin = BlockPos.containing(camera);
+        MultiBufferSource.BufferSource buffer = Minecraft.getInstance().renderBuffers().bufferSource();
+        PoseStack ms = event.getPoseStack();
+        ms.pushPose();
+        ms.translate(origin.getX() - camera.x, origin.getY() - camera.y, origin.getZ() - camera.z);
+        ClientRopeways.forEachPath((circuit, path) -> {
+            double travel = circuit.travelAt(ClientRopeways.renderTime(partialTicks));
+            float scroll = (float) -(travel - Math.floor(travel));
+            int n = path.path().wraps().size();
+            for (int i = 0; i < n; i++) {
+                if (!path.nodes().get(i).wheel()) continue;
+                int next = (i + 1) % n;
+                while (next != i && !path.nodes().get(next).wheel()) next = (next + 1) % n;
+                if (next != i) renderUnloaded(level, path, i, next, camera, event.getFrustum(), origin, ms, buffer, scroll);
+            }
+        });
+        ms.popPose();
+        buffer.endBatch(RenderType.entityCutoutNoCull(TEXTURE));
+    }
+
+    private static void renderUnloaded(Level level, ClientRopeways.CircuitPath path, int from, int to, Vec3 camera, Frustum frustum,
+                                       BlockPos origin, PoseStack ms, MultiBufferSource buffer, float scroll) {
+        List<RopeNode> nodes = path.nodes();
+        List<RopeGeometry.Wrap> wraps = path.path().wraps();
+        int n = wraps.size();
+        double range = (double) RopewaysClientConfig.cableViewDistance() * RopewaysClientConfig.cableViewDistance();
+        boolean near = false;
+        AABB box = new AABB(nodes.get(from).center(), nodes.get(to).center());
+        for (int i = from; i != to; i = (i + 1) % n) {
+            Vec3 a = nodes.get(i).center(), b = nodes.get((i + 1) % n).center();
+            near |= segmentDistanceSqr(camera, a, b) < range;
+            box = box.minmax(new AABB(a, b).expandTowards(0, -RopeSag.depth(nodes.get(i), nodes.get((i + 1) % n), a, b), 0));
+        }
+        if (!near || !frustum.isVisible(box.inflate(2)) || drawnByWheels(level, nodes.get(from).pos(), nodes.get(to).pos())) return;
+
+        List<Vec3> points = new ArrayList<>();
+        List<Vec3> refs = new ArrayList<>();
+        for (int i = from; i != to; i = (i + 1) % n) {
+            RopeGeometry.Wrap wrap = wraps.get(i);
+            if (i != from) hang(points, refs, nodes.get(Math.floorMod(i - 1, n)), nodes.get(i), wrap.in());
+            if (wrap.arcLength() > 1e-3) points.addAll(wrap.arcSamples());
+            else points.add(wrap.out());
+            while (refs.size() < points.size()) refs.add(nodes.get(i).axis());
+        }
+        RopeGeometry.Wrap last = wraps.get(to);
+        hang(points, refs, nodes.get(Math.floorMod(to - 1, n)), nodes.get(to), last.in());
+        points.add(last.in());
+        refs.add(nodes.get(to).axis());
+        Vec3 before = arriving(nodes.get(Math.floorMod(from - 1, n)), nodes.get(from), wraps.get(Math.floorMod(from - 1, n)).out(), wraps.get(from).in());
+        Vec3 after = last.arcLength() > 1e-3 ? unit(last.arcSamples().get(1).subtract(last.arcSamples().get(0)))
+                : leaving(nodes.get(to), nodes.get((to + 1) % n), last.out(), wraps.get((to + 1) % n).in());
+        tube(level, buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), ms, Strip.of(path.ropeSize()), Vec3.atLowerCornerOf(origin),
+                points, refs, before, after, scroll);
+    }
+
+    private static boolean drawnByWheels(Level level, BlockPos from, BlockPos to) {
+        RopeLinkBehaviour start = level.isLoaded(from) ? link(level, from) : null;
+        RopeLinkBehaviour end = level.isLoaded(to) ? link(level, to) : null;
+        if (start != null && end != null) return true;
+        return start != null ? start.getNextNode() != null : end != null && end.getPrevNode() != null;
     }
 
     private static double kineticTravel(Level level, RopeLinkBehaviour link) {
@@ -151,7 +251,9 @@ public final class RopeRenderer {
         if (prev == null) return null;
         List<RopeGeometry.Wrap> inner = RopeChains.innerWraps(level, prev);
         RopeGeometry.Wrap prevWrap = inner.isEmpty() ? RopeChains.wrap(level, prev) : inner.getLast();
-        return prevWrap == null ? null : unit(wrap.in().subtract(prevWrap.out()));
+        if (prevWrap == null) return null;
+        RopeNode from = inner.isEmpty() ? prev.toNode() : RopeChains.between(level, prev, link).getLast();
+        return arriving(from, link.toNode(), prevWrap.out(), wrap.in());
     }
 
     @Nullable
@@ -162,7 +264,9 @@ public final class RopeRenderer {
         }
         List<RopeGeometry.Wrap> inner = RopeChains.innerWraps(level, link);
         RopeGeometry.Wrap nextWrap = inner.isEmpty() ? RopeChains.wrap(level, link(level, link.getNext())) : inner.getFirst();
-        return nextWrap == null ? null : unit(nextWrap.in().subtract(wrap.out()));
+        if (nextWrap == null) return null;
+        RopeNode to = inner.isEmpty() ? link(level, link.getNext()).toNode() : RopeChains.between(level, link, link(level, link.getNext())).getFirst();
+        return leaving(link.toNode(), to, wrap.out(), nextWrap.in());
     }
 
     @Nullable

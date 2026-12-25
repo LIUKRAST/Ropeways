@@ -112,6 +112,21 @@ public class RopewaysRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_cable", has(RopewaysItems.CABLE.get()))
                 .save(output);
 
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, RopewaysBlocks.CABLE_SWITCH.get())
+                .requires(AllBlocks.BRASS_CASING.get())
+                .requires(Items.LEVER)
+                .requires(RopewaysItems.CABLE.get())
+                .unlockedBy("has_cable", has(RopewaysItems.CABLE.get()))
+                .save(output);
+
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.TRANSPORTATION, RopewaysBlocks.TRANSFER_WHEEL.get(), 2)
+                .requires(AllBlocks.ANDESITE_CASING.get())
+                .requires(AllBlocks.SHAFT.get())
+                .requires(Items.DRIED_KELP)
+                .requires(Items.DRIED_KELP)
+                .unlockedBy("has_cable", has(RopewaysItems.CABLE.get()))
+                .save(output);
+
         ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, RopewaysBlocks.CABLE_SIGNAL_LINK.get())
                 .requires(AllBlocks.REDSTONE_LINK.get())
                 .requires(RopewaysItems.CABLE.get())

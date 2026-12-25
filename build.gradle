@@ -95,6 +95,13 @@ configurations {
 
 neoForge.addModdingDependenciesTo(sourceSets.gametest)
 
+if (project.findProperty("gametest_sable") == "true") {
+    configurations.gametestRuntimeClasspath.extendsFrom configurations.aeronauticsRuntime
+    configurations.gametestRuntimeClasspath.exclude(group: "dev.simulated_team.simulated")
+    configurations.gametestRuntimeClasspath.exclude(group: "dev.eriksonn.aeronautics")
+    configurations.gametestRuntimeClasspath.resolutionStrategy.force("com.simibubi.create:create-${minecraft_version}:${aeronautics_create_version}")
+}
+
 if (project.findProperty("dev_aeronautics") == "true") {
     configurations.runtimeClasspath.extendsFrom configurations.aeronauticsRuntime
     configurations.runtimeClasspath.resolutionStrategy.force("com.simibubi.create:create-${minecraft_version}:${aeronautics_create_version}")

@@ -1,8 +1,11 @@
 package net.liukrast.ropeways.world.entity;
 
+import net.liukrast.ropeways.world.level.ropeway.CubicChunks;
 import com.simibubi.create.foundation.utility.BlockHelper;
 import java.util.HashMap;
 import java.util.Map;
+import net.liukrast.ropeways.Ropeways;
+import net.minecraft.ChatFormatting;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -22,15 +25,18 @@ import net.liukrast.ropeways.world.level.ropeway.RopeCircuit;
 import net.liukrast.ropeways.world.level.ropeway.RopeNode;
 import net.liukrast.ropeways.world.level.ropeway.RopePath;
 import net.liukrast.ropeways.world.level.ropeway.RopewaySavedData;
+import net.liukrast.ropeways.world.level.ropeway.TransferRail;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -41,6 +47,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -56,6 +63,9 @@ import java.util.UUID;
 public class RopewayContraptionEntity extends AbstractContraptionEntity {
     private static final double HEADING_MATCH_DISTANCE = 2;
     private static final double ARRIVAL_DISTANCE = 1.5;
+    private static final double LINE_BLEND_DISTANCE = 3;
+    private static final double LINE_BLEND = 0.8;
+    private static final int COAST_TICKS = 5;
     private static final List<String> MULTIBLOCK_KEYS = List.of("Controller", "LastKnownPos");
     private static final EntityDataAccessor<CompoundTag> ROPE_NODES = SynchedEntityData.defineId(RopewayContraptionEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
@@ -85,6 +95,10 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     private float yaw;
     private float prevYaw;
     private boolean parking;
+    @Nullable private UUID shownLine;
+    private Vec3 lineOffset = Vec3.ZERO;
+    private Vec3 lastStep = Vec3.ZERO;
+    private int coasting;
 
     public RopewayContraptionEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -208,10 +222,48 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         tag.put("Primary", RopeCircuit.writeNodes(nodes.get(0)));
         tag.put("Secondary", RopeCircuit.writeNodes(nodes.get(1)));
         tag.putFloat("InitialHeading", initialHeading);
+        tag.put("Attachments", writeAttachments());
         return tag;
     }
 
+    private ListTag writeAttachments() {
+        ListTag list = new ListTag();
+        for (Attachment attachment : attachments) list.add(attachment.write());
+        return list;
+    }
+
+    public void transfer(UUID line, double u, List<RopeNode> lineNodes, RopePath path, double s) {
+        attachments.set(0, new Attachment(line, u, attachments.getFirst().clamp()));
+        if (turnsAround(paths[0], path, s)) initialHeading = Mth.wrapDegrees(initialHeading + 180);
+        nodes.set(0, lineNodes);
+        paths[0] = path;
+        entityData.set(ROPE_NODES, writeNodes());
+    }
+
+    public static boolean canTransfer(CompoundTag parked) {
+        return parked.getList("Attachments", Tag.TAG_COMPOUND).size() == 1;
+    }
+
+    public static UUID lineOf(CompoundTag parked) {
+        return Attachment.read(parked.getList("Attachments", Tag.TAG_COMPOUND).getCompound(0)).circuit();
+    }
+
+    public static void transfer(CompoundTag parked, UUID line, double u, List<RopeNode> nodes, @Nullable RopePath old, RopePath path, double s) {
+        ListTag lines = parked.getList("Attachments", Tag.TAG_COMPOUND);
+        lines.set(0, new Attachment(line, u, Attachment.read(lines.getCompound(0)).clamp()).write());
+        parked.put("Attachments", lines);
+        CompoundTag shape = parked.getCompound("RopeNodes");
+        shape.put("Primary", RopeCircuit.writeNodes(nodes));
+        if (!turnsAround(old, path, s)) return;
+        float heading = Mth.wrapDegrees(parked.getFloat("InitialHeading") + 180);
+        parked.putFloat("InitialHeading", heading);
+        shape.putFloat("InitialHeading", heading);
+    }
+
     private void readNodes(CompoundTag tag) {
+        ListTag lines = tag.getList("Attachments", Tag.TAG_COMPOUND);
+        if (level().isClientSide && lines.size() == attachments.size())
+            for (int i = 0; i < lines.size(); i++) attachments.set(i, Attachment.read(lines.getCompound(i)));
         if (tag.contains("Primary")) setNodes(0, RopeCircuit.readNodes(tag.getList("Primary", Tag.TAG_COMPOUND)));
         if (tag.contains("Secondary")) setNodes(1, RopeCircuit.readNodes(tag.getList("Secondary", Tag.TAG_COMPOUND)));
         if (tag.contains("InitialHeading")) initialHeading = tag.getFloat("InitialHeading");
@@ -231,6 +283,11 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
             } else disassemble();
             return;
         }
+        if (level().isClientSide && !attachments.isEmpty()) {
+            RopePath rail = ClientRopeways.railPath(attachments.getFirst().circuit());
+            if (rail != null) paths[0] = rail;
+            if (coast()) return;
+        }
         boolean moving = !attachments.isEmpty() && paths[0] != null && paths[0].isValid()
                 && (!level().isClientSide || readClient(s));
         if (!moving) {
@@ -243,11 +300,40 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         if (level().isClientSide) trackRopeDirections(s);
 
         Vec3 target = follow(s);
+        if (level().isClientSide) {
+            target = smoothLineChange(target);
+            lastStep = target.subtract(position());
+        }
+        if (level() instanceof ServerLevel server && !canExistAt(server, BlockPos.containing(target)) && stow(server)) return;
         setContraptionMotion(target.subtract(position()));
         setPos(target.x, target.y, target.z);
-        if (level() instanceof ServerLevel server && !server.isPositionEntityTicking(blockPosition()) && stow(server)) return;
         tickActors();
         if (!level().isClientSide) releaseArrivals(paths[0].point(s[0]));
+    }
+
+    private boolean coast() {
+        if (ClientRopeways.isOn(attachments.getFirst().circuit(), getUUID())) {
+            coasting = 0;
+            return false;
+        }
+        if (shownLine == null || coasting >= COAST_TICKS) return false;
+        coasting++;
+        prevRopeDirections = ropeDirections.clone();
+        setContraptionMotion(lastStep);
+        setPos(getX() + lastStep.x, getY() + lastStep.y, getZ() + lastStep.z);
+        tickActors();
+        return true;
+    }
+
+    private Vec3 smoothLineChange(Vec3 target) {
+        UUID line = attachments.getFirst().circuit();
+        if (shownLine != null && !shownLine.equals(line)) {
+            Vec3 expected = position().add(lastStep);
+            lineOffset = expected.distanceTo(target) < LINE_BLEND_DISTANCE ? expected.subtract(target) : Vec3.ZERO;
+        }
+        shownLine = line;
+        lineOffset = lineOffset.lengthSqr() < 1e-6 ? Vec3.ZERO : lineOffset.scale(LINE_BLEND);
+        return target.add(lineOffset);
     }
 
     private void releaseArrivals(Vec3 clamp) {
@@ -256,6 +342,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         double ramp = RopewaysConfig.stationRamp();
         for (RopeNode node : nodes.getFirst())
             if (node.driver()) station = Math.min(station, clamp.distanceTo(node.center()) - node.radius());
+        TransferRail rail = level() instanceof ServerLevel server ? RopewaySavedData.get(server).rail(attachments.getFirst().circuit()) : null;
+        if (rail != null) station = rail.wheelDistance(rail.sOf(getUUID(), 0));
         ridersLeftStation.keySet().removeIf(id -> getPassengers().stream().noneMatch(p -> p.getUUID().equals(id)));
         for (Entity passenger : List.copyOf(getPassengers())) {
             if (!(passenger instanceof Player) || !onIronSeat(passenger)) continue;
@@ -304,14 +392,11 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     private boolean park(ServerLevel server) {
         if (parking || attachments.isEmpty() || getPassengersAndSelf().anyMatch(e -> e instanceof Player)) return false;
         RopewaySavedData data = RopewaySavedData.get(server);
-        RopeCircuit circuit = data.circuit(attachments.getFirst().circuit());
-        RopeCircuit.Carrier carrier = circuit == null ? null : circuit.carrier(getUUID());
-        if (carrier == null) return false;
+        UUID line = attachments.getFirst().circuit();
+        if (Double.isNaN(data.lineS(line, getUUID(), 0))) return false;
         CompoundTag tag = new CompoundTag();
-        if (!saveAsPassenger(tag)) return false;
-        circuit.park(getUUID(), tag, position().subtract(circuit.path().point(circuit.sOf(carrier))));
+        if (!saveAsPassenger(tag) || !data.park(line, getUUID(), tag, position())) return false;
         parking = true;
-        data.setDirty();
         return true;
     }
 
@@ -322,16 +407,45 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         return true;
     }
 
+    public static boolean canExistAt(ServerLevel level, BlockPos pos) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        return chunk != null && chunk.getFullStatus().isOrAfter(FullChunkStatus.FULL) && CubicChunks.canTick(level, pos);
+    }
+
+    public boolean isPrimaryCircuit(UUID circuit) {
+        return !attachments.isEmpty() && attachments.getFirst().circuit().equals(circuit);
+    }
+
+    public void moveFrozen(ServerLevel server) {
+        double[] s = new double[attachments.size()];
+        if (contraption == null || parking || !readServer(server, s) || paths[0] == null || !paths[0].isValid()) return;
+        prevYaw = yaw;
+        Vec3 target = follow(s);
+        if (!canExistAt(server, BlockPos.containing(target)) && stow(server)) return;
+        xo = xOld = getX();
+        yo = yOld = getY();
+        zo = zOld = getZ();
+        setPos(target.x, target.y, target.z);
+        for (Entity passenger : List.copyOf(getPassengers())) positionRider(passenger);
+    }
+
+    public void discardParked() {
+        if (!parking || isRemoved()) return;
+        for (Entity passenger : getIndirectPassengers()) passenger.discard();
+        discard();
+    }
+
     public static void place(ServerLevel level, RopewayContraptionEntity entity) {
         Vec3 target = entity.snap(level);
-        if (target != null && !level.isPositionEntityTicking(BlockPos.containing(target)) && entity.park(level)) return;
+        if (target != null && !canExistAt(level, BlockPos.containing(target)) && entity.park(level)) return;
         level.addFreshEntity(entity);
     }
 
     @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
-        if (getRemovalReason() == null && level() instanceof ServerLevel server && server.getServer().isRunning()) park(server);
+        if (getRemovalReason() == null && level() instanceof ServerLevel server && server.getServer().isRunning() && park(server))
+            RopewaySavedData.get(server).retire(this);
     }
 
     @Override
@@ -343,9 +457,8 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         Entity entity = EntityType.loadEntityRecursive(tag, level, e -> e);
         if (!(entity instanceof RopewayContraptionEntity carrier)) return true;
         Vec3 target = carrier.snap(level);
-        if (target != null && !level.isPositionEntityTicking(BlockPos.containing(target))) return false;
-        level.tryAddFreshEntityWithPassengers(carrier);
-        return true;
+        if (target != null && !canExistAt(level, BlockPos.containing(target))) return false;
+        return level.tryAddFreshEntityWithPassengers(carrier);
     }
 
     public static void restore(ServerLevel level, CompoundTag tag) {
@@ -388,6 +501,18 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         RopewaySavedData data = RopewaySavedData.get(server);
         boolean changed = false;
         for (int i = 0; i < attachments.size(); i++) {
+            TransferRail rail = data.rail(attachments.get(i).circuit());
+            if (rail != null) {
+                s[i] = rail.sOf(getUUID(), 0);
+                if (Double.isNaN(s[i])) return false;
+                if (paths[i] == rail.path()) continue;
+                RopePath old = paths[i];
+                paths[i] = rail.path();
+                nodes.set(i, List.of());
+                if (i == 0) keepHeadingContinuous(old, s[0]);
+                changed = true;
+                continue;
+            }
             RopeCircuit circuit = data.circuit(attachments.get(i).circuit());
             RopeCircuit.Carrier carrier = circuit == null ? null : circuit.carrier(getUUID());
             if (carrier == null) return false;
@@ -407,17 +532,25 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     }
 
     private void keepHeadingContinuous(@Nullable RopePath old, double s) {
-        if (old == null || !old.isValid() || paths[0] == null || !paths[0].isValid()) return;
-        Vec3 heading = paths[0].heading(s);
-        double near = old.closest(paths[0].point(s), HEADING_MATCH_DISTANCE);
+        if (turnsAround(old, paths[0], s)) initialHeading = Mth.wrapDegrees(initialHeading + 180);
+    }
+
+    private static boolean turnsAround(@Nullable RopePath old, @Nullable RopePath path, double s) {
+        if (old == null || !old.isValid() || path == null || !path.isValid()) return false;
+        Vec3 heading = path.heading(s);
+        double near = old.closest(path.point(s), HEADING_MATCH_DISTANCE);
         Vec3 previous = near < 0 ? null : old.heading(near);
-        if (heading == null || previous == null) return;
-        if (heading.dot(previous) < 0) initialHeading = Mth.wrapDegrees(initialHeading + 180);
+        return heading != null && previous != null && heading.dot(previous) < 0;
     }
 
     private boolean readClient(double[] s) {
         for (int i = 0; i < attachments.size(); i++) {
             RopePath path = paths[i] != null && paths[i].isValid() ? paths[i] : paths[0];
+            double railS = ClientRopeways.railS(attachments.get(i).circuit(), getUUID());
+            if (!Double.isNaN(railS)) {
+                s[i] = railS;
+                continue;
+            }
             double phase = ClientRopeways.phaseOf(attachments.get(i).circuit());
             if (Double.isNaN(phase)) return false;
             double u = ClientRopeways.carrierU(attachments.get(i).circuit(), getUUID(), attachments.get(i).u()) + phase;
@@ -467,6 +600,10 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
         return new StructureTransform(BlockPos.containing(getAnchorVec().add(.5, .5, .5)), 0, yaw, 0);
     }
 
+    public StructureTransform structureTransform() {
+        return makeStructureTransform();
+    }
+
     @Override
     protected float getStalledAngle() {
         return yaw;
@@ -482,7 +619,10 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     public boolean handlePlayerInteraction(Player player, BlockPos localPos, Direction side, InteractionHand hand) {
         StructureBlockInfo info = contraption == null ? null : contraption.getBlocks().get(localPos);
         if (info != null && info.state().getBlock() instanceof CableGripBlock && player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
-            if (!level().isClientSide) disassemble();
+            if (level().isClientSide) return true;
+            if (contraption instanceof RopewayContraption ropeway && ropeway.hitsLine(level(), makeStructureTransform()))
+                player.displayClientMessage(Ropeways.CONSTANTS.translatable("disassembly.blocked").withStyle(ChatFormatting.RED), true);
+            else disassemble();
             return true;
         }
         return super.handlePlayerInteraction(player, localPos, side, hand);
@@ -504,9 +644,7 @@ public class RopewayContraptionEntity extends AbstractContraptionEntity {
     @Override
     protected void writeAdditional(CompoundTag tag, HolderLookup.Provider registries, boolean spawnPacket) {
         super.writeAdditional(tag, registries, spawnPacket);
-        ListTag list = new ListTag();
-        for (Attachment attachment : attachments) list.add(attachment.write());
-        tag.put("Attachments", list);
+        tag.put("Attachments", writeAttachments());
         tag.put("RopeNodes", writeNodes());
         tag.putFloat("InitialHeading", initialHeading);
         tag.putFloat("Yaw", yaw);

@@ -3,7 +3,7 @@ package net.liukrast.ropeways.compat.sable;
 import dev.ryanhcode.sable.api.physics.constraint.ConstraintJointAxis;
 import dev.ryanhcode.sable.api.physics.constraint.GenericConstraintHandle;
 import net.liukrast.ropeways.world.entity.RopewayContraptionEntity.Attachment;
-import net.liukrast.ropeways.world.level.ropeway.RopeNode;
+import net.liukrast.ropeways.world.level.ropeway.RopePath;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -14,10 +14,10 @@ import java.util.*;
 
 final class SubLevelCarrier {
     final UUID id;
-    final List<Attachment> attachments;
+    List<Attachment> attachments;
     float initialHeading;
     float yaw;
-    @Nullable List<RopeNode> nodes;
+    @Nullable RopePath path;
     @Nullable GenericConstraintHandle handle;
     @Nullable Boolean forceLoaded;
     double swingAngle = Double.NaN;
