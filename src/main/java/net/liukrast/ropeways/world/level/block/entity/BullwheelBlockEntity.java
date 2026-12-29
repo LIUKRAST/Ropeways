@@ -47,6 +47,8 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
     public RopeLinkBehaviour link;
     private int stationSpeed = RopewaysConfig.defaultStationSpeed();
     private CableSide cableSide = CableSide.AUTO;
+    // Bullwheels saved before this existed read false, so the cable of existing lines stays where it is
+    private boolean inLine = true;
     private final BlockNetSettings settings = new BlockNetSettings();
     private float generatedSpeed;
     private float capacityPerRpm;
@@ -187,7 +189,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
         Direction.Axis axis = getBlockState().getValue(BullwheelBlock.AXIS);
         Vec3 axisVec = Vec3.atLowerCornerOf(Direction.get(Direction.AxisDirection.POSITIVE, axis).getNormal());
         float factor = Mth.clamp(speed, RopewaysConfig.minStationSpeed(), RopewaysConfig.maxStationSpeed()) / 100f;
-        return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES, size.cornerRadius(), false, side.direction);
+        return new RopeNode(worldPosition, Vec3.atCenterOf(worldPosition), axisVec, size.radius, factor, true, SIDES, size.cornerRadius(), false, side.direction).withInLine(inLine);
     }
 
     private void warnStationSpeed(Player player, int rejected) {
@@ -320,6 +322,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
         compound.putFloat("CapacityPerRpm", capacityPerRpm);
         compound.putInt("StationSpeed", stationSpeed);
         if (cableSide != CableSide.AUTO) compound.putString("CableSide", cableSide.getSerializedName());
+        compound.putBoolean("InLine", inLine);
     }
 
     @Override
@@ -330,6 +333,7 @@ public class BullwheelBlockEntity extends GeneratingKineticBlockEntity implement
         stationSpeed = compound.contains("StationSpeed") ? compound.getInt("StationSpeed") : RopewaysConfig.defaultStationSpeed();
         CableSide side = CableSide.byName(compound.getString("CableSide"));
         cableSide = side.fits(getBlockState().getValue(BullwheelBlock.AXIS)) ? side : CableSide.AUTO;
+        inLine = compound.getBoolean("InLine");
     }
 
     @Override

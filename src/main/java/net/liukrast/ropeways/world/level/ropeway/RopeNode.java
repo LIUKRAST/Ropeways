@@ -7,7 +7,11 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual, @Nullable Direction side) {
+public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual, @Nullable Direction side, boolean inLine) {
+
+    public RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual, @Nullable Direction side) {
+        this(pos, center, axis, radius, speedFactor, driver, sides, cornerRadius, virtual, side, false);
+    }
 
     public RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius, boolean virtual) {
         this(pos, center, axis, radius, speedFactor, driver, sides, cornerRadius, virtual, null);
@@ -15,6 +19,10 @@ public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, floa
 
     public RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, float speedFactor, boolean driver, int sides, double cornerRadius) {
         this(pos, center, axis, radius, speedFactor, driver, sides, cornerRadius, false);
+    }
+
+    public RopeNode withInLine(boolean inLine) {
+        return inLine == this.inLine ? this : new RopeNode(pos, center, axis, radius, speedFactor, driver, sides, cornerRadius, virtual, side, inLine);
     }
 
     public CompoundTag write() {
@@ -33,6 +41,7 @@ public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, floa
         tag.putDouble("CornerRadius", cornerRadius);
         tag.putBoolean("Virtual", virtual);
         if (side != null) tag.putString("Side", side.getSerializedName());
+        if (inLine) tag.putBoolean("InLine", true);
         return tag;
     }
 
@@ -50,7 +59,8 @@ public record RopeNode(BlockPos pos, Vec3 center, Vec3 axis, double radius, floa
                 tag.getInt("Sides"),
                 tag.getDouble("CornerRadius"),
                 virtual,
-                tag.contains("Side") ? Direction.byName(tag.getString("Side")) : null
+                tag.contains("Side") ? Direction.byName(tag.getString("Side")) : null,
+                tag.getBoolean("InLine")
         );
     }
 }
