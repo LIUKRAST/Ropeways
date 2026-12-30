@@ -311,6 +311,49 @@ public class RopewaysGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty")
+    public static void bullwheelsInLineKeepTheCableSide(GameTestHelper helper) {
+        for (int turn : new int[]{1, -1}) {
+            List<RopeNode> nodes = new ArrayList<>();
+            int[][] layout = {{0, 0, 1}, {6, 0, 1}, {12, -2, 0}, {30, -2, 0}, {36, 0, 1}, {42, 0, 1}, {30, 2, 0}, {12, 2, 0}};
+            for (int[] at : layout) {
+                BlockPos pos = new BlockPos(at[0], 5, at[1] * turn);
+                nodes.add(at[2] == 1
+                        ? new RopeNode(pos, Vec3.atCenterOf(pos), new Vec3(0, 1, 0), 2, 1, true, 8, 0.8).withInLine(true)
+                        : new RopeNode(pos, Vec3.atCenterOf(pos), new Vec3(0, 0, 1), 0.3125, 1, false, 0, 0));
+            }
+            List<RopeNode> reversed = new ArrayList<>(nodes);
+            java.util.Collections.reverse(reversed);
+            for (List<RopeNode> list : List.of(nodes, reversed)) {
+                List<RopeGeometry.Wrap> wraps = RopePath.build(list).wraps();
+                for (int i = 0; i < list.size(); i++) {
+                    int x = list.get(i).pos().getX();
+                    if (x != 6 && x != 36) continue;
+                    if ((wraps.get(i).in().z - 0.5) * turn > -1 || (wraps.get(i).out().z - 0.5) * turn > -1)
+                        throw new GameTestAssertException("cable crosses the line at bullwheel x=" + x);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void oldBullwheelsKeepTheirCable(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(5, 2, 5);
+        bullwheel(helper, pos, Direction.Axis.Y);
+        if (!(helper.getBlockEntity(pos) instanceof BullwheelBlockEntity wheel)) throw new GameTestAssertException("no bullwheel");
+        if (!wheel.link.toNode().inLine()) throw new GameTestAssertException("a new bullwheel doesn't follow the line");
+        if (!RopeNode.read(wheel.link.toNode().write()).inLine()) throw new GameTestAssertException("the node loses the setting when saved");
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag saved = wheel.saveWithFullMetadata(registries);
+        wheel.loadWithComponents(saved, registries);
+        if (!wheel.link.toNode().inLine()) throw new GameTestAssertException("the bullwheel loses the setting when saved");
+        saved.remove("InLine");
+        wheel.loadWithComponents(saved, registries);
+        if (wheel.link.toNode().inLine()) throw new GameTestAssertException("an old bullwheel changed its cable");
+        helper.succeed();
+    }
+
     private static double maxHeadingStep(RopePath path) {
         double worst = 0;
         Vec3 prev = null;

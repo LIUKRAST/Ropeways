@@ -12,6 +12,7 @@ public final class RopeGeometry {
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final double STRAIGHT = 1e-3;
     private static final double LIFT_OFF = Math.PI * 1.5;
+    private static final double MAX_AWAY = Math.toRadians(20);
     private static final double ARC_STEP = Math.PI / 24;
 
     private RopeGeometry() {}
@@ -127,7 +128,68 @@ public final class RopeGeometry {
         }
         alignLines(nodes, groups, directions, result, closed);
         applySides(nodes, result, closed);
+        followBullwheels(nodes, result, closed);
         return result;
+    }
+
+    /** Keeps the cable on the same side along bullwheels that are in line, instead of crossing between them. */
+    private static void followBullwheels(List<RopeNode> nodes, int[] result, boolean closed) {
+        int n = nodes.size();
+        int[] before = result.clone();
+        for (int i = 0; i < n; i++) {
+            if (!passesThrough(nodes, i, closed)) continue;
+            int back = sideAlong(nodes, before, i, -1, closed);
+            int ahead = sideAlong(nodes, before, i, 1, closed);
+            if (back != 0 && ahead != 0 && back != ahead) continue;
+            int omega = back != 0 ? back : ahead;
+            if (omega != 0 && omega != before[i] && staysClose(nodes, i, omega)) result[i] = omega;
+        }
+    }
+
+    /** The winding of the first bullwheel in that direction whose side is already decided, or 0. */
+    private static int sideAlong(List<RopeNode> nodes, int[] windings, int from, int step, boolean closed) {
+        int n = nodes.size();
+        RopeNode node = nodes.get(from);
+        for (int k = 1; k < n; k++) {
+            int i = from + step * k;
+            if (!closed && (i < 0 || i >= n)) return 0;
+            i = Math.floorMod(i, n);
+            RopeNode other = nodes.get(i);
+            if (other.radius() <= 0) continue;
+            double parallel = other.axis().dot(node.axis());
+            if (!other.driver() || Math.abs(parallel) < 0.999) return 0;
+            if (!passesThrough(nodes, i, closed)) return parallel < 0 ? -windings[i] : windings[i];
+        }
+        return 0;
+    }
+
+    private static boolean passesThrough(List<RopeNode> nodes, int i, boolean closed) {
+        int n = nodes.size();
+        RopeNode node = nodes.get(i);
+        if (!node.inLine() || !node.driver() || node.side() != null || node.radius() <= 0) return false;
+        if (n < 3 || !closed && (i == 0 || i == n - 1)) return false;
+        Vec3 in = flatten(node.center().subtract(nodes.get(Math.floorMod(i - 1, n)).center()), node.axis());
+        Vec3 out = flatten(nodes.get((i + 1) % n).center().subtract(node.center()), node.axis());
+        return in.lengthSqr() > 1e-8 && out.lengthSqr() > 1e-8 && in.dot(out) > 0;
+    }
+
+    /** Whether the cable, on that side, touches the wheel or passes it without being pushed far off its way. */
+    private static boolean staysClose(List<RopeNode> nodes, int i, int omega) {
+        int n = nodes.size();
+        RopeNode node = nodes.get(i);
+        Vec3 in = spanTo(node, nodes.get(Math.floorMod(i - 1, n)), omega, true).scale(-1);
+        Vec3 out = spanTo(node, nodes.get((i + 1) % n), omega, false);
+        double bend = Math.atan2(node.axis().dot(in.cross(out)), in.dot(out)) * omega;
+        return bend > -MAX_AWAY;
+    }
+
+    /** Direction from the wheel to a neighbour, along the cable that touches both on the same side. */
+    private static Vec3 spanTo(RopeNode node, RopeNode other, int omega, boolean entry) {
+        Vec3 rel = flatten(other.center().subtract(node.center()), node.axis());
+        double difference = node.radius() - (other.driver() ? other.radius() : 0);
+        if (Math.abs(difference) < 1e-6 || rel.length() <= Math.abs(difference)) return rel;
+        Vec3 touch = tangentPoint(Vec3.ZERO, node.axis(), Math.abs(difference), rel, difference > 0 ? omega : -omega, entry);
+        return rel.subtract(touch);
     }
 
     private static void applySides(List<RopeNode> nodes, int[] result, boolean closed) {

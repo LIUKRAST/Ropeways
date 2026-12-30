@@ -180,6 +180,7 @@ public final class RopeConnectionHandler {
         }
         stack.remove(RopewaysDataComponentTypes.ROPE_CONNECTING_FROM);
         if (!player.isCreative()) stack.shrink(cost);
+        player.containerMenu.broadcastChanges();
         level.playSound(null, wheel, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1, 0.8f);
 
         RopeCircuit circuit = RopewaySavedData.get(level).tryForm(level, plan.target().getPos());
